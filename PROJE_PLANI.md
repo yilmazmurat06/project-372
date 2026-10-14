@@ -1,0 +1,567 @@
+# BIL372 Veritabanı Projesi: Şirket İçi Talep ve Onay Paneli
+
+> Çalışma adı: **WorkDesk**. İsim sonra değişebilir.
+> Belgenin durumu: taslak (14 Ekim 2026). Kararlar netleştikçe güncellenecek.
+
+**Grup üyeleri ve sorumluluk alanları**
+
+| Ad Soyad | Öğrenci No | Sorumlu olduğu alan |
+|----------|------------|---------------------|
+| Emre İnci | 231101068 | Veritabanı (tasarım, DDL, kısıtlar, indeksler, roller, view'lar, analitik sorgular) |
+| Murat Yılmaz | 241101063 | Backend (FastAPI, ODBC erişimi, transaction'lar, AI servisleri) |
+| Bekir Ata Yıldırım | 241101057 | Frontend (React) ve sentetik veri üretimi / toplu yükleme |
+
+> Yönerge gereği her üye tüm aşamalarda görev alır. Tablodaki alanlar, o kısmın **sorumlusunu** gösterir. Tasarım, rapor ve demo üçünün ortak işidir.
+
+---
+
+## 1. Ders Yönergesinden Çıkan Zorunlu Maddeler
+
+Aşağıdaki liste, hocanın PDF'indeki zorunlu maddelerin özetidir. Plandaki her faz bu maddelerden en az birini karşılar.
+
+| # | Gereksinim | Projede nerede karşılanıyor |
+|---|------------|-----------------------------|
+| 1 | Gereksinim analizi: miniworld, mevcut sistem, ihtiyaç | §2, §3 |
+| 2 | Kavramsal tasarım: varlıklar, ilişkiler, yapısal kısıtlar, **EER** | §4 |
+| 3 | Mantıksal tasarım: EER'den tablolara geçiş, **1NF / 2NF / 3NF / BCNF** | §5, §6 |
+| 4 | Kısıtlar: PK, FK, UNIQUE, CHECK ve **ON DELETE / ON UPDATE kuralları** | §5.3 |
+| 5 | İndeksler | §7.1 |
+| 6 | Veritabanı seviyesinde rol bazlı güvenlik (**GRANT / REVOKE**) | §7.3 |
+| 7 | Toplu veri yükleme (Bulk/Batch Insert). Ana işlem tablolarında **en az 250.000 satır** | §7.4 |
+| 8 | Uygulama programı (web, mobil veya masaüstü). 2 ya da 3 katmanlı, **ODBC/JDBC** ile erişim | §8 |
+| 9 | Birden fazla tabloyu güncelleyen işlemlerde **Transaction (BEGIN / COMMIT / ROLLBACK)** | §8.3 |
+| 10 | View'lar | §7.2 |
+| 11 | **En az 5 karmaşık analitik sorgu**: 3+ tablo JOIN, subquery, GROUP BY/HAVING veya window function | §9 |
+| 12 | Demoda indeks etkisinin **Execution Plan (EXPLAIN ANALYZE)** ile gösterilmesi | §9.2 |
+| 13 | **Ara rapor: 20 Ekim 2026, 23:59** | §10, Faz 1 |
+| 14 | **Son rapor: 3 Aralık 2026, 23:59** ve dönem sonu demo | §10, Faz 6 |
+
+> ⚠️ **Miniworld notu:** Yönerge B2C ürün/hizmet üreten bir domain ya da "kendi startup fikrimiz" olmasını istiyor. Bizim sistem şirket içi kullanılıyor (B2E). Raporda bunu bir **startup ürünü** olarak sunacağız (bkz. §2.1): ürünü şirketlere ve KOBİ'lere satıyoruz, son kullanıcı ise o şirketlerin çalışanları. Konuyu hocayla kısaca teyit etmekte fayda var.
+
+---
+
+## 2. Proje Tanımı (Miniworld)
+
+Orta-büyük ölçekli bir yazılım şirketinin iç operasyonlarını tek bir panelde toplayan web uygulaması. Çalışanlar talep oluşturur. Talepler, şirketin organizasyon yapısına göre ilgili yetkililerin ekranına düşer ve **çok adımlı onay zincirinden** geçer.
+
+### 2.1 İş Modeli: Müşteriye Özel Kurulum
+
+- Proje kapsamında **tek bir örnek şirket** üzerinden geliştirme yapılır ve demo bu şirketle gösterilir: **BEM Software Technology**, **~3.000 çalışanlı** bir yazılım şirketi.
+- Ürün daha sonra başka şirketlere ve KOBİ'lere satılabilir. **Her müşteri kendi kurulumunu ve kendi veritabanını alır** (single-tenant). Bu yüzden tablolarda `company_id` yoktur ve şema sade kalır.
+- **Çekirdek şema ve faz planı sabit kalır.** Müşteriye özel istekler mümkün olduğunca **kod değiştirmeden, yapılandırma tablolarıyla** karşılanır:
+  - `department`, `project`, `job_title`: organizasyon yapısı
+  - `approval_rule`: hangi talep kaç adımda ve kime gider, tutar eşikleri
+  - `leave_type`, `expense_category`, `software_product`, `vehicle`: müşteriye özel kataloglar
+  - `cafeteria`: yemekhanesi olmayan müşteride bu modül kapatılabilir
+- Yapılandırmayla karşılanamayan istekler (ör. yeni bir talep türü) için yöntem bellidir: `request` superclass'ına yeni bir alt tür tablosu eklenir. Mevcut tablolara dokunulmaz.
+
+### 2.2 Örnek Senaryolar
+
+- **Yazılım/abonelik talebi:** Backend ekibindeki bir mühendis IntelliJ IDEA Ultimate ya da bir AI aboneliği ister. Talep önce proje liderine, sonra IT/lisans sorumlusuna gider. Onaylanırsa çalışana bir lisans kaydı açılır.
+- **Şirket aracı talebi:** Müşteri ziyareti için belirli tarih ve saat aralığında araç istenir. Onay sonrası boşta olan bir araç atanır. Aynı araç çakışan saatlere iki kez atanamaz.
+- **Masraf iadesi (AI fiş kontrolü ile):** Şirket dışı görevde yenen yemek cepten ödenir. Çalışan fişleri kalem kalem girer ve **her fişin görselini yükler**. Varsayılan para birimi TL'dir, yurt dışı harcamalarda döviz seçilebilir. Talep önce **AI fiş kontrolünden** geçer: AI, görseldeki tutar, tarih ve işletme bilgisini okuyup çalışanın girdiğiyle karşılaştırır ve "uygun" ya da "şüpheli" kararı verir. Bu karar **tavsiye niteliğindedir**. Talep her durumda gerekçesiyle birlikte ilgili onaylayıcının önüne düşer, son kararı insan verir. Onay zincirinden sonra geri ödeme kaydı oluşur.
+- **İzin talebi:** Önce proje lideri onaylar, sonra Head of Engineering (2. onay). Onaylanınca çalışanın izin bakiyesi düşer.
+- **Vekâlet:** İzne çıkan bir onaylayıcı, belirli bir tarih aralığı için onay yetkisini başka bir çalışana devreder. Bu sürede ona düşen onaylar vekiline gider. Kararı kimin verdiği ayrıca kaydedilir.
+- **Yemekhane:** Çalışanlar şirket yemekhanesinin günlük menüsünü görür, yemekleri puanlayabilir.
+- **BEM Asistan (chatbot):** Şirketin **kendi sunucusunda çalışan** bir yapay zekâ asistanı. Çalışanlar "Bugün yemekte ne var?" ya da "Yıllık izin kaç gün, nasıl devredilir?" gibi sorular sorar. Asistan yemek gibi canlı bilgileri veritabanındaki view'lardan okur. Şirket mevzuatı sorularını ise yüklenmiş yönetmelik dokümanlarından, kaynak göstererek yanıtlar.
+- **Durum takibi (dashboard):** Herkes kendi taleplerinin durumunu, yöneticiler bekleyen onaylarını, yönetim ise departman bazlı harcama ve onay sürelerini görür.
+
+### 2.3 Mevcut Durum ve İhtiyaç
+
+Bu süreçler çoğu şirkette e-posta, Excel ve kâğıt fişlerle yürür. Talebin kimde beklediği belli olmaz, izin bakiyeleri elle tutulur, masraf iadeleri gecikir ve yönetim harcamaları toplu göremez. İhtiyaç; **tek kaynaktan, organizasyon yapısına göre otomatik yönlenen, izlenebilir (audit log) ve raporlanabilir** bir sistem.
+
+---
+
+## 3. Kullanıcı Rolleri
+
+| Rol | Ne yapabilir |
+|-----|--------------|
+| **Çalışan (Employee)** | Talep oluşturur, kendi taleplerini izler, menüyü görür, yemek puanlar |
+| **Proje Lideri (Project Lead)** | Projesindeki kişilerin taleplerinde 1. onaylayıcıdır |
+| **Departman Başkanı (ör. Head of Engineering)** | 2. onay. Departman raporlarını görür |
+| **İK (HR)** | İzin türlerini ve bakiyeleri yönetir, çalışan kaydı açar |
+| **Finans (Finance)** | Masraf iadelerinde son onay ve ödeme kaydı |
+| **IT / Varlık Sorumlusu** | Yazılım lisanslarını ve araç filosunu yönetir |
+| **Yemekhane Sorumlusu** | Yemek ve günlük menü girer |
+| **Sistem Yöneticisi (Admin)** | Departman, proje, rol ve onay kurallarını yönetir |
+
+Bir çalışan birden fazla role sahip olabilir. Örneğin hem proje lideri hem de çalışandır. Bu yüzden roller ayrı bir M:N tablosunda tutulur.
+
+---
+
+## 4. Kavramsal Tasarım (EER Taslağı)
+
+### 4.1 Varlıklar
+
+**Organizasyon**
+- `Department`: Engineering, HR, Finance, IT, Operations… **Recursive** ilişki: alt departman ya da birim (`parent_dept`).
+- `Project`: bir departmana bağlı proje veya ekip (ör. Engineering → Mobile App projesi).
+- `Employee`: çalışan. **Recursive** ilişki: `reports_to` (yönetici).
+- `JobTitle`: unvan ve seviye.
+- `Role` / `EmployeeRole`: uygulama rolleri (M:N).
+
+**Talepler (EER özelleştirmesinin merkezi)**
+- `Request` **(superclass)**: ortak alanlar (talep eden, başlık, durum, öncelik, tarih, ilgili proje).
+  - `LeaveRequest`: izin türü, başlangıç ve bitiş tarihi, gün sayısı
+  - `ExpenseRequest`: masraf tarihi, para birimi
+  - `VehicleRequest`: başlangıç ve bitiş zamanı, varış yeri, atanan araç
+  - `SoftwareRequest`: ürün, koltuk sayısı, süre, gerekçe
+  - Özelleştirme: **disjoint (d), total**. Her talep tam olarak bir alt türdendir.
+- `ExpenseItem` **(weak entity)**: masraf talebinin fiş kalemleri. Kısmi anahtar: `item_no`.
+- `ApprovalStep` **(weak entity)**: talebin onay adımları. Kısmi anahtar: `step_no`.
+- `ApprovalRule`: hangi talep türünün hangi adımda kime gideceğini tanımlar (ör. tutar > 2.000 TL ise finans adımı eklenir).
+
+**Kaynaklar**
+- `LeaveType`, `LeaveBalance` (çalışan × izin türü × yıl)
+- `Vehicle`: şirket filosu
+- `SoftwareProduct`: lisans kataloğu (IntelliJ Ultimate, Copilot, Claude, Figma…)
+- `SoftwareLicense`: onay sonrası çalışana atanmış lisans
+- `ExpenseCategory`: yemek, ulaşım, konaklama… Kalem başına üst limit içerir.
+- `ReimbursementPayment`: onaylı masraf için yapılan ödeme (her zaman TL)
+- `Currency`, `ExchangeRate`: para birimleri ve günlük kurlar (TL karşılığı hesabı için)
+- `ApprovalDelegation`: vekâlet (kim, kime, hangi tarihler arasında, hangi talep türleri için)
+
+**AI özellikleri**
+- `ReceiptFile`: fiş görselinin meta verisi (dosya yolu, tür, boyut, **SHA-256 özeti**). Dosyanın kendisi diskte tutulur, veritabanında yalnızca bilgileri durur. Özet UNIQUE olduğu için aynı fişin ikinci kez yüklenmesi engellenir.
+- `ReceiptAICheck`: AI kontrol sonucu (okunan tutar, tarih ve işletme; karar, güven skoru, gerekçe, model adı). Bir fiş yeniden kontrol edilebilir, bu yüzden ilişki 1:N'dir.
+- `PolicyDocument`: şirket mevzuatı dokümanları (başlık, kategori, sürüm, yürürlük tarihi)
+- `PolicyChunk`: dokümanın parçaları ve **embedding vektörleri** (anlamsal arama için)
+- `ChatSession`, `ChatMessage`: asistan konuşmaları
+- `ChatMessageSource`: asistanın cevabında kaynak gösterdiği doküman parçaları (M:N)
+
+**Yemekhane**
+- `Cafeteria`: birden fazla ofis ya da yemekhane olabilir
+- `Dish`, `Allergen`, `DishAllergen` (M:N)
+- `DailyMenu`: yemekhane × tarih × öğün
+- `MenuItem`: menü × yemek (M:N)
+- `MealRating`: çalışanın menüdeki bir yemeğe verdiği puan
+
+**İzlenebilirlik**
+- `Notification`: kullanıcıya düşen bildirim
+- `AuditLog`: kim, neyi, ne zaman değiştirdi
+
+### 4.2 Önemli İlişkiler ve Kısıtlar
+
+| İlişki | Kardinalite | Katılım / not |
+|--------|-------------|---------------|
+| Employee **works_in** Department | N:1 | Employee tarafı total |
+| Employee **reports_to** Employee | N:1 (recursive) | partial (CEO'nun yöneticisi yok) |
+| Department **parent_of** Department | 1:N (recursive) | partial |
+| Department **headed_by** Employee | 1:1 | partial |
+| Project **belongs_to** Department | N:1 | total |
+| Project **led_by** Employee | N:1 | total |
+| Employee **member_of** Project | M:N (attr: rol, başlangıç, bitiş) | partial |
+| Employee **submits** Request | 1:N | Request tarafı total |
+| Request **has** ApprovalStep | 1:N (identifying) | weak |
+| Employee **approves** ApprovalStep | 1:N | |
+| ExpenseRequest **contains** ExpenseItem | 1:N (identifying) | weak, en az 1 kalem |
+| VehicleRequest **assigned** Vehicle | N:1 | onaydan önce NULL |
+| SoftwareRequest **for** SoftwareProduct | N:1 | total |
+| Employee **holds** SoftwareLicense **of** SoftwareProduct | ilişki tablosu | lisans, kaynağı olan talebe de bağlı |
+| DailyMenu **includes** Dish | M:N | |
+| Employee **rates** Dish **in** DailyMenu | ternary (MealRating) | |
+| ExpenseItem **in** Currency | N:1 | total (varsayılan TRY) |
+| Employee **delegates_to** Employee | M:N (recursive, attr: tarih aralığı, talep türü) | ApprovalDelegation |
+| ApprovalStep **decided_by** Employee | N:1 | atanan onaylayıcıdan farklı olabilir (vekil) |
+| ExpenseItem **has** ReceiptFile | 1:1 | total |
+| ReceiptFile **checked_by** ReceiptAICheck | 1:N | partial |
+| Employee **opens** ChatSession **contains** ChatMessage | 1:N / 1:N | |
+| PolicyDocument **split_into** PolicyChunk | 1:N (identifying) | weak |
+| ChatMessage **cites** PolicyChunk | M:N | |
+
+> EER diyagramı draw.io veya dbdiagram.io ile çizilecek (Faz 1). Rapora PNG ve kaynak dosya birlikte konacak.
+
+---
+
+## 5. Mantıksal Tasarım (Tablo Taslağı)
+
+PK **kalın**, FK `→ tablo` olarak gösterildi.
+
+### 5.1 Organizasyon
+
+```
+department(**dept_id**, name UNIQUE, parent_dept_id → department NULL, head_employee_id → employee NULL)
+job_title(**job_title_id**, name, level CHECK(level BETWEEN 1 AND 10))
+employee(**employee_id**, first_name, last_name, email UNIQUE, phone, hire_date,
+         dept_id → department, manager_id → employee NULL, job_title_id → job_title,
+         employment_type CHECK IN ('FULL_TIME','PART_TIME','INTERN','CONTRACTOR'),
+         is_active BOOLEAN)
+user_account(**employee_id** → employee, username UNIQUE, password_hash, last_login_at)
+app_role(**role_id**, code UNIQUE)            -- EMPLOYEE, PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, IT, CAFETERIA, ADMIN
+employee_role(**employee_id** → employee, **role_id** → app_role)
+project(**project_id**, code UNIQUE, name, dept_id → department, lead_employee_id → employee,
+        start_date, end_date NULL, status, CHECK(end_date IS NULL OR end_date >= start_date))
+project_member(**project_id** → project, **employee_id** → employee, **joined_at**, left_at NULL, role_in_project)
+```
+
+### 5.2 Talepler (superclass/subclass → "her sınıf için ayrı tablo, ortak PK" eşlemesi)
+
+```
+request(**request_id**, requester_id → employee, project_id → project NULL,
+        request_type CHECK IN ('LEAVE','EXPENSE','VEHICLE','SOFTWARE'),
+        title, description, priority, status, created_at, updated_at, closed_at NULL)
+  status ∈ {DRAFT, AI_REVIEW, PENDING, APPROVED, REJECTED, CANCELLED, FULFILLED}
+  (AI_REVIEW yalnızca masraf talepleri için: AI fiş kontrolü bitince PENDING'e geçer)
+
+leave_request(**request_id** → request, leave_type_id → leave_type, start_date, end_date, day_count,
+              CHECK(end_date >= start_date), CHECK(day_count > 0))
+expense_request(**request_id** → request, business_purpose, trip_start NULL, trip_end NULL)
+expense_item(**request_id** → expense_request, **item_no**, category_id → expense_category,
+             spent_on DATE, merchant, amount NUMERIC(12,2) CHECK(amount > 0),
+             currency_code → currency DEFAULT 'TRY', description)
+vehicle_request(**request_id** → request, vehicle_id → vehicle NULL, start_at, end_at, destination, purpose,
+                CHECK(end_at > start_at))
+software_request(**request_id** → request, product_id → software_product, seat_count, duration_months, justification)
+
+approval_rule(**rule_id**, request_type, step_no, approver_kind, min_amount NULL, UNIQUE(request_type, step_no))
+  approver_kind ∈ {PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, IT}
+approval_step(**request_id** → request, **step_no**, approver_id → employee,
+              decided_by_id → employee NULL,   -- vekil karar verdiyse vekilin id'si
+              status CHECK IN ('WAITING','PENDING','APPROVED','REJECTED','SKIPPED'),
+              decided_at NULL, comment)
+approval_delegation(**delegation_id**, delegator_id → employee, delegate_id → employee,
+                    start_date, end_date, request_type NULL,   -- NULL = tüm türler
+                    reason, CHECK(delegator_id <> delegate_id), CHECK(end_date >= start_date))
+```
+
+### 5.2.1 Döviz
+
+```
+currency(**currency_code** CHAR(3), name, symbol)                 -- TRY, USD, EUR, GBP…
+exchange_rate(**currency_code** → currency, **rate_date**, rate_to_try NUMERIC(18,6) CHECK(> 0))
+```
+
+Masraf kaleminin TL karşılığı saklanmaz. `expense_item.spent_on` tarihindeki kurla view içinde hesaplanır. O gün için kur yoksa en yakın önceki iş günü kuru kullanılır (`LATERAL` subquery ile). Kurlar TCMB'den günlük olarak çekilebilir. Demo için sentetik kur verisi üretilecek.
+
+### 5.2.2 AI: Fiş Kontrolü ve BEM Asistan
+
+```
+receipt_file(**file_id**, (request_id, item_no) → expense_item UNIQUE, storage_path, mime_type,
+             size_bytes CHECK(size_bytes <= 10 MB), sha256 CHAR(64) UNIQUE, uploaded_at)
+receipt_ai_check(**check_id**, file_id → receipt_file, model_name,
+                 extracted_amount NULL, extracted_currency NULL, extracted_date NULL, extracted_merchant NULL,
+                 decision CHECK IN ('PASS','SUSPICIOUS','UNREADABLE'),
+                 confidence NUMERIC(4,3) CHECK(BETWEEN 0 AND 1), reason TEXT, checked_at)
+
+policy_document(**doc_id**, title, category, version, effective_date, storage_path,
+                uploaded_by → employee, is_active, UNIQUE(title, version))
+policy_chunk(**doc_id** → policy_document, **chunk_no**, content TEXT, embedding VECTOR(n))   -- pgvector
+chat_session(**session_id**, employee_id → employee, started_at, last_message_at)
+chat_message(**message_id**, session_id → chat_session, sender CHECK IN ('USER','ASSISTANT'),
+             content TEXT, intent NULL,          -- MENU, POLICY, LEAVE_BALANCE, OTHER
+             latency_ms NULL, created_at)
+chat_message_source(**message_id** → chat_message, **doc_id**, **chunk_no**)   FK (doc_id, chunk_no) → policy_chunk
+```
+
+### 5.3 Kaynaklar, Yemekhane, Log
+
+```
+leave_type(**leave_type_id**, name UNIQUE, annual_quota, is_paid)
+leave_balance(**employee_id** → employee, **leave_type_id** → leave_type, **year**,
+              entitled_days, used_days, CHECK(used_days <= entitled_days))
+expense_category(**category_id**, name UNIQUE, max_per_item NUMERIC NULL)
+reimbursement_payment(**payment_id**, request_id → expense_request UNIQUE, amount, paid_at, paid_by → employee, bank_ref)
+vehicle(**vehicle_id**, plate UNIQUE, brand, model, seats, status)
+software_product(**product_id**, vendor, name, license_model, monthly_cost, UNIQUE(vendor, name))
+software_license(**license_id**, product_id → software_product, employee_id → employee,
+                 request_id → software_request NULL, start_date, end_date)
+
+cafeteria(**cafeteria_id**, name, location)
+dish(**dish_id**, name UNIQUE, category, calories, is_vegetarian)
+allergen(**allergen_id**, name UNIQUE)
+dish_allergen(**dish_id** → dish, **allergen_id** → allergen)
+daily_menu(**menu_id**, cafeteria_id → cafeteria, menu_date, meal_period, UNIQUE(cafeteria_id, menu_date, meal_period))
+menu_item(**menu_id** → daily_menu, **dish_id** → dish)
+meal_rating(**employee_id** → employee, **menu_id**, **dish_id**, rating CHECK(rating BETWEEN 1 AND 5), comment, rated_at)
+  FK (menu_id, dish_id) → menu_item
+
+notification(**notification_id**, recipient_id → employee, request_id → request NULL, message, is_read, created_at)
+audit_log(**log_id**, actor_id → employee NULL, entity_name, entity_id, action, old_value TEXT, new_value TEXT, created_at)
+```
+
+### 5.4 Silme ve Güncelleme Kuralları (iş mantığına göre)
+
+| FK | Kural | Gerekçe |
+|----|-------|---------|
+| alt tür talepler → `request` | `ON DELETE CASCADE` | Alt tür, üst kayıt olmadan anlamsız |
+| `expense_item`, `approval_step` → üst talep | `ON DELETE CASCADE` | Weak entity |
+| `request.requester_id` → `employee` | `ON DELETE RESTRICT` | Çalışan silinmez, `is_active = false` yapılır (soft delete) |
+| `employee.manager_id` | `ON DELETE SET NULL` | Yönetici ayrılırsa ilişki boşa düşer |
+| `department.head_employee_id` | `ON DELETE SET NULL` | Başkan ayrılırsa departman kalır |
+| `vehicle_request.vehicle_id` | `ON DELETE SET NULL` | Araç filodan çıkarsa geçmiş talep korunur |
+| `audit_log.actor_id` | `ON DELETE SET NULL` | Log asla silinmemeli |
+| `notification.recipient_id` | `ON DELETE CASCADE` | Kişiye özel, onsuz değersiz |
+| `menu_item` → `daily_menu` | `ON DELETE CASCADE` | Menü silinirse kalemleri de silinir |
+| `reimbursement_payment` → `expense_request` | `ON DELETE RESTRICT` | Ödenmiş masraf silinemez |
+| `receipt_file` → `expense_item`, `receipt_ai_check` → `receipt_file` | `ON DELETE CASCADE` | Fiş, kalemle birlikte yaşar |
+| `expense_item.currency_code`, `exchange_rate` → `currency` | `ON DELETE RESTRICT`, `ON UPDATE CASCADE` | Kullanımdaki para birimi silinemez |
+| `approval_delegation` → `employee` | `ON DELETE CASCADE` | Çalışan yoksa vekâlet anlamsız |
+| `approval_step.decided_by_id` | `ON DELETE SET NULL` | Karar geçmişi korunur |
+| `policy_chunk` → `policy_document` | `ON DELETE CASCADE` | Weak entity |
+| `chat_message_source` → `policy_chunk` | `ON DELETE CASCADE` | Doküman kalkarsa atıf da kalkar |
+| `chat_session` → `employee`, `chat_message` → `chat_session` | `ON DELETE CASCADE` | Kişisel konuşma verisi |
+
+Ek gelişmiş kısıt: Aynı araca çakışan zaman aralığında iki rezervasyon girilemez. Bu, PostgreSQL `EXCLUDE USING gist (vehicle_id WITH =, tstzrange(start_at, end_at) WITH &&)` ile sağlanacak. Demoda iyi bir gösterim olur.
+
+---
+
+## 6. Normalizasyon Notları (raporda anlatılacak örnekler)
+
+- **1NF:** Masraf fişleri tek bir kolonda liste olarak tutulmaz, `expense_item` tablosuna ayrılır. Alerjenler de virgüllü metin yerine `dish_allergen` tablosunda tutulur.
+- **2NF:** `project_member(project_id, employee_id, joined_at, …)` içinde çalışanın adı tutulmaz. Ad yalnızca `employee_id`'ye bağlıdır, yani kısmi bağımlılık olurdu.
+- **3NF:** `employee` tablosunda `dept_name` tutulmaz. `employee_id → dept_id → dept_name` geçişli bağımlılıktır.
+- **Türetilmiş veri:** Masraf talebinin toplam tutarı `expense_request` içinde saklanmaz, `expense_item` toplamından view ile hesaplanır. Böylece güncelleme anomalisi oluşmaz. Kalemlerin TL karşılığı da aynı şekilde `exchange_rate` ile view'da hesaplanır.
+- **Para birimi kalem düzeyinde:** Bir seyahatte hem EUR hem TL harcama olabilir. Bu yüzden para birimi `expense_request`'te değil `expense_item`'da tutulur.
+- **Vekâlet ve karar veren:** `approval_step.approver_id` (atanan) ile `decided_by_id` (fiilen karar veren) ayrı tutulur. İkisi aynı bilgi değildir, dolayısıyla tekrar oluşmaz.
+- **BCNF:** Her tablonun determinant'larının aday anahtar olduğu fonksiyonel bağımlılık listesiyle gösterilecek. Örneğin `software_product`'ta hem `product_id` hem de `(vendor, name)` aday anahtardır.
+- `leave_balance.used_days` bilinçli bir denormalizasyon adayıdır (onaylı izinlerden hesaplanabilir). Raporda tartışılacak: ya view ile hesaplanacak ya da transaction ile tutarlı tutulacak.
+
+---
+
+## 7. Veritabanı Uyarlaması
+
+### 7.1 İndeks Planı
+
+| İndeks | Hizmet ettiği sorgu |
+|--------|---------------------|
+| `request(requester_id, created_at DESC)` | "Taleplerim" ekranı |
+| `request(status, request_type)` | Durum filtreleri, raporlar |
+| `approval_step(approver_id) WHERE status = 'PENDING'` (**partial index**) | "Onayımı bekleyenler" ekranı |
+| `expense_item(category_id)` | Kategori bazlı harcama raporları |
+| `audit_log USING BRIN(created_at)` | Büyük log tablosunda tarih aralığı |
+| `daily_menu(menu_date)` | "Bugünün menüsü" |
+| `employee(dept_id)`, `project_member(employee_id)` | Organizasyon sorguları |
+| GiST: `vehicle_request` çakışma kısıtı | Araç müsaitliği |
+| `approval_delegation(delegator_id, start_date, end_date)` | Onay adımı açılırken "bu kişinin bugün vekili var mı?" kontrolü |
+| `exchange_rate(currency_code, rate_date DESC)` (PK) | Kalemin tarihindeki kuru bulma |
+| `receipt_ai_check(file_id, checked_at DESC)` | Fişin son AI kararı |
+| HNSW: `policy_chunk.embedding` (pgvector) | Asistanın mevzuat araması |
+| `chat_message(session_id, created_at)` | Konuşma geçmişi |
+
+Her indeks, demoda **indeksli ve indekssiz** `EXPLAIN ANALYZE` çıktılarıyla karşılaştırılacak.
+
+### 7.2 View'lar
+
+- `v_request_overview`: talep, talep eden, departman, proje, mevcut onay adımı
+- `v_my_pending_approvals`: onaylayıcıya göre bekleyen adımlar
+- `v_expense_request_total`: masraf talebi başına toplam tutar
+- `v_leave_balance_remaining`: kalan izin günleri
+- `v_today_menu`: bugünün menüsü, alerjenler ve ortalama puan
+- `v_department_monthly_spend`: raporlama rolü yalnızca bu view'lara erişir
+- `v_expense_item_try`: masraf kalemlerinin TL karşılığı (kur ile)
+- `v_expense_ai_summary`: talep başına AI fiş kontrolü özeti (onaylayıcı ekranında gösterilir)
+- `v_active_delegations`: bugün geçerli vekâletler
+- `v_chatbot_menu`, `v_chatbot_policy`: asistanın erişebildiği tek veri kaynakları
+
+### 7.3 Veritabanı Rolleri (GRANT / REVOKE)
+
+| DB rolü | Yetki |
+|---------|-------|
+| `workdesk_admin` | Tüm tablolarda tam yetki, DDL |
+| `workdesk_app` | Backend'in bağlandığı rol. Tablolarda SELECT/INSERT/UPDATE, `audit_log` üzerinde yalnızca INSERT, DELETE yok |
+| `workdesk_hr` | `employee`, `leave_*` tablolarında yazma |
+| `workdesk_finance` | `expense_*`, `reimbursement_payment` tablolarında yazma |
+| `workdesk_reporting` | Yalnızca `v_*` view'larında SELECT. Ham tablolar REVOKE |
+| `workdesk_chatbot` | Yalnızca `v_chatbot_*` view'larında SELECT, `chat_*` tablolarında INSERT. Masraf, maaş gibi tablolara erişemez |
+
+Demoda `workdesk_reporting` rolüyle ham tabloya erişmeye çalışılıp `permission denied` hatası gösterilecek. Aynı gösterim asistan için de yapılacak: asistanın bağlandığı rol, başka çalışanların masraflarını **veritabanı seviyesinde** okuyamaz. Model yanlış bir sorgu üretse bile veri sızmaz.
+
+### 7.4 Sentetik Veri ve Toplu Yükleme
+
+Python (Faker) ile CSV üretilecek ve PostgreSQL `COPY` ile toplu yüklenecek. Gerekirse `executemany` ile batch insert yapılacak. Hedef hacimler:
+
+| Tablo | Hedef satır |
+|-------|-------------|
+| `employee` | ~3.000 |
+| `request` (+ alt türler) | **~300.000** (4 yıllık geçmiş, kişi başı yılda ~25 talep) |
+| `approval_step` | **~650.000** |
+| `expense_item` / `receipt_file` | **~250.000+** |
+| `receipt_ai_check` | **~270.000** |
+| `exchange_rate` | ~4 yıl × iş günü × 5 para birimi ≈ 5.000 |
+| `notification` | ~800.000 |
+| `audit_log` | **~1.000.000** |
+| `meal_rating` | **~300.000** |
+| `chat_message` | **~300.000** |
+| `daily_menu` / `menu_item` | 4 yıl × 2 yemekhane × 2 öğün |
+
+Not: Sentetik fişler için gerçek görsel üretilmez. `receipt_file` satırları sahte yol ve özet içerir, `receipt_ai_check` sonuçları da üretilir. Gerçek AI kontrolü demoda birkaç gerçek fiş üzerinde gösterilir.
+
+Üretilen veri gerçekçi dağılımlar içermeli: Pazartesi daha fazla talep, departmana göre farklı masraf seviyeleri, bazı onaylayıcıların daha yavaş karar vermesi gibi. Böylece analitik sorgular anlamlı sonuç verir.
+
+---
+
+## 8. Uygulama Mimarisi (3 Katman)
+
+```
+[ Web Client (React) ]  ⇄  HTTP/JSON  ⇄  [ Web Server (Python REST API) ]  ⇄  ODBC  ⇄  [ PostgreSQL + pgvector ]
+                                                    ⇅
+                                     [ Yerel AI servisi (şirket sunucusunda) ]
+                                       • Dil modeli: BEM Asistan
+                                       • Görsel model: fiş okuma
+                                       • Embedding modeli: mevzuat araması
+```
+
+**Yerel AI neden önemli:** Fişler ve şirket mevzuatı hassas veridir. Modeller şirketin kendi sunucusunda çalıştığı için veri dışarı çıkmaz. Bu, ürünün müşteri şirketlere satışında da güçlü bir argümandır.
+
+### 8.1 Teknoloji Seçimi
+
+| Katman | Seçim | Neden |
+|--------|-------|-------|
+| Veritabanı | **PostgreSQL 16+** | Partial/BRIN/GiST indeks, exclusion constraint, window function, güçlü `EXPLAIN ANALYZE`, GRANT/REVOKE |
+| Backend | **Python 3.12 + FastAPI**, veritabanı erişimi **pyodbc + PostgreSQL ODBC sürücüsü (psqlODBC)** ile, **ham SQL** (ORM yok) | Yönergedeki "ODBC/JDBC ile erişim" şartını birebir karşılar. SQL'i elle yazmak ders açısından doğru ve raporda gösterilebilir. Veri üretim betikleri de Python olduğu için ekip tek dil kullanır |
+| Frontend | **React + Vite + TypeScript** | Dashboard tipi arayüz için hızlı geliştirme |
+| AI | **Ollama** üzerinde açık ağırlıklı modeller (dil, görsel ve embedding). Model seçimi Faz 4'te yapılacak | Şirket içinde çalışır, internet veya ücretli API gerektirmez. Backend, AI'ya tek bir `ai` modülü üzerinden erişir; böylece model veya sağlayıcı sonradan değiştirilebilir |
+| Vektör arama | **pgvector** (PostgreSQL eklentisi) | Mevzuat parçaları ayrı bir veritabanında değil, aynı PostgreSQL'de tutulur. Ders kapsamında indeks konusuna da örnek olur |
+| Yerel ortam | **Docker Compose** (db + api + web) | Tüm ekip aynı ortamda çalışır. ODBC sürücüsü API imajına kurulur, böylece kimse kendi makinesinde uğraşmaz |
+
+> **ODBC notu:** Veritabanı erişimi tek bir `db` modülünün arkasında tutulacak (bağlantı havuzu, `transaction()` yardımcısı, parametreli sorgu). `pyodbc` varsayılan olarak autocommit kapalı çalışır. Bu sayede BEGIN / COMMIT / ROLLBACK açıkça kodda görünür ve rapora örnek olarak konabilir. Toplu veri yükleme ise (§7.4) performans için ODBC yerine doğrudan `COPY` ile yapılır.
+
+### 8.2 Menüler ve Ekranlar (ara raporda istenen)
+
+1. **Giriş**
+2. **Ana Sayfa / Dashboard:** açık taleplerim, bekleyen onaylarım, bugünün menüsü, izin bakiyem
+3. **Yeni Talep:** tür seçimi ve türe özel form (izin / masraf + fiş kalemleri / araç / yazılım)
+4. **Taleplerim:** liste, filtreler, detay ve onay zinciri zaman çizelgesi
+5. **Onay Kutusu:** onayla veya reddet, yorum ekle (yalnızca onaylayıcı rolleri)
+6. **İzinlerim:** bakiye ve geçmiş
+7. **Araç Filosu ve Takvim:** müsaitlik görünümü
+8. **Lisanslarım / Yazılım Kataloğu**
+9. **Yemekhane:** günlük ve haftalık menü, puanlama
+10. **BEM Asistan:** sohbet ekranı, konuşma geçmişi, cevaplarda kaynak doküman bağlantıları
+11. **Vekâlet:** vekil atama, aktif ve geçmiş vekâletler
+12. **Raporlar:** departman harcamaları, onay süreleri, lisans maliyetleri, AI fiş kontrolü istatistikleri (yönetici, finans)
+13. **Yönetim:** departman, proje, çalışan, rol, onay kuralı, para birimi/kur ve mevzuat dokümanı yükleme (admin, İK)
+
+### 8.3 Transaction Gerektiren İşlemler
+
+| İşlem | Tek transaction içinde |
+|-------|------------------------|
+| **Talep oluşturma** | `request` + alt tür tablosu + (masrafsa) N adet `expense_item` ve `receipt_file` + kurala göre `approval_step`'ler (aktif vekâlet varsa vekile atanır) + ilk onaylayıcıya `notification` + `audit_log`. Aynı fiş daha önce yüklendiyse (SHA-256 çakışması) tamamı **ROLLBACK** |
+| **AI fiş kontrolü tamamlandı** | Her fiş için `receipt_ai_check` + `request.status` AI_REVIEW → PENDING + ilk onay adımı PENDING + bildirim. AI servisi yanıt vermezse talep "UNREADABLE" kararıyla yine insana düşer; süreç tıkanmaz |
+| **Mevzuat dokümanı yükleme** | `policy_document` + tüm `policy_chunk`'lar (embedding'leriyle). Embedding üretimi yarıda kalırsa doküman hiç eklenmez |
+| **Onay adımı karar** | `approval_step` güncelle → sonraki adımı PENDING yap **veya** `request.status` = APPROVED/REJECTED → bildirim → log |
+| **İzin son onayı** | `request` APPROVED + `leave_balance.used_days` artırılır. Bakiye yetmezse **ROLLBACK** |
+| **Araç talebi onayı** | Araç atanır. Exclusion constraint çakışma bulursa **ROLLBACK** ve kullanıcıya hata gösterilir |
+| **Yazılım talebi onayı** | `request` FULFILLED + `software_license` kaydı |
+| **Masraf ödemesi** | `reimbursement_payment` + `request` FULFILLED + log |
+
+Eşzamanlılık için iki onaylayıcının aynı adıma aynı anda karar vermesi `SELECT … FOR UPDATE` ile engellenecek.
+
+---
+
+## 9. Analitik Sorgular (en az 5 tane)
+
+### 9.1 Sorgu Listesi
+
+| # | Soru | Kullanılan teknikler |
+|---|------|----------------------|
+| Q1 | Son 12 ayda, departman başına aylık masraf iadesi toplamı. Şirket ortalamasının üstündeki departmanlar | 4+ tablo JOIN, GROUP BY/HAVING, subquery |
+| Q2 | Onay darboğazları: her onaylayıcının ortalama karar süresi ve departman içi sıralaması | JOIN, AVG(interval), `RANK() OVER (PARTITION BY dept)` |
+| Q3 | Her departmanda en çok lisans maliyeti üreten ilk 3 proje | JOIN, `ROW_NUMBER() OVER (PARTITION BY …)`, subquery |
+| Q4 | Yıllık izin hakkının %80'inden fazlasını kullanmış çalışanlar ve izinlerinin aylara göre kümülatif dağılımı | JOIN, `SUM() OVER (ORDER BY …)`, HAVING |
+| Q5 | Yemekhanede puanı son 4 haftada en çok düşen yemekler | JOIN, `LAG()` / haftalık AVG, GROUP BY |
+| Q6 | Araç filosu doluluk oranı: araç başına aylık kullanılan saat / toplam saat | JOIN, GROUP BY, `generate_series` |
+| Q7 | Hiç reddedilmemiş ama ortalamadan uzun bekleyen talep türleri ve projeleri | NOT EXISTS (korelasyonlu subquery), GROUP BY |
+| Q8 | AI ile insan onaylayıcının uyum oranı: AI'nın "şüpheli" dediği fişlerin kaçı insan tarafından reddedildi, departman ve kategori bazında | 5 tablo JOIN, GROUP BY/HAVING, subquery ile fişin son AI kararı |
+| Q9 | Döviz cinsinden masrafların TL karşılığıyla, para birimi ve çeyrek bazında toplamı | JOIN, `LATERAL` subquery (en yakın kur), GROUP BY ROLLUP |
+
+### 9.2 Performans Gösterimi
+
+Her sorgu için şu adımlar izlenecek:
+1. İndeks olmadan `EXPLAIN (ANALYZE, BUFFERS)` çalıştırılıp maliyet ve süre kaydedilir.
+2. İndeks eklenir, aynı ölçüm tekrarlanır.
+3. Sonuçlar raporda bir tablo ile verilir: Seq Scan → Index Scan / Bitmap Heap Scan dönüşümü, süre ve maliyet farkı.
+
+---
+
+## 10. Faz Planı
+
+Bugün: **14 Ekim 2026**. Ara rapora **6 gün** var. Bu yüzden Faz 0 ve Faz 1 sıkıştırılmış durumda.
+
+### Faz 0: Kapsam ve Kararlar (14–15 Ekim)
+- [x] Grup üyeleri: Emre İnci, Bekir Ata Yıldırım, Murat Yılmaz
+- [x] Görev dağılımı: Emre → veritabanı, Murat → backend, Ata → frontend ve veri üretimi
+- [x] Teknoloji kararı: PostgreSQL + Python (FastAPI, pyodbc) + React (§8.1)
+- [x] İş modeli: BEM Software Technology (~3.000 çalışan), müşteri başına ayrı kurulum (§2.1)
+- [x] Ek özellikler: döviz, vekâlet, AI fiş kontrolü, BEM Asistan
+- [ ] Bu belgedeki kapsamın kesinleştirilmesi (hangi talep türleri v1'de olacak)
+- [ ] Hocaya sorulacak: miniworld çerçevesi (B2E ürün)
+- [ ] Repo yapısı: `/docs`, `/db`, `/backend`, `/frontend`, `/data-gen`
+
+### Faz 1: Kavramsal ve Mantıksal Tasarım → **ARA RAPOR** (15–20 Ekim)
+- [ ] Gereksinim analizi metni (§2, §3)
+- [ ] EER diyagramı (superclass/subclass, weak entity, recursive ve ternary ilişkiler)
+- [ ] EER'den ilişkisel şemaya geçiş ve şema diyagramı
+- [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF)
+- [ ] Tablo, anahtar ve kısıt listesi (§5)
+- [ ] Menü ve fonksiyon listesi (§8.2)
+- [ ] İlk DDL taslağı (`db/schema.sql`), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir
+- [ ] **Ara rapor PDF teslimi: 20 Ekim 23:59**
+
+### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata)
+- [ ] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint
+- [ ] `roles.sql`: DB rolleri ve GRANT/REVOKE
+- [ ] `views.sql`
+- [ ] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları)
+- [ ] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum
+
+### Faz 3: Backend (REST API) (27 Ekim – 14 Kasım) · Sorumlu: Murat
+- [ ] FastAPI iskeleti, `db` modülü (pyodbc bağlantı havuzu ve transaction yardımcısı), kimlik doğrulama (JWT)
+- [ ] Talep oluşturma ve onay akışı servisleri (transaction'lar, §8.3)
+- [ ] İzin, araç, lisans, masraf, yemekhane ve rapor endpoint'leri
+- [ ] Transaction ve rollback senaryoları için entegrasyon testleri
+
+### Faz 4: Frontend (5 – 24 Kasım) · Sorumlu: Ata
+- [ ] Giriş ve rol bazlı menü
+- [ ] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu (AI kararı gösterimi)
+- [ ] İzin, Araç, Lisans, Yemekhane, Vekâlet ekranları
+- [ ] BEM Asistan sohbet ekranı
+- [ ] Raporlar ekranı (grafiklerle)
+- [ ] Yönetim (CRUD) ekranları
+
+### Faz 4b: AI Özellikleri (10 – 26 Kasım) · Sorumlu: Murat
+- [ ] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, görsel, embedding)
+- [ ] Fiş kontrolü: görselden tutar, tarih, işletme ve para birimi okuma, girilen değerlerle karşılaştırma, `receipt_ai_check` kaydı
+- [ ] Mevzuat dokümanı yükleme: parçalara ayırma, embedding üretme, `policy_chunk`'a yazma
+- [ ] BEM Asistan: soru türünü belirleme (yemek / mevzuat / diğer), view'lardan veya mevzuattan cevap, kaynak gösterme
+- [ ] Örnek şirket için 5–10 sayfalık sahte mevzuat dokümanları (izin, masraf, araç, yazılım politikaları)
+
+> AI kısmı en riskli faz. Zaman yetmezse öncelik sırası: **fiş kontrolü > mevzuat soruları > yemek soruları**. Yemek soruları basit bir view sorgusuyla da cevaplanabilir.
+
+### Faz 5: Analitik Sorgular ve Performans (17 – 27 Kasım) · Sorumlu: Emre
+- [ ] Q1–Q9 sorgularının yazılması (`db/queries/`)
+- [ ] İndeksli ve indekssiz `EXPLAIN ANALYZE` karşılaştırmaları
+- [ ] Sonuçların ekran görüntüsü ve tablo olarak rapora aktarılması
+
+### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık)
+- [ ] Son rapor (yönergedeki 8 başlık eksiksiz)
+- [ ] Ortam bilgileri (donanım, yazılım, VTYS sürümü)
+- [ ] Uygulama tanıtımı ve örnek kullanım ekran görüntüleri
+- [ ] Demo senaryosu provası (§11)
+- [ ] **Son rapor ve kod teslimi: 3 Aralık 23:59**
+
+---
+
+## 11. Demo Senaryosu Taslağı
+
+1. Mühendis girişi → IntelliJ Ultimate talebi oluşturur.
+2. Proje lideri girişi → Onay Kutusu'nda talebi görür ve onaylar.
+3. IT girişi → 2. onay → lisans otomatik oluşur (tek transaction).
+4. Mühendis 3 kalemli bir masraf talebi girer (biri EUR) ve fiş görsellerini yükler → AI bir fişi "şüpheli" işaretler (tutar uyuşmuyor) → onaylayıcı gerekçeyi görüp o talebi reddeder ya da düzeltme ister → doğru talep finans onayından geçer → TL karşılığıyla ödeme kaydı oluşur.
+5. Aynı fiş ikinci kez yüklenmeye çalışılır → SHA-256 UNIQUE ihlali → ROLLBACK.
+6. Proje lideri izne çıkmadan önce vekil atar → yeni talep vekilin onay kutusuna düşer.
+7. BEM Asistan'a "Bugün yemekte ne var?" ve "Yurt dışı yemek masrafında üst limit ne?" diye sorulur → cevaplar view'dan ve mevzuattan, kaynaklarıyla gelir.
+8. Yetersiz bakiye ile izin onayı denenir → **ROLLBACK** ve hata mesajı gösterilir.
+9. Çakışan araç rezervasyonu denenir → exclusion constraint hatası gösterilir.
+10. `workdesk_reporting` ve `workdesk_chatbot` rolleriyle ham tabloya erişim denenir → `permission denied`.
+11. Rapor ekranı → analitik sorgular çalıştırılır, `EXPLAIN ANALYZE` ile indeks etkisi gösterilir.
+
+---
+
+## 12. Açık Sorular ve Ertelenen Kararlar
+
+- **Masraf kuralları (sonra konuşulacak):** onay eşikleri, kategori limitleri, AI'nın "şüpheli" demesi için tolerans (ör. tutar farkı %5'ten fazlaysa)
+- **Ek talep türleri:** duruma göre eklenecek (eğitim/konferans, donanım, avans…)
+- **Teslim formatları:** ara/son rapor formatı ve EER çizim aracı sonra kararlaştırılacak
+- **BEM Asistan kapsamı:** çalışan kendi kişisel verisini de sorabilsin mi (ör. "kaç gün iznim kaldı?")? Sorabilirse asistanın yalnızca soran kişinin satırlarını görmesi gerekir (row-level security)
+- **Sunucu donanımı:** yerel modeller için GPU gerekebilir. Demoyu hangi makinede çalıştıracağız?
