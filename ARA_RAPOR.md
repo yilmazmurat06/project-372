@@ -82,7 +82,7 @@ Bir çalışan birden fazla role sahip olabilir.
 2b. Döviz cinsinden kalemlerin TL karşılığı, harcama tarihindeki kurla hesaplanmalıdır.
 3. Talep, talep türüne ve onay kurallarına göre sıralı onay adımlarından geçmelidir. Herhangi bir adımda red gelirse talep reddedilir.
 4. Onaylayıcı, kendisine düşen talepleri görüp yorumla onaylayabilmeli veya reddedebilmelidir.
-4a. Onaylayıcı, belirli bir tarih aralığı (ve isteğe bağlı talep türü) için bir vekil atayabilmelidir. Bu sürede açılan onay adımları vekile gider. Kararı fiilen kimin verdiği kaydedilir.
+4a. Onaylayıcı, belirli bir tarih aralığı (ve isteğe bağlı talep türü) için bir vekil atayabilmelidir. Atanan onaylayıcı değişmez; vekil onun adına karar verebilir. Kararı fiilen kimin verdiği ve hangi vekâletin kullanıldığı kaydedilir. Bir kişinin tarihleri çakışan iki vekâleti olamaz.
 5. Onaylanan izin, çalışanın izin bakiyesinden düşülmelidir. Bakiye yetersizse onay gerçekleşmemelidir.
 6. Aynı araç, çakışan zaman aralıklarında birden fazla talebe atanamamalıdır.
 7. Onaylanan yazılım talebi için çalışana lisans kaydı açılmalıdır.
@@ -139,14 +139,14 @@ Bir çalışan birden fazla role sahip olabilir.
 | Employee works_in Department | N:1 | Employee: total |
 | Employee reports_to Employee | N:1 | partial |
 | Department parent_of Department | 1:N | partial |
-| Department headed_by Employee | 1:1 | partial |
+| Department headed_by Employee | 1:1 | partial (`head_employee_id` UQ) |
 | Project belongs_to Department | N:1 | Project: total |
 | Project led_by Employee | N:1 | Project: total |
 | Employee member_of Project | M:N | partial |
 | Employee submits Request | 1:N | Request: total |
 | Request has ApprovalStep | 1:N (identifying) | ApprovalStep: total |
 | Employee decides ApprovalStep | 1:N | ApprovalStep: total |
-| ExpenseRequest contains ExpenseItem | 1:N (identifying) | her iki taraf total (en az 1 kalem) |
+| ExpenseRequest contains ExpenseItem | 1:N (identifying) | ExpenseItem: total. Talepte en az 1 kalem şartı gönderimde (DRAFT → PENDING/AI_REVIEW) kontrol edilir |
 | ExpenseItem in ExpenseCategory | N:1 | ExpenseItem: total |
 | VehicleRequest assigned Vehicle | N:1 | partial (onaydan önce boş) |
 | SoftwareRequest for SoftwareProduct | N:1 | total |
@@ -154,7 +154,7 @@ Bir çalışan birden fazla role sahip olabilir.
 | LeaveBalance of Employee / LeaveType | N:1 / N:1 | total |
 | DailyMenu at Cafeteria | N:1 | total |
 | ExpenseItem in Currency | N:1 | total |
-| ExpenseItem has ReceiptFile | 1:1 | her iki taraf total |
+| ExpenseItem has ReceiptFile | 1:1 | ReceiptFile: total (FK NOT NULL + UQ). ExpenseItem tarafı gönderimde total: DRAFT'ta fişsiz kalem olabilir, gönderimde her kalemin fişi şarttır |
 | ReceiptFile checked_by ReceiptAICheck | 1:N | partial |
 | ApprovalStep decided_by Employee | N:1 | partial (vekil olabilir) |
 | PolicyDocument split_into PolicyChunk | 1:N (identifying) | PolicyChunk: total |
@@ -176,7 +176,7 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 | dept_id | SERIAL | PK |
 | name | VARCHAR(100) | NOT NULL, UQ |
 | parent_dept_id | INT | FK → department, ON DELETE SET NULL |
-| head_employee_id | INT | FK → employee, ON DELETE SET NULL |
+| head_employee_id | INT | UQ, FK → employee, ON DELETE SET NULL |
 
 **job_title**
 | Kolon | Tip | Kısıt |
@@ -230,11 +230,11 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 | title | VARCHAR(150) | NOT NULL |
 | description | TEXT | |
 | priority | VARCHAR(10) | CK ∈ {LOW, NORMAL, HIGH} |
-| status | VARCHAR(12) | CK ∈ {DRAFT, AI_REVIEW, PENDING, APPROVED, REJECTED, CANCELLED, FULFILLED} |
+| status | VARCHAR(12) | NOT NULL, DEFAULT 'DRAFT', CK ∈ {DRAFT, AI_REVIEW, PENDING, APPROVED, REJECTED, CANCELLED, FULFILLED} |
 | created_at, updated_at | TIMESTAMPTZ | NOT NULL |
 | closed_at | TIMESTAMPTZ | |
 
-**leave_request**: (request_id **PK**, request_type CK = 'LEAVE'; FK (request_id, request_type) → request ON DELETE CASCADE, leave_type_id FK, start_date, end_date, day_count). CK end_date ≥ start_date, CK day_count > 0.
+**leave_request**: (request_id **PK**, request_type CK = 'LEAVE'; FK (request_id, request_type) → request ON DELETE CASCADE, leave_type_id FK, start_date, end_date, day_count). CK end_date ≥ start_date, CK day_count > 0. `balance_applied` BOOLEAN NOT NULL DEFAULT FALSE: onayda bakiye düşülünce TRUE olur, aynı onay tekrar işlenmez; iptalde iade edilip FALSE yapılır.
 
 **expense_request**: (request_id **PK**, request_type CK = 'EXPENSE'; FK (request_id, request_type) → request ON DELETE CASCADE, business_purpose, trip_start, trip_end).
 
@@ -246,13 +246,13 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 | category_id | INT | NOT NULL, FK → expense_category |
 | spent_on | DATE | NOT NULL |
 | merchant | VARCHAR(120) | |
-| amount | NUMERIC(12,2) | CK > 0 |
+| amount | NUMERIC(12,2) | NOT NULL, CK > 0 |
 | currency_code | CHAR(3) | NOT NULL, DEFAULT 'TRY', FK → currency |
 | description | VARCHAR(255) | |
 
 Para birimi talep düzeyinde değil kalem düzeyinde tutulur, çünkü bir seyahatte hem TL hem döviz harcaması olabilir.
 
-**vehicle_request**: (request_id **PK**, request_type CK = 'VEHICLE'; FK (request_id, request_type) → request ON DELETE CASCADE, vehicle_id FK → vehicle ON DELETE SET NULL, start_at, end_at, destination, purpose). CK end_at > start_at. **Exclusion constraint:** aynı `vehicle_id` için `[start_at, end_at)` aralıkları çakışamaz.
+**vehicle_request**: (request_id **PK**, request_type CK = 'VEHICLE'; FK (request_id, request_type) → request ON DELETE CASCADE, vehicle_id FK → vehicle ON DELETE SET NULL, start_at, end_at, destination, purpose). CK end_at > start_at. `is_active` BOOLEAN NOT NULL DEFAULT TRUE (talep REJECTED/CANCELLED olunca FALSE yapılır, atanan araç geçmiş için korunur). **Exclusion constraint:** aynı `vehicle_id` için `[start_at, end_at)` aralıkları, yalnızca `is_active` kayıtlarda çakışamaz (kısmi exclusion).
 
 **software_request**: (request_id **PK**, request_type CK = 'SOFTWARE'; FK (request_id, request_type) → request ON DELETE CASCADE, product_id FK, seat_count CK > 0, duration_months CK > 0, justification).
 
@@ -266,6 +266,8 @@ Para birimi talep düzeyinde değil kalem düzeyinde tutulur, çünkü bir seyah
 | approver_id | INT | FK → employee (kişiye atanan onaylayıcı: PROJECT_LEAD, DEPT_HEAD) |
 | approver_role_id | INT | FK → app_role (role atanan adım: HR, FINANCE, IT) |
 | decided_by_id | INT | FK → employee, ON DELETE SET NULL (fiilen karar veren, vekil olabilir) |
+| delegation_id | INT | FK → approval_delegation, ON DELETE SET NULL (karar vekâleten verildiyse kullanılan vekâlet) |
+| activated_at | TIMESTAMPTZ | Adımın PENDING olduğu an |
 | status | VARCHAR(10) | CK ∈ {WAITING, PENDING, APPROVED, REJECTED, SKIPPED} |
 | decided_at | TIMESTAMPTZ | |
 | comment | VARCHAR(500) | |
@@ -278,19 +280,19 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 3. HR, FINANCE, IT adımları role atanır. O role sahip, talep sahibi olmayan herhangi bir çalışan karar verebilir; ilk karar adımı kapatır.
 4. Uygun onaylayıcı yoksa adım PENDING kalır ve ADMIN rolüne bildirim gider; admin elle atar.
 
-**approval_delegation**: (delegation_id **PK**, delegator_id FK → employee ON DELETE CASCADE, delegate_id FK → employee ON DELETE CASCADE, start_date, end_date, request_type NULL (NULL = tüm türler), reason). CK delegator_id ≠ delegate_id, CK end_date ≥ start_date.
+**approval_delegation**: (delegation_id **PK**, delegator_id FK → employee ON DELETE CASCADE, delegate_id FK → employee ON DELETE CASCADE, start_date, end_date, request_type NULL (NULL = tüm türler), reason). CK delegator_id ≠ delegate_id, CK end_date ≥ start_date. **Exclusion constraint:** aynı `delegator_id` için tarih aralıkları çakışamaz.
 
 ### 4.3 Kaynaklar
 
 - **leave_type**: (leave_type_id **PK**, name UQ, annual_quota, is_paid)
-- **leave_balance**: (**employee_id** FK, **leave_type_id** FK, **year**, entitled_days, used_days). CK used_days ≤ entitled_days.
+- **leave_balance**: (**employee_id** FK, **leave_type_id** FK, **year**, entitled_days, used_days). CK 0 ≤ used_days ≤ entitled_days. Yıl aşan izin başlangıç yılının bakiyesinden düşülür. Onaylı izin iptal edilirse gün sayısı iade edilir. Bakiye satırı `SELECT … FOR UPDATE` ile kilitlenerek güncellenir.
 - **expense_category**: (category_id **PK**, name UQ, max_per_item)
 - **reimbursement_payment**: (payment_id **PK**, request_id FK → expense_request **UQ** ON DELETE RESTRICT, amount_try, paid_at, paid_by FK → employee, bank_ref)
 - **currency**: (currency_code CHAR(3) **PK**, name, symbol). Örnek: TRY, USD, EUR, GBP.
 - **exchange_rate**: (**currency_code** FK → currency ON DELETE RESTRICT, **rate_date**, rate_to_try NUMERIC(18,6) CK > 0)
 - **vehicle**: (vehicle_id **PK**, plate UQ, brand, model, seats, status)
 - **software_product**: (product_id **PK**, vendor, name, license_model, monthly_cost). UQ (vendor, name).
-- **software_license**: (license_id **PK**, product_id FK, employee_id FK, request_id FK → software_request ON DELETE SET NULL, start_date, end_date)
+- **software_license**: (license_id **PK**, product_id FK, employee_id FK, request_id FK → software_request ON DELETE SET NULL, start_date, end_date, unit_monthly_cost NOT NULL, atama anındaki aylık fiyat; ürün fiyatı sonradan değişse de geçmiş maliyet korunur)
 
 ### 4.4 Yemekhane
 
@@ -343,7 +345,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 - **1NF:** Fiş kalemleri ve alerjenler çok değerli kolon yerine ayrı tablolarda tutulur (`expense_item`, `dish_allergen`).
 - **2NF:** Bileşik anahtarlı tablolarda (`project_member`, `leave_balance`, `meal_rating`) anahtarın yalnızca bir parçasına bağlı kolon yoktur. Örneğin çalışan adı `project_member`'da değil, `employee`'de tutulur.
 - **3NF:** Geçişli bağımlılık yoktur. Örneğin `employee` tablosunda departman adı tutulmaz (`employee_id → dept_id → name`).
-- **BCNF:** Tüm fonksiyonel bağımlılıkların sol tarafı aday anahtardır. Örneğin `software_product`'ta `product_id` ve `(vendor, name)` aday anahtardır. Fonksiyonel bağımlılık listesi son raporda tablo bazında verilecektir.
+- **BCNF:** Tüm fonksiyonel bağımlılıkların sol tarafı aday anahtardır. Örneğin `software_product`'ta `product_id` ve `(vendor, name)` aday anahtardır. Bu iddia henüz tablo bazında gösterilmemiştir; fonksiyonel bağımlılık ve aday anahtar listesi son raporda verilecektir.
 - **Türetilmiş veri:** Masraf toplamı ve kalemlerin TL karşılığı saklanmaz, view ile hesaplanır. `leave_balance.used_days` ise performans için bilinçli olarak tutulur ve transaction ile tutarlı kalması sağlanır.
 
 ---
@@ -354,7 +356,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 |------|------|
 | VTYS | PostgreSQL 16 + pgvector eklentisi |
 | İndeksler | `request(requester_id, created_at)`, `request(status, request_type)`, `approval_step(approver_id) WHERE status='PENDING'` (partial), `approval_delegation(delegator_id, start_date, end_date)`, `audit_log` BRIN(created_at), `daily_menu(menu_date)`, araç çakışması için GiST, `policy_chunk.embedding` için HNSW |
-| View'lar | `v_request_overview`, `v_my_pending_approvals`, `v_expense_request_total`, `v_expense_item_try`, `v_expense_ai_summary`, `v_leave_balance_remaining`, `v_today_menu`, `v_department_monthly_spend`, `v_chatbot_menu`, `v_chatbot_policy` |
+| View'lar | `v_request_overview`, `v_my_pending_approvals`, `v_expense_request_total`, `v_expense_item_try`, `v_expense_ai_summary`, `v_leave_balance_remaining`, `v_active_delegations`, `v_today_menu`, `v_department_monthly_spend`, `v_chatbot_menu`, `v_chatbot_policy` |
 | DB rolleri | `workdesk_admin`, `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_reporting`, `workdesk_chatbot` (yalnızca kendi view'larını okur). GRANT/REVOKE ile yetkilendirilir |
 | Veri yükleme | Python (Faker) ile CSV üretimi ve `COPY` ile toplu yükleme. `request` ~300k, `approval_step` ~650k, `expense_item` ~250k, `receipt_ai_check` ~270k, `meal_rating` ~300k, `chat_message` ~300k, `audit_log` ~1M satır |
 | Analitik sorgular | Departman bazlı masraf (HAVING ve subquery), onaylayıcı darboğaz sıralaması (RANK), departman başına en maliyetli 3 proje (ROW_NUMBER), kümülatif izin kullanımı (SUM OVER), yemek puanı trendi (LAG), AI ile insan kararının uyum oranı, döviz masraflarının TL karşılığı (LATERAL, ROLLUP) |
@@ -384,7 +386,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 
 ### 6.1 Transaction Gerektiren Başlıca İşlemler
 
-1. **Talep oluşturma:** `request` + alt tür + fiş kalemleri ve fiş dosyaları + onay adımları (aktif vekâlet varsa vekile) + bildirim + log. Aynı fiş daha önce yüklenmişse ROLLBACK.
+1. **Talep oluşturma:** `request` + alt tür + fiş kalemleri ve fiş dosyaları + onay adımları (atanan onaylayıcı kalır, vekâlet karar anında kaydedilir) + bildirim + log. Aynı fiş daha önce yüklenmişse ROLLBACK.
 2. **AI kontrolü sonucu:** her fiş için kontrol kaydı + talebi AI_REVIEW'dan PENDING'e alma + ilk onaylayıcıya bildirim
 3. **Onay kararı:** adım güncelleme → sonraki adımı açma veya talebi sonuçlandırma → bildirim → log
 4. **İzin onayı:** talep onayı + bakiye düşümü. Bakiye yetersizse ROLLBACK.

@@ -102,6 +102,7 @@ table("req", "leave_request", "subclass", None, [
     ("start_date", "DATE", "", None),
     ("end_date", "DATE", "", None),
     ("day_count", "SMALLINT", "", None),
+    ("balance_applied", "BOOLEAN", "", None),
 ])
 table("req", "expense_request", "subclass", None, [
     ("request_id", "BIGINT", "PF", "request"),
@@ -128,6 +129,7 @@ table("req", "vehicle_request", "subclass", None, [
     ("end_at", "TIMESTAMPTZ", "", None),
     ("destination", "VARCHAR(150)", "", None),
     ("purpose", "VARCHAR(255)", "", None),
+    ("is_active", "BOOLEAN", "", None),
 ])
 table("req", "software_request", "subclass", None, [
     ("request_id", "BIGINT", "PF", "request"),
@@ -150,7 +152,9 @@ table("req", "approval_step", "weak", "~650K", [
     ("approver_id", "INT", "F", "employee"),
     ("approver_role_id", "INT", "F", "app_role"),
     ("decided_by_id", "INT", "F", "employee"),
+    ("delegation_id", "INT", "F", "approval_delegation"),
     ("status", "VARCHAR(10)", "", None),
+    ("activated_at", "TIMESTAMPTZ", "", None),
     ("decided_at", "TIMESTAMPTZ", "", None),
     ("comment", "VARCHAR(500)", "", None),
 ])
@@ -223,6 +227,7 @@ table("res", "software_license", None, None, [
     ("request_id", "BIGINT", "F", "software_request"),
     ("start_date", "DATE", "", None),
     ("end_date", "DATE", "", None),
+    ("unit_monthly_cost", "NUMERIC(10,2)", "", None),
 ])
 
 # 4. Yemekhane

@@ -62,7 +62,7 @@ Orta-büyük ölçekli bir yazılım şirketinin iç operasyonlarını tek bir p
 - **Şirket aracı talebi:** Müşteri ziyareti için belirli tarih ve saat aralığında araç istenir. Onay sonrası boşta olan bir araç atanır. Aynı araç çakışan saatlere iki kez atanamaz.
 - **Masraf iadesi (AI fiş kontrolü ile):** Şirket dışı görevde yenen yemek cepten ödenir. Çalışan fişleri kalem kalem girer ve **her fişin görselini yükler**. Varsayılan para birimi TL'dir, yurt dışı harcamalarda döviz seçilebilir. Talep önce **AI fiş kontrolünden** geçer: AI, görseldeki tutar, tarih ve işletme bilgisini okuyup çalışanın girdiğiyle karşılaştırır ve "uygun" ya da "şüpheli" kararı verir. Bu karar **tavsiye niteliğindedir**. Talep her durumda gerekçesiyle birlikte ilgili onaylayıcının önüne düşer, son kararı insan verir. Onay zincirinden sonra geri ödeme kaydı oluşur.
 - **İzin talebi:** Önce proje lideri onaylar, sonra Head of Engineering (2. onay). Onaylanınca çalışanın izin bakiyesi düşer.
-- **Vekâlet:** İzne çıkan bir onaylayıcı, belirli bir tarih aralığı için onay yetkisini başka bir çalışana devreder. Bu sürede ona düşen onaylar vekiline gider. Kararı kimin verdiği ayrıca kaydedilir.
+- **Vekâlet:** İzne çıkan bir onaylayıcı, belirli bir tarih aralığı için onay yetkisini başka bir çalışana devreder. Atanan onaylayıcı değişmez; vekil onun adına karar verebilir. Kararı fiilen kimin verdiği ve hangi vekâletin kullanıldığı ayrıca kaydedilir.
 - **Yemekhane:** Çalışanlar şirket yemekhanesinin günlük menüsünü görür, yemekleri puanlayabilir.
 - **BEM Asistan (chatbot):** Şirketin **kendi sunucusunda çalışan** bir yapay zekâ asistanı. Çalışanlar "Bugün yemekte ne var?" ya da "Yıllık izin kaç gün, nasıl devredilir?" gibi sorular sorar. Asistan yemek gibi canlı bilgileri veritabanındaki view'lardan okur. Şirket mevzuatı sorularını ise yüklenmiş yönetmelik dokümanlarından, kaynak göstererek yanıtlar.
 - **Durum takibi (dashboard):** Herkes kendi taleplerinin durumunu, yöneticiler bekleyen onaylarını, yönetim ise departman bazlı harcama ve onay sürelerini görür.
@@ -164,7 +164,7 @@ Bir çalışan birden fazla role sahip olabilir. Örneğin hem proje lideri hem 
 | ExpenseItem **in** Currency | N:1 | total (varsayılan TRY) |
 | Employee **delegates_to** Employee | M:N (recursive, attr: tarih aralığı, talep türü) | ApprovalDelegation |
 | ApprovalStep **decided_by** Employee | N:1 | atanan onaylayıcıdan farklı olabilir (vekil) |
-| ExpenseItem **has** ReceiptFile | 1:1 | total |
+| ExpenseItem **has** ReceiptFile | 1:1 | ReceiptFile: total (FK NOT NULL + UQ). Kalem tarafı gönderimde total (DRAFT'ta fişsiz kalem olabilir) |
 | ReceiptFile **checked_by** ReceiptAICheck | 1:N | partial |
 | Employee **opens** ChatSession **contains** ChatMessage | 1:N / 1:N | |
 | PolicyDocument **split_into** PolicyChunk | 1:N (identifying) | weak |
@@ -181,7 +181,7 @@ PK **kalın**, FK `→ tablo` olarak gösterildi.
 ### 5.1 Organizasyon
 
 ```
-department(**dept_id**, name UNIQUE, parent_dept_id → department NULL, head_employee_id → employee NULL)
+department(**dept_id**, name UNIQUE, parent_dept_id → department NULL, head_employee_id → employee NULL UNIQUE)
 job_title(**job_title_id**, name, level CHECK(level BETWEEN 1 AND 10))
 employee(**employee_id**, first_name, last_name, email UNIQUE, phone, hire_date,
          dept_id → department, manager_id → employee NULL, job_title_id → job_title,
@@ -199,22 +199,26 @@ project_member(**project_id** → project, **employee_id** → employee, **joine
 
 ```
 request(**request_id**, requester_id → employee, project_id → project NULL,
-        request_type CHECK IN ('LEAVE','EXPENSE','VEHICLE','SOFTWARE'),
+        request_type NOT NULL CHECK IN ('LEAVE','EXPENSE','VEHICLE','SOFTWARE'),
         title, description, priority, status, created_at, updated_at, closed_at NULL,
         UNIQUE(request_id, request_type))
   Her alt tür tablosu sabit bir request_type değeri taşır ve (request_id, request_type) ile request'e bağlanır:
   yanlış türde alt kayıt eklenemez, bir talep iki farklı alt tür tablosunda bulunamaz.
-  status ∈ {DRAFT, AI_REVIEW, PENDING, APPROVED, REJECTED, CANCELLED, FULFILLED}
+  status NOT NULL DEFAULT 'DRAFT' ∈ {DRAFT, AI_REVIEW, PENDING, APPROVED, REJECTED, CANCELLED, FULFILLED}
+  Tamlık kontrolleri (en az 1 masraf kalemi, her kalemin fişi) DRAFT'ta aranmaz, gönderim anında yapılır.
   (AI_REVIEW yalnızca masraf talepleri için: AI fiş kontrolü bitince PENDING'e geçer)
 
 leave_request(**request_id**, request_type = 'LEAVE' → request(request_id, request_type), leave_type_id → leave_type, start_date, end_date, day_count,
+              balance_applied BOOLEAN NOT NULL DEFAULT FALSE,   -- aynı onayın bakiyeyi iki kez düşmesini engeller
               CHECK(end_date >= start_date), CHECK(day_count > 0))
 expense_request(**request_id**, request_type = 'EXPENSE' → request(request_id, request_type), business_purpose, trip_start NULL, trip_end NULL)
 expense_item(**request_id** → expense_request, **item_no**, category_id → expense_category,
-             spent_on DATE, merchant, amount NUMERIC(12,2) CHECK(amount > 0),
+             spent_on DATE, merchant, amount NUMERIC(12,2) NOT NULL CHECK(amount > 0),
              currency_code → currency DEFAULT 'TRY', description)
 vehicle_request(**request_id**, request_type = 'VEHICLE' → request(request_id, request_type), vehicle_id → vehicle NULL, start_at, end_at, destination, purpose,
-                CHECK(end_at > start_at))
+                is_active BOOLEAN NOT NULL DEFAULT TRUE,   -- red/iptalde FALSE: araç serbest kalır, geçmiş atama korunur
+                CHECK(end_at > start_at),
+                EXCLUDE USING gist (vehicle_id WITH =, tstzrange(start_at, end_at) WITH &&) WHERE (is_active AND vehicle_id IS NOT NULL))
 software_request(**request_id**, request_type = 'SOFTWARE' → request(request_id, request_type), product_id → software_product, seat_count, duration_months, justification)
 
 approval_rule(**rule_id**, request_type, step_no, approver_kind, min_amount NULL, UNIQUE(request_type, step_no))
@@ -223,12 +227,17 @@ approval_rule(**rule_id**, request_type, step_no, approver_kind, min_amount NULL
 approval_step(**request_id** → request, **step_no**,
               approver_id → employee NULL,        -- kişiye atanan adım (PROJECT_LEAD, DEPT_HEAD)
               approver_role_id → app_role NULL,   -- role atanan adım (HR, FINANCE, IT); CHECK tam biri dolu
-              decided_by_id → employee NULL,   -- vekil karar verdiyse vekilin id'si
+              decided_by_id → employee NULL,   -- fiilen karar veren (vekil olabilir)
+              delegation_id → approval_delegation NULL,   -- karar vekâleten verildiyse kullanılan vekâlet
+              activated_at NULL,               -- adımın PENDING olduğu an (karar süresi buradan ölçülür)
               status CHECK IN ('WAITING','PENDING','APPROVED','REJECTED','SKIPPED'),
               decided_at NULL, comment)
 approval_delegation(**delegation_id**, delegator_id → employee, delegate_id → employee,
                     start_date, end_date, request_type NULL,   -- NULL = tüm türler
-                    reason, CHECK(delegator_id <> delegate_id), CHECK(end_date >= start_date))
+                    reason, CHECK(delegator_id <> delegate_id), CHECK(end_date >= start_date),
+                    EXCLUDE USING gist (delegator_id WITH =, daterange(start_date, end_date, '[]') WITH &&))
+  Aynı kişinin tarihleri çakışan iki vekâleti olamaz. Vekil, karar anında geçerli bir vekâlete sahipse karar verebilir;
+  onay kutusu hem kişiye atanan adımları hem de aktif vekâletlerden gelen adımları listeler.
 ```
 
 **Onaylayıcı belirleme kuralları** (talep oluşturulurken, aynı transaction içinde uygulanır)
@@ -272,13 +281,15 @@ chat_message_source(**message_id** → chat_message, **doc_id**, **chunk_no**)  
 ```
 leave_type(**leave_type_id**, name UNIQUE, annual_quota, is_paid)
 leave_balance(**employee_id** → employee, **leave_type_id** → leave_type, **year**,
-              entitled_days, used_days, CHECK(used_days <= entitled_days))
+              entitled_days, used_days, CHECK(used_days >= 0 AND used_days <= entitled_days))
+  Yıl aşan izin başlangıç yılının bakiyesinden düşer. İptalde iade edilir. Güncelleme sırasında bakiye satırı SELECT … FOR UPDATE ile kilitlenir.
 expense_category(**category_id**, name UNIQUE, max_per_item NUMERIC NULL)
-reimbursement_payment(**payment_id**, request_id → expense_request UNIQUE, amount, paid_at, paid_by → employee, bank_ref)
+reimbursement_payment(**payment_id**, request_id → expense_request UNIQUE, amount_try, paid_at, paid_by → employee, bank_ref)
 vehicle(**vehicle_id**, plate UNIQUE, brand, model, seats, status)
 software_product(**product_id**, vendor, name, license_model, monthly_cost, UNIQUE(vendor, name))
 software_license(**license_id**, product_id → software_product, employee_id → employee,
-                 request_id → software_request NULL, start_date, end_date)
+                 request_id → software_request NULL, start_date, end_date,
+                 unit_monthly_cost NUMERIC(10,2) NOT NULL)   -- atama anındaki fiyat (Q3 tarihsel maliyet)
 
 cafeteria(**cafeteria_id**, name, location)
 dish(**dish_id**, name UNIQUE, category, calories, is_vegetarian)
@@ -326,7 +337,7 @@ Ek gelişmiş kısıt: Aynı araca çakışan zaman aralığında iki rezervasyo
 - **3NF:** `employee` tablosunda `dept_name` tutulmaz. `employee_id → dept_id → dept_name` geçişli bağımlılıktır.
 - **Türetilmiş veri:** Masraf talebinin toplam tutarı `expense_request` içinde saklanmaz, `expense_item` toplamından view ile hesaplanır. Böylece güncelleme anomalisi oluşmaz. Kalemlerin TL karşılığı da aynı şekilde `exchange_rate` ile view'da hesaplanır.
 - **Para birimi kalem düzeyinde:** Bir seyahatte hem EUR hem TL harcama olabilir. Bu yüzden para birimi `expense_request`'te değil `expense_item`'da tutulur.
-- **Vekâlet ve karar veren:** `approval_step.approver_id` (atanan) ile `decided_by_id` (fiilen karar veren) ayrı tutulur. İkisi aynı bilgi değildir, dolayısıyla tekrar oluşmaz.
+- **Vekâlet ve karar veren:** `approval_step.approver_id` (atanan) ile `decided_by_id` (fiilen karar veren) ayrı tutulur; vekâletle karar verildiyse `delegation_id` kullanılan vekâleti gösterir. İkisi aynı bilgi değildir, dolayısıyla tekrar oluşmaz.
 - **BCNF:** Her tablonun determinant'larının aday anahtar olduğu fonksiyonel bağımlılık listesiyle gösterilecek. Örneğin `software_product`'ta hem `product_id` hem de `(vendor, name)` aday anahtardır.
 - `leave_balance.used_days` bilinçli bir denormalizasyon adayıdır (onaylı izinlerden hesaplanabilir). Raporda tartışılacak: ya view ile hesaplanacak ya da transaction ile tutarlı tutulacak.
 
@@ -450,11 +461,11 @@ Not: Sentetik fişler için gerçek görsel üretilmez. `receipt_file` satırlar
 
 | İşlem | Tek transaction içinde |
 |-------|------------------------|
-| **Talep oluşturma** | `request` + alt tür tablosu + (masrafsa) N adet `expense_item` ve `receipt_file` + kurala göre `approval_step`'ler (aktif vekâlet varsa vekile atanır) + ilk onaylayıcıya `notification` + `audit_log`. Aynı fiş daha önce yüklendiyse (SHA-256 çakışması) tamamı **ROLLBACK** |
+| **Talep oluşturma** | `request` + alt tür tablosu + (masrafsa) N adet `expense_item` ve `receipt_file` + kurala göre `approval_step`'ler (atanan onaylayıcı kalır; vekâlet karar anında `delegation_id` ile kaydedilir) + ilk onaylayıcıya `notification` + `audit_log`. Aynı fiş daha önce yüklendiyse (SHA-256 çakışması) tamamı **ROLLBACK** |
 | **AI fiş kontrolü tamamlandı** | Her fiş için `receipt_ai_check` + `request.status` AI_REVIEW → PENDING + ilk onay adımı PENDING + bildirim. AI servisi yanıt vermezse talep "UNREADABLE" kararıyla yine insana düşer; süreç tıkanmaz |
 | **Mevzuat dokümanı yükleme** | `policy_document` + tüm `policy_chunk`'lar (embedding'leriyle). Embedding üretimi yarıda kalırsa doküman hiç eklenmez |
 | **Onay adımı karar** | `approval_step` güncelle → sonraki adımı PENDING yap **veya** `request.status` = APPROVED/REJECTED → bildirim → log |
-| **İzin son onayı** | `request` APPROVED + `leave_balance.used_days` artırılır. Bakiye yetmezse **ROLLBACK** |
+| **İzin son onayı** | `request` APPROVED + bakiye satırı kilitlenir + `leave_balance.used_days` artırılır + `balance_applied` = TRUE. Bakiye yetmezse **ROLLBACK**. Onaylı izin iptalinde gün iade edilir |
 | **Araç talebi onayı** | Araç atanır. Exclusion constraint çakışma bulursa **ROLLBACK** ve kullanıcıya hata gösterilir |
 | **Yazılım talebi onayı** | `request` FULFILLED + `software_license` kaydı |
 | **Masraf ödemesi** | `reimbursement_payment` + `request` FULFILLED + log |
@@ -470,13 +481,13 @@ Eşzamanlılık için iki onaylayıcının aynı adıma aynı anda karar vermesi
 | # | Soru | Kullanılan teknikler |
 |---|------|----------------------|
 | Q1 | Son 12 ayda, departman başına aylık masraf iadesi toplamı. Şirket ortalamasının üstündeki departmanlar | 4+ tablo JOIN, GROUP BY/HAVING, subquery |
-| Q2 | Onay darboğazları: her onaylayıcının ortalama karar süresi ve departman içi sıralaması | JOIN, AVG(interval), `RANK() OVER (PARTITION BY dept)` |
+| Q2 | Onay darboğazları: her onaylayıcının ortalama karar süresi (`decided_at − activated_at`) ve departman içi sıralaması | JOIN, AVG(interval), `RANK() OVER (PARTITION BY dept)` |
 | Q3 | Her departmanda en çok lisans maliyeti üreten ilk 3 proje | JOIN, `ROW_NUMBER() OVER (PARTITION BY …)`, subquery |
 | Q4 | Yıllık izin hakkının %80'inden fazlasını kullanmış çalışanlar ve izinlerinin aylara göre kümülatif dağılımı | JOIN, `SUM() OVER (ORDER BY …)`, HAVING |
 | Q5 | Yemekhanede puanı son 4 haftada en çok düşen yemekler | JOIN, `LAG()` / haftalık AVG, GROUP BY |
 | Q6 | Araç filosu doluluk oranı: araç başına aylık kullanılan saat / toplam saat | JOIN, GROUP BY, `generate_series` |
 | Q7 | Hiç reddedilmemiş ama ortalamadan uzun bekleyen talep türleri ve projeleri | NOT EXISTS (korelasyonlu subquery), GROUP BY |
-| Q8 | AI ile insan onaylayıcının uyum oranı: AI'nın "şüpheli" dediği fişlerin kaçı insan tarafından reddedildi, departman ve kategori bazında | 5 tablo JOIN, GROUP BY/HAVING, subquery ile fişin son AI kararı |
+| Q8 | AI ile insan onaylayıcının uyum oranı: AI'nın en az bir fişi "şüpheli" dediği taleplerin kaçı insan tarafından reddedildi (talep düzeyinde), departman ve kategori bazında | 5 tablo JOIN, GROUP BY/HAVING, subquery ile fişin son AI kararı |
 | Q9 | Döviz cinsinden masrafların TL karşılığıyla, para birimi ve çeyrek bazında toplamı | JOIN, `LATERAL` subquery (en yakın kur), GROUP BY ROLLUP |
 
 ### 9.2 Performans Gösterimi
