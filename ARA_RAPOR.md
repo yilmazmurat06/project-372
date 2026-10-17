@@ -107,7 +107,9 @@ Bir çalışan birden fazla role sahip olabilir.
 
 ## 3. Kavramsal Tasarım (EER)
 
-> EER diyagramı ayrı bir görsel olarak eklenecektir: `docs/eer.png` `[?]`. Aşağıda diyagramın içeriği metin olarak verilmiştir.
+![WorkDesk EER diyagramı](docs/eer.png)
+
+> EER diyagramı [docs/diagram/build_eer.py](docs/diagram/build_eer.py) ile üretilir. Kalın çizgi total, ince çizgi partial katılımı gösterir. Aşağıda diyagramın içeriği metin olarak da verilmiştir.
 
 ### 3.1 Varlık Grupları
 

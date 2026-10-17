@@ -517,7 +517,7 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 
 ### Faz 1: Kavramsal ve Mantıksal Tasarım → **ARA RAPOR** (15–20 Ekim)
 - [ ] Gereksinim analizi metni (§2, §3)
-- [ ] EER diyagramı (superclass/subclass, weak entity, recursive ve ternary ilişkiler)
+- [x] EER diyagramı (`docs/eer.png`, `docs/diagram/build_eer.py`): superclass/subclass, weak entity, recursive ve ternary ilişkiler
 - [ ] EER'den ilişkisel şemaya geçiş ve şema diyagramı
 - [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF)
 - [ ] Tablo, anahtar ve kısıt listesi (§5)
