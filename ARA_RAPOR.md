@@ -13,7 +13,7 @@
 
 Her üye projenin tüm aşamalarında görev alır. Tablodaki alanlar, o kısmın sorumlusunu gösterir.
 
-> `[?]` ile işaretli yerler doldurulacak. Taslak durumu: 14 Ekim 2026.
+> Taslak durumu: 17 Ekim 2026. Onay eşik tutarları örnek değerlerdir ve müşteriye göre `approval_rule` tablosundan değiştirilir.
 
 ---
 
@@ -145,7 +145,9 @@ Bir çalışan birden fazla role sahip olabilir.
 | Employee member_of Project | M:N | partial |
 | Employee submits Request | 1:N | Request: total |
 | Request has ApprovalStep | 1:N (identifying) | ApprovalStep: total |
-| Employee decides ApprovalStep | 1:N | ApprovalStep: total |
+| Employee assigned_to ApprovalStep | 1:N | partial (role atanan adımlarda boş; `approver_id` XOR `approver_role_id`) |
+| AppRole assigned_to ApprovalStep | 1:N | partial (HR, FINANCE, IT adımları) |
+| ApprovalStep used ApprovalDelegation | N:1 | partial (yalnızca vekâleten verilen kararlarda) |
 | ExpenseRequest contains ExpenseItem | 1:N (identifying) | ExpenseItem: total. Talepte en az 1 kalem şartı gönderimde (DRAFT → PENDING/AI_REVIEW) kontrol edilir |
 | ExpenseItem in ExpenseCategory | N:1 | ExpenseItem: total |
 | VehicleRequest assigned Vehicle | N:1 | partial (onaydan önce boş) |
@@ -164,6 +166,8 @@ Bir çalışan birden fazla role sahip olabilir.
 ---
 
 ## 4. Mantıksal Tasarım: Tablolar ve Anahtarlar
+
+İlişkisel şema diyagramı `docs/sema.png` dosyasındadır. Tüm tabloların kolonları ve birbiriyle tutarlı örnek satırları `TABLOLAR.md` içindedir. İlk DDL taslağı `db/schema.sql` dosyasıdır.
 
 Gösterim: **PK** = birincil anahtar, **FK** = yabancı anahtar, **UQ** = tekil, **CK** = check kısıtı.
 EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tablonun PK'si aynı zamanda üst tabloya FK"** yöntemiyle eşlenmiştir. Alt tür bütünlüğü şöyle sağlanır: `request` üzerinde UQ (request_id, request_type) bulunur; her alt tablo sabit bir `request_type` değeri (CK) taşır ve (request_id, request_type) ile `request`'e bağlanır. Böylece bir talep yanlış türde veya iki ayrı alt tabloda yer alamaz. "Her talebin bir alt kaydı vardır" kuralı ise talep oluşturma transaction'ında uygulanır.
@@ -216,7 +220,7 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 | start_date / end_date | DATE | CK end_date IS NULL OR end_date ≥ start_date |
 | status | VARCHAR(20) | CK ∈ {ACTIVE, ON_HOLD, CLOSED} |
 
-**project_member**: (**project_id** FK, **employee_id** FK, **joined_at**, left_at, role_in_project). PK = (project_id, employee_id, joined_at). Aynı kişi projeden ayrılıp tekrar katılabileceği için başlangıç tarihi anahtara dahildir.
+**project_member**: (**project_id** FK, **employee_id** FK, **joined_at**, left_at, role_in_project). PK = (project_id, employee_id, joined_at). Aynı kişi projeden ayrılıp tekrar katılabileceği için başlangıç tarihi anahtara dahildir. **Exclusion constraint:** aynı (project_id, employee_id) için üyelik dönemleri çakışamaz.
 
 ### 4.2 Talepler
 
@@ -278,7 +282,8 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 1. PROJECT_LEAD adımı: `project_id` doluysa proje lideri, boşsa talep edenin yöneticisi.
 2. Kendi talebini onaylama yasaktır. Atanacak kişi talep sahibiyse adım onun yöneticisine atanır.
 3. HR, FINANCE, IT adımları role atanır. O role sahip, talep sahibi olmayan herhangi bir çalışan karar verebilir; ilk karar adımı kapatır.
-4. Uygun onaylayıcı yoksa adım PENDING kalır ve ADMIN rolüne bildirim gider; admin elle atar.
+4. Uygun onaylayıcı yoksa (yönetici zinciri bitti, role sahip kimse yok) adım ADMIN rolüne atanır (`approver_role_id` = ADMIN), PENDING olur ve admin'e bildirim gider; admin kararı kendisi verir veya vekil atar. Böylece adım hiçbir zaman sahipsiz kalmaz.
+5. DEPT_HEAD adımı: talep edenin departmanından başlayıp `parent_dept_id` zincirinde yukarı çıkılır; talep sahibi ve önceki adımların onaylayıcıları dışında kalan ilk departman başkanı (`head_employee_id`) atanır.
 
 **approval_delegation**: (delegation_id **PK**, delegator_id FK → employee ON DELETE CASCADE, delegate_id FK → employee ON DELETE CASCADE, start_date, end_date, request_type NULL (NULL = tüm türler), reason). CK delegator_id ≠ delegate_id, CK end_date ≥ start_date. **Exclusion constraint:** aynı `delegator_id` için tarih aralıkları çakışamaz.
 
@@ -355,7 +360,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 | Konu | Plan |
 |------|------|
 | VTYS | PostgreSQL 16 + pgvector eklentisi |
-| İndeksler | `request(requester_id, created_at)`, `request(status, request_type)`, `approval_step(approver_id) WHERE status='PENDING'` (partial), `approval_delegation(delegator_id, start_date, end_date)`, `audit_log` BRIN(created_at), `daily_menu(menu_date)`, araç çakışması için GiST, `policy_chunk.embedding` için HNSW |
+| İndeksler | `request(requester_id, created_at)`, `request(status, request_type)`, `approval_step(approver_id) WHERE status='PENDING'` ve `approval_step(approver_role_id) WHERE status='PENDING'` (partial), `approval_delegation(delegator_id, start_date, end_date)`, `audit_log` BRIN(created_at), `daily_menu(menu_date)`, araç çakışması için GiST, `policy_chunk.embedding` için HNSW |
 | View'lar | `v_request_overview`, `v_my_pending_approvals`, `v_expense_request_total`, `v_expense_item_try`, `v_expense_ai_summary`, `v_leave_balance_remaining`, `v_active_delegations`, `v_today_menu`, `v_department_monthly_spend`, `v_chatbot_menu`, `v_chatbot_policy` |
 | DB rolleri | `workdesk_admin`, `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_reporting`, `workdesk_chatbot` (yalnızca kendi view'larını okur). GRANT/REVOKE ile yetkilendirilir |
 | Veri yükleme | Python (Faker) ile CSV üretimi ve `COPY` ile toplu yükleme. `request` ~300k, `approval_step` ~650k, `expense_item` ~250k, `receipt_ai_check` ~270k, `meal_rating` ~300k, `chat_message` ~300k, `audit_log` ~1M satır |
@@ -388,9 +393,9 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 
 1. **Talep oluşturma:** `request` + alt tür + fiş kalemleri ve fiş dosyaları + onay adımları (atanan onaylayıcı kalır, vekâlet karar anında kaydedilir) + bildirim + log. Aynı fiş daha önce yüklenmişse ROLLBACK.
 2. **AI kontrolü sonucu:** her fiş için kontrol kaydı + talebi AI_REVIEW'dan PENDING'e alma + ilk onaylayıcıya bildirim
-3. **Onay kararı:** adım güncelleme → sonraki adımı açma veya talebi sonuçlandırma → bildirim → log
-4. **İzin onayı:** talep onayı + bakiye düşümü. Bakiye yetersizse ROLLBACK.
-5. **Araç onayı:** araç ataması. Zaman çakışması varsa ROLLBACK.
+3. **Onay kararı:** karar verenin yetkisi (atanan kişi, role sahip veya aktif vekil; talep sahibi olamaz) doğrulanır → adım güncelleme (`decided_by_id`, vekâletse `delegation_id`) → sonraki adımı açma (`activated_at`) veya talebi sonuçlandırma → bildirim → log
+4. **İzin onayı:** talep onayı + bakiye satırı kilitlenir + bakiye düşümü + `balance_applied` = TRUE. Bakiye yetersizse ROLLBACK. Onaylı izin iptalinde gün iade edilir.
+5. **Araç onayı:** araç ataması. Zaman çakışması varsa ROLLBACK. Talep reddedilir veya iptal edilirse `is_active` = FALSE yapılır, araç serbest kalır.
 6. **Masraf ödemesi:** ödeme kaydı (TL) + talep durumu FULFILLED + log
 7. **Mevzuat dokümanı yükleme:** doküman + tüm parçaları ve embedding'leri. Biri bile başarısızsa hiçbiri eklenmez.
 
@@ -399,16 +404,16 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 | Talep türü | 1. adım | 2. adım | 3. adım |
 |------------|---------|---------|---------|
 | İzin | Proje Lideri | Departman Başkanı | — |
-| Masraf | *(AI fiş kontrolü, tavsiye niteliğinde)* → Proje Lideri | Finans | Departman Başkanı (tutar > `[?]` TL ise) |
+| Masraf | *(AI fiş kontrolü, tavsiye niteliğinde)* → Proje Lideri | Finans | Departman Başkanı (masraf toplamı > 5.000 TL ise, örnek eşik) |
 | Araç | Proje Lideri | IT / Varlık Sorumlusu | — |
-| Yazılım | Proje Lideri | IT / Varlık Sorumlusu | Departman Başkanı (aylık maliyet > `[?]` TL ise) |
+| Yazılım | Proje Lideri | IT / Varlık Sorumlusu | Departman Başkanı (toplam aylık maliyet > 1.000 TL ise, örnek eşik) |
 
 ---
 
 ## 7. Mevcut Durum ve Sonraki Adımlar
 
 - **Tamamlanan:** Gereksinim analizi, kavramsal tasarım, tablo ve anahtar tasarımı, menü planı
-- **Ara raporla birlikte teslim edilecek:** EER diyagramı (`docs/eer.png`), ilk DDL taslağı (`db/schema.sql`) `[?]`
+- **Ara raporla birlikte teslim edilecek:** ilişkisel şema diyagramı (`docs/sema.png`), tablo kataloğu (`TABLOLAR.md`), ilk DDL taslağı (`db/schema.sql`) ve EER diyagramı (`docs/eer.png`)
 - **Sonraki adımlar:**
 
 | Dönem | İş | Sorumlu |

@@ -104,13 +104,13 @@ Bir çalışan birden fazla role sahip olabilir. Örneğin hem proje lideri hem 
 **Talepler (EER özelleştirmesinin merkezi)**
 - `Request` **(superclass)**: ortak alanlar (talep eden, başlık, durum, öncelik, tarih, ilgili proje).
   - `LeaveRequest`: izin türü, başlangıç ve bitiş tarihi, gün sayısı
-  - `ExpenseRequest`: masraf tarihi, para birimi
+  - `ExpenseRequest`: iş amacı, seyahat başlangıç ve bitiş tarihi (tutar ve para birimi kalem düzeyinde, `ExpenseItem`'da)
   - `VehicleRequest`: başlangıç ve bitiş zamanı, varış yeri, atanan araç
   - `SoftwareRequest`: ürün, koltuk sayısı, süre, gerekçe
   - Özelleştirme: **disjoint (d), total**. Her talep tam olarak bir alt türdendir ve her talep türü **tek bir alt tür tablosuyla** eşleşir. Başlangıçta yalnızca bu dört tür vardır.
 - `ExpenseItem` **(weak entity)**: masraf talebinin fiş kalemleri. Kısmi anahtar: `item_no`.
 - `ApprovalStep` **(weak entity)**: talebin onay adımları. Kısmi anahtar: `step_no`.
-- `ApprovalRule`: hangi talep türünün hangi adımda kime gideceğini tanımlar (ör. tutar > 2.000 TL ise finans adımı eklenir).
+- `ApprovalRule`: hangi talep türünün hangi adımda kime gideceğini tanımlar (ör. masraf toplamı > 5.000 TL ise departman başkanı adımı eklenir).
 
 **Kaynaklar**
 - `LeaveType`, `LeaveBalance` (çalışan × izin türü × yıl)
@@ -192,7 +192,8 @@ app_role(**role_id**, code UNIQUE)            -- EMPLOYEE, PROJECT_LEAD, DEPT_HE
 employee_role(**employee_id** → employee, **role_id** → app_role)
 project(**project_id**, code UNIQUE, name, dept_id → department, lead_employee_id → employee,
         start_date, end_date NULL, status, CHECK(end_date IS NULL OR end_date >= start_date))
-project_member(**project_id** → project, **employee_id** → employee, **joined_at**, left_at NULL, role_in_project)
+project_member(**project_id** → project, **employee_id** → employee, **joined_at**, left_at NULL, role_in_project,
+               EXCLUDE USING gist (project_id WITH =, employee_id WITH =, daterange(joined_at, left_at) WITH &&))   -- üyelik dönemleri çakışamaz
 ```
 
 ### 5.2 Talepler (superclass/subclass → "her sınıf için ayrı tablo, ortak PK" eşlemesi)
@@ -245,7 +246,8 @@ approval_delegation(**delegation_id**, delegator_id → employee, delegate_id �
 1. **PROJECT_LEAD adımı:** talepte `project_id` doluysa projenin lideri; boşsa talep edenin yöneticisi (`employee.manager_id`).
 2. **Kendi talebini onaylama yasaktır.** Atanacak kişi talebi açan kişiyse adım, onun yöneticisine (bir üst seviyeye) atanır. Karar veren de talep sahibi olamaz.
 3. **HR, FINANCE, IT adımları** kişiye değil role atanır (`approval_step.approver_role_id`). O role sahip (`employee_role`) ve talep sahibi olmayan herhangi bir çalışan karar verebilir; ilk karar adımı kapatır.
-4. **Uygun onaylayıcı bulunamazsa** (yönetici zinciri bitti, role sahip kimse yok) adım PENDING kalır, ADMIN rolüne bildirim gider ve admin onaylayıcıyı elle atar. Talep sessizce takılı kalmaz.
+4. **DEPT_HEAD adımı:** talep edenin departmanından başlayıp `parent_dept_id` zincirinde yukarı çıkılır; talep sahibi ve önceki adımların onaylayıcıları dışında kalan ilk departman başkanı (`head_employee_id`) atanır.
+5. **Uygun onaylayıcı bulunamazsa** (yönetici zinciri bitti, role sahip kimse yok) adım ADMIN rolüne atanır (`approver_role_id` = ADMIN), PENDING olur ve admin'e bildirim gider. Adım hiçbir zaman sahipsiz kalmaz, talep sessizce takılı kalmaz.
 
 ### 5.2.1 Döviz
 
@@ -351,7 +353,7 @@ Ek gelişmiş kısıt: Aynı araca çakışan zaman aralığında iki rezervasyo
 |--------|---------------------|
 | `request(requester_id, created_at DESC)` | "Taleplerim" ekranı |
 | `request(status, request_type)` | Durum filtreleri, raporlar |
-| `approval_step(approver_id) WHERE status = 'PENDING'` (**partial index**) | "Onayımı bekleyenler" ekranı |
+| `approval_step(approver_id) WHERE status = 'PENDING'` ve `approval_step(approver_role_id) WHERE status = 'PENDING'` (**partial index**) | "Onayımı bekleyenler" ekranı (kişiye ve role atanan adımlar) |
 | `expense_item(category_id)` | Kategori bazlı harcama raporları |
 | `audit_log USING BRIN(created_at)` | Büyük log tablosunda tarih aralığı |
 | `daily_menu(menu_date)` | "Bugünün menüsü" |
@@ -368,7 +370,7 @@ Her indeks, demoda **indeksli ve indekssiz** `EXPLAIN ANALYZE` çıktılarıyla 
 ### 7.2 View'lar
 
 - `v_request_overview`: talep, talep eden, departman, proje, mevcut onay adımı
-- `v_my_pending_approvals`: onaylayıcıya göre bekleyen adımlar
+- `v_my_pending_approvals`: onaylayıcıya göre bekleyen adımlar (kişiye atananlar, sahip olunan role atananlar ve aktif vekâletten gelenler)
 - `v_expense_request_total`: masraf talebi başına toplam tutar
 - `v_leave_balance_remaining`: kalan izin günleri
 - `v_today_menu`: bugünün menüsü, alerjenler ve ortalama puan
@@ -501,7 +503,7 @@ Her sorgu için şu adımlar izlenecek:
 
 ## 10. Faz Planı
 
-Bugün: **14 Ekim 2026**. Ara rapora **6 gün** var. Bu yüzden Faz 0 ve Faz 1 sıkıştırılmış durumda.
+Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 sıkıştırılmış durumda.
 
 ### Faz 0: Kapsam ve Kararlar (14–15 Ekim)
 - [x] Grup üyeleri: Emre İnci, Bekir Ata Yıldırım, Murat Yılmaz
@@ -509,7 +511,7 @@ Bugün: **14 Ekim 2026**. Ara rapora **6 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [x] Teknoloji kararı: PostgreSQL + Python (FastAPI, pyodbc) + React (§8.1)
 - [x] İş modeli: BEM Software Technology (~3.000 çalışan), müşteri başına ayrı kurulum (§2.1)
 - [x] Ek özellikler: döviz, vekâlet, AI fiş kontrolü, BEM Asistan
-- [ ] Bu belgedeki kapsamın kesinleştirilmesi (hangi talep türleri v1'de olacak)
+- [x] Kapsam: v1'de dört talep türü (izin, masraf, araç, yazılım), her biri tek bir alt tür tablosuyla
 - [ ] Hocaya sorulacak: miniworld çerçevesi (B2E ürün)
 - [ ] Repo yapısı: `/docs`, `/db`, `/backend`, `/frontend`, `/data-gen`
 
@@ -520,7 +522,7 @@ Bugün: **14 Ekim 2026**. Ara rapora **6 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF)
 - [ ] Tablo, anahtar ve kısıt listesi (§5)
 - [ ] Menü ve fonksiyon listesi (§8.2)
-- [ ] İlk DDL taslağı (`db/schema.sql`), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir
+- [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (henüz PostgreSQL'de çalıştırılıp doğrulanmadı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir
 - [ ] **Ara rapor PDF teslimi: 20 Ekim 23:59**
 
 ### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata)

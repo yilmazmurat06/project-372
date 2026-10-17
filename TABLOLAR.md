@@ -165,8 +165,9 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 5 | EXPENSE | 3 | DEPT_HEAD | 5000.00 *(örnek eşik)* |
 | 6 | SOFTWARE | 1 | PROJECT_LEAD | NULL |
 | 7 | SOFTWARE | 2 | IT | NULL |
-| 8 | VEHICLE | 1 | PROJECT_LEAD | NULL |
-| 9 | VEHICLE | 2 | IT | NULL |
+| 8 | SOFTWARE | 3 | DEPT_HEAD | 1000.00 *(örnek eşik, aylık maliyet)* |
+| 9 | VEHICLE | 1 | PROJECT_LEAD | NULL |
+| 10 | VEHICLE | 2 | IT | NULL |
 
 > PROJECT_LEAD ve DEPT_HEAD adımları kişiye (`approver_id`), HR / FINANCE / IT adımları role (`approver_role_id`) atanır.
 
@@ -375,7 +376,7 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | View | Ne gösterir |
 |------|-------------|
 | v_request_overview | Talep + talep eden + departman + proje + mevcut adım |
-| v_my_pending_approvals | Onaylayıcıya göre bekleyen adımlar |
+| v_my_pending_approvals | Onaylayıcıya göre bekleyen adımlar (kişi, rol ve vekâlet) |
 | v_expense_request_total | Masraf talebi başına TL toplam |
 | v_expense_item_try | Her kalemin TL karşılığı (kur ile) |
 | v_expense_ai_summary | Talep başına AI kararlarının özeti |
