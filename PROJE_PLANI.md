@@ -54,6 +54,7 @@ Orta-büyük ölçekli bir yazılım şirketinin iç operasyonlarını tek bir p
   - `leave_type`, `expense_category`, `software_product`, `vehicle`: müşteriye özel kataloglar
   - `cafeteria`: yemekhanesi olmayan müşteride bu modül kapatılabilir
 - Yapılandırmayla karşılanamayan istekler (ör. yeni bir talep türü) için yöntem bellidir: `request` superclass'ına yeni bir alt tür tablosu eklenir. Mevcut tablolara dokunulmaz.
+- **Başlangıç kapsamı bilinçli olarak dar tutulur:** yalnızca dört talep türü (izin, masraf, araç, yazılım) vardır ve her tür tek bir tabloyla eşleşir. Yeni tür, ancak bu dördü sağlamlaştıktan sonra eklenir.
 
 ### 2.2 Örnek Senaryolar
 
@@ -106,7 +107,7 @@ Bir çalışan birden fazla role sahip olabilir. Örneğin hem proje lideri hem 
   - `ExpenseRequest`: masraf tarihi, para birimi
   - `VehicleRequest`: başlangıç ve bitiş zamanı, varış yeri, atanan araç
   - `SoftwareRequest`: ürün, koltuk sayısı, süre, gerekçe
-  - Özelleştirme: **disjoint (d), total**. Her talep tam olarak bir alt türdendir.
+  - Özelleştirme: **disjoint (d), total**. Her talep tam olarak bir alt türdendir ve her talep türü **tek bir alt tür tablosuyla** eşleşir. Başlangıçta yalnızca bu dört tür vardır.
 - `ExpenseItem` **(weak entity)**: masraf talebinin fiş kalemleri. Kısmi anahtar: `item_no`.
 - `ApprovalStep` **(weak entity)**: talebin onay adımları. Kısmi anahtar: `step_no`.
 - `ApprovalRule`: hangi talep türünün hangi adımda kime gideceğini tanımlar (ör. tutar > 2.000 TL ise finans adımı eklenir).
@@ -199,23 +200,29 @@ project_member(**project_id** → project, **employee_id** → employee, **joine
 ```
 request(**request_id**, requester_id → employee, project_id → project NULL,
         request_type CHECK IN ('LEAVE','EXPENSE','VEHICLE','SOFTWARE'),
-        title, description, priority, status, created_at, updated_at, closed_at NULL)
+        title, description, priority, status, created_at, updated_at, closed_at NULL,
+        UNIQUE(request_id, request_type))
+  Her alt tür tablosu sabit bir request_type değeri taşır ve (request_id, request_type) ile request'e bağlanır:
+  yanlış türde alt kayıt eklenemez, bir talep iki farklı alt tür tablosunda bulunamaz.
   status ∈ {DRAFT, AI_REVIEW, PENDING, APPROVED, REJECTED, CANCELLED, FULFILLED}
   (AI_REVIEW yalnızca masraf talepleri için: AI fiş kontrolü bitince PENDING'e geçer)
 
-leave_request(**request_id** → request, leave_type_id → leave_type, start_date, end_date, day_count,
+leave_request(**request_id**, request_type = 'LEAVE' → request(request_id, request_type), leave_type_id → leave_type, start_date, end_date, day_count,
               CHECK(end_date >= start_date), CHECK(day_count > 0))
-expense_request(**request_id** → request, business_purpose, trip_start NULL, trip_end NULL)
+expense_request(**request_id**, request_type = 'EXPENSE' → request(request_id, request_type), business_purpose, trip_start NULL, trip_end NULL)
 expense_item(**request_id** → expense_request, **item_no**, category_id → expense_category,
              spent_on DATE, merchant, amount NUMERIC(12,2) CHECK(amount > 0),
              currency_code → currency DEFAULT 'TRY', description)
-vehicle_request(**request_id** → request, vehicle_id → vehicle NULL, start_at, end_at, destination, purpose,
+vehicle_request(**request_id**, request_type = 'VEHICLE' → request(request_id, request_type), vehicle_id → vehicle NULL, start_at, end_at, destination, purpose,
                 CHECK(end_at > start_at))
-software_request(**request_id** → request, product_id → software_product, seat_count, duration_months, justification)
+software_request(**request_id**, request_type = 'SOFTWARE' → request(request_id, request_type), product_id → software_product, seat_count, duration_months, justification)
 
 approval_rule(**rule_id**, request_type, step_no, approver_kind, min_amount NULL, UNIQUE(request_type, step_no))
   approver_kind ∈ {PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, IT}
-approval_step(**request_id** → request, **step_no**, approver_id → employee,
+  PROJECT_LEAD ve DEPT_HEAD kişiye atanır; HR, FINANCE, IT ise app_role.code ile eşleşen bir role atanır.
+approval_step(**request_id** → request, **step_no**,
+              approver_id → employee NULL,        -- kişiye atanan adım (PROJECT_LEAD, DEPT_HEAD)
+              approver_role_id → app_role NULL,   -- role atanan adım (HR, FINANCE, IT); CHECK tam biri dolu
               decided_by_id → employee NULL,   -- vekil karar verdiyse vekilin id'si
               status CHECK IN ('WAITING','PENDING','APPROVED','REJECTED','SKIPPED'),
               decided_at NULL, comment)
@@ -223,6 +230,13 @@ approval_delegation(**delegation_id**, delegator_id → employee, delegate_id �
                     start_date, end_date, request_type NULL,   -- NULL = tüm türler
                     reason, CHECK(delegator_id <> delegate_id), CHECK(end_date >= start_date))
 ```
+
+**Onaylayıcı belirleme kuralları** (talep oluşturulurken, aynı transaction içinde uygulanır)
+
+1. **PROJECT_LEAD adımı:** talepte `project_id` doluysa projenin lideri; boşsa talep edenin yöneticisi (`employee.manager_id`).
+2. **Kendi talebini onaylama yasaktır.** Atanacak kişi talebi açan kişiyse adım, onun yöneticisine (bir üst seviyeye) atanır. Karar veren de talep sahibi olamaz.
+3. **HR, FINANCE, IT adımları** kişiye değil role atanır (`approval_step.approver_role_id`). O role sahip (`employee_role`) ve talep sahibi olmayan herhangi bir çalışan karar verebilir; ilk karar adımı kapatır.
+4. **Uygun onaylayıcı bulunamazsa** (yönetici zinciri bitti, role sahip kimse yok) adım PENDING kalır, ADMIN rolüne bildirim gider ve admin onaylayıcıyı elle atar. Talep sessizce takılı kalmaz.
 
 ### 5.2.1 Döviz
 

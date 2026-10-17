@@ -64,11 +64,11 @@ WorkDesk bir **startup ürünü** olarak tasarlanmıştır. Hedef müşteriler o
 | Rol | Açıklama |
 |-----|----------|
 | Çalışan | Talep oluşturur ve izler, menüyü görür, yemek puanlar |
-| Proje Lideri | Projesindeki çalışanların taleplerinde 1. onaylayıcıdır |
+| Proje Lideri | Projesindeki çalışanların taleplerinde 1. onaylayıcıdır (projesiz taleplerde bu adımı talep edenin yöneticisi üstlenir) |
 | Departman Başkanı | 2. onaylayıcıdır, departman raporlarını görür |
 | İK | Çalışan kayıtlarını, izin türlerini ve bakiyelerini yönetir |
-| Finans | Masraf taleplerini onaylar, ödeme kaydını girer |
-| IT / Varlık Sorumlusu | Yazılım lisanslarını ve araç filosunu yönetir |
+| Finans | Masraf taleplerini onaylar, ödeme kaydını girer. Finans adımı role atanır, rolü taşıyan herkes onaylayabilir |
+| IT / Varlık Sorumlusu | Yazılım lisanslarını ve araç filosunu yönetir. IT adımı role atanır, rolü taşıyan herkes onaylayabilir |
 | Yemekhane Sorumlusu | Yemekleri ve günlük menüleri girer |
 | Sistem Yöneticisi | Organizasyon yapısını, rolleri ve onay kurallarını yönetir |
 
@@ -123,7 +123,7 @@ Bir çalışan birden fazla role sahip olabilir.
 
 | Yapı | Projedeki karşılığı |
 |------|---------------------|
-| **Specialization (disjoint, total)** | `Request` → `LeaveRequest`, `ExpenseRequest`, `VehicleRequest`, `SoftwareRequest`. Her talep tam olarak bir alt türdendir. Ayırıcı nitelik: `request_type` |
+| **Specialization (disjoint, total)** | `Request` → `LeaveRequest`, `ExpenseRequest`, `VehicleRequest`, `SoftwareRequest`. Her talep tam olarak bir alt türdendir ve her tür tek bir tabloyla eşleşir. Başlangıç kapsamı bu dört türle sınırlıdır. Ayırıcı nitelik: `request_type` |
 | **Weak entity** | `ExpenseItem` (kısmi anahtar `item_no`), `ApprovalStep` (kısmi anahtar `step_no`), `PolicyChunk` (kısmi anahtar `chunk_no`) |
 | **Recursive ilişki** | `Employee reports_to Employee`, `Department parent_of Department`, `Employee delegates_to Employee` (vekâlet, nitelikli M:N) |
 | **M:N ilişki ve nitelikleri** | `Employee member_of Project` (rol, katılış ve ayrılış tarihi), `Employee has AppRole`, `DailyMenu includes Dish`, `Dish contains Allergen`, `ChatMessage cites PolicyChunk` |
@@ -166,7 +166,7 @@ Bir çalışan birden fazla role sahip olabilir.
 ## 4. Mantıksal Tasarım: Tablolar ve Anahtarlar
 
 Gösterim: **PK** = birincil anahtar, **FK** = yabancı anahtar, **UQ** = tekil, **CK** = check kısıtı.
-EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tablonun PK'si aynı zamanda üst tabloya FK"** yöntemiyle eşlenmiştir.
+EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tablonun PK'si aynı zamanda üst tabloya FK"** yöntemiyle eşlenmiştir. Alt tür bütünlüğü şöyle sağlanır: `request` üzerinde UQ (request_id, request_type) bulunur; her alt tablo sabit bir `request_type` değeri (CK) taşır ve (request_id, request_type) ile `request`'e bağlanır. Böylece bir talep yanlış türde veya iki ayrı alt tabloda yer alamaz. "Her talebin bir alt kaydı vardır" kuralı ise talep oluşturma transaction'ında uygulanır.
 
 ### 4.1 Organizasyon
 
@@ -226,7 +226,7 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 | request_id | BIGSERIAL | PK |
 | requester_id | INT | NOT NULL, FK → employee, ON DELETE RESTRICT |
 | project_id | INT | FK → project, ON DELETE SET NULL |
-| request_type | VARCHAR(10) | CK ∈ {LEAVE, EXPENSE, VEHICLE, SOFTWARE} |
+| request_type | VARCHAR(10) | NOT NULL, CK ∈ {LEAVE, EXPENSE, VEHICLE, SOFTWARE}; UQ (request_id, request_type) |
 | title | VARCHAR(150) | NOT NULL |
 | description | TEXT | |
 | priority | VARCHAR(10) | CK ∈ {LOW, NORMAL, HIGH} |
@@ -234,9 +234,9 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 | created_at, updated_at | TIMESTAMPTZ | NOT NULL |
 | closed_at | TIMESTAMPTZ | |
 
-**leave_request**: (request_id **PK, FK** → request ON DELETE CASCADE, leave_type_id FK, start_date, end_date, day_count). CK end_date ≥ start_date, CK day_count > 0.
+**leave_request**: (request_id **PK**, request_type CK = 'LEAVE'; FK (request_id, request_type) → request ON DELETE CASCADE, leave_type_id FK, start_date, end_date, day_count). CK end_date ≥ start_date, CK day_count > 0.
 
-**expense_request**: (request_id **PK, FK** → request ON DELETE CASCADE, business_purpose, trip_start, trip_end).
+**expense_request**: (request_id **PK**, request_type CK = 'EXPENSE'; FK (request_id, request_type) → request ON DELETE CASCADE, business_purpose, trip_start, trip_end).
 
 **expense_item** (weak)
 | Kolon | Tip | Kısıt |
@@ -252,9 +252,9 @@ EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tab
 
 Para birimi talep düzeyinde değil kalem düzeyinde tutulur, çünkü bir seyahatte hem TL hem döviz harcaması olabilir.
 
-**vehicle_request**: (request_id **PK, FK** → request ON DELETE CASCADE, vehicle_id FK → vehicle ON DELETE SET NULL, start_at, end_at, destination, purpose). CK end_at > start_at. **Exclusion constraint:** aynı `vehicle_id` için `[start_at, end_at)` aralıkları çakışamaz.
+**vehicle_request**: (request_id **PK**, request_type CK = 'VEHICLE'; FK (request_id, request_type) → request ON DELETE CASCADE, vehicle_id FK → vehicle ON DELETE SET NULL, start_at, end_at, destination, purpose). CK end_at > start_at. **Exclusion constraint:** aynı `vehicle_id` için `[start_at, end_at)` aralıkları çakışamaz.
 
-**software_request**: (request_id **PK, FK** → request ON DELETE CASCADE, product_id FK, seat_count CK > 0, duration_months CK > 0, justification).
+**software_request**: (request_id **PK**, request_type CK = 'SOFTWARE'; FK (request_id, request_type) → request ON DELETE CASCADE, product_id FK, seat_count CK > 0, duration_months CK > 0, justification).
 
 **approval_rule**: (rule_id **PK**, request_type, step_no, approver_kind, min_amount). UQ (request_type, step_no). approver_kind ∈ {PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, IT}.
 
@@ -263,11 +263,20 @@ Para birimi talep düzeyinde değil kalem düzeyinde tutulur, çünkü bir seyah
 |-------|-----|-------|
 | request_id | BIGINT | PK, FK → request, ON DELETE CASCADE |
 | step_no | SMALLINT | PK (kısmi anahtar) |
-| approver_id | INT | NOT NULL, FK → employee (atanan onaylayıcı) |
+| approver_id | INT | FK → employee (kişiye atanan onaylayıcı: PROJECT_LEAD, DEPT_HEAD) |
+| approver_role_id | INT | FK → app_role (role atanan adım: HR, FINANCE, IT) |
 | decided_by_id | INT | FK → employee, ON DELETE SET NULL (fiilen karar veren, vekil olabilir) |
 | status | VARCHAR(10) | CK ∈ {WAITING, PENDING, APPROVED, REJECTED, SKIPPED} |
 | decided_at | TIMESTAMPTZ | |
 | comment | VARCHAR(500) | |
+
+Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar veren (`decided_by_id`) talep sahibi olamaz; role atanan adımda karar veren o role sahip olmalıdır.
+
+**Onaylayıcı belirleme kuralları** (talep oluşturma transaction'ında uygulanır):
+1. PROJECT_LEAD adımı: `project_id` doluysa proje lideri, boşsa talep edenin yöneticisi.
+2. Kendi talebini onaylama yasaktır. Atanacak kişi talep sahibiyse adım onun yöneticisine atanır.
+3. HR, FINANCE, IT adımları role atanır. O role sahip, talep sahibi olmayan herhangi bir çalışan karar verebilir; ilk karar adımı kapatır.
+4. Uygun onaylayıcı yoksa adım PENDING kalır ve ADMIN rolüne bildirim gider; admin elle atar.
 
 **approval_delegation**: (delegation_id **PK**, delegator_id FK → employee ON DELETE CASCADE, delegate_id FK → employee ON DELETE CASCADE, start_date, end_date, request_type NULL (NULL = tüm türler), reason). CK delegator_id ≠ delegate_id, CK end_date ≥ start_date.
 

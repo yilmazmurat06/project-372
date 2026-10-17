@@ -117,6 +117,8 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 ## 2. Talepler ve Onay Akışı (9 tablo)
 
 ### 2.1 `request` (superclass)
+> UQ (request_id, request_type). Her talep türü tek bir alt tablo ile eşleşir; alt tablolar `request_type` değerini sabit tutar ve (request_id, request_type) ile bu tabloya bağlanır.
+
 | request_id (PK) | requester_id (FK) | project_id (FK) | request_type | title | description | priority | status | created_at | updated_at | closed_at |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 500001 | 1042 | 11 | SOFTWARE | IntelliJ IDEA Ultimate | Spring profili için | NORMAL | PENDING | 2026-10-13 10:02 | 2026-10-13 10:02 | NULL |
@@ -125,14 +127,14 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 500004 | 205 | 11 | VEHICLE | Müşteri ziyareti (Ankara OSB) | | HIGH | PENDING | 2026-10-14 08:55 | 2026-10-14 08:55 | NULL |
 
 ### 2.2 `leave_request` (subclass)
-| request_id (PK, FK) | leave_type_id (FK) | start_date | end_date | day_count |
-|---|---|---|---|---|
-| 500003 | 1 | 2026-10-20 | 2026-10-24 | 5 |
+| request_id (PK, FK) | request_type (FK, = LEAVE) | leave_type_id (FK) | start_date | end_date | day_count |
+|---|---|---|---|---|---|
+| 500003 | LEAVE | 1 | 2026-10-20 | 2026-10-24 | 5 |
 
 ### 2.3 `expense_request` (subclass)
-| request_id (PK, FK) | business_purpose | trip_start | trip_end |
-|---|---|---|---|
-| 500002 | Berlin müşteri toplantısı | 2026-10-08 | 2026-10-10 |
+| request_id (PK, FK) | request_type (FK, = EXPENSE) | business_purpose | trip_start | trip_end |
+|---|---|---|---|---|
+| 500002 | EXPENSE | Berlin müşteri toplantısı | 2026-10-08 | 2026-10-10 |
 
 ### 2.4 `expense_item` (weak)
 | request_id (PK, FK) | item_no (PK) | category_id (FK) | spent_on | merchant | amount | currency_code (FK) | description |
@@ -142,14 +144,14 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 500002 | 3 | 2 | 2026-10-10 | İstanbul Havalimanı Otopark | 850.00 | TRY | Otopark |
 
 ### 2.5 `vehicle_request` (subclass)
-| request_id (PK, FK) | vehicle_id (FK) | start_at | end_at | destination | purpose |
-|---|---|---|---|---|---|
-| 500004 | NULL | 2026-10-16 09:00 | 2026-10-16 18:00 | Ankara OSB | Müşteri demosu |
+| request_id (PK, FK) | request_type (FK, = VEHICLE) | vehicle_id (FK) | start_at | end_at | destination | purpose |
+|---|---|---|---|---|---|---|
+| 500004 | VEHICLE | NULL | 2026-10-16 09:00 | 2026-10-16 18:00 | Ankara OSB | Müşteri demosu |
 
 ### 2.6 `software_request` (subclass)
-| request_id (PK, FK) | product_id (FK) | seat_count | duration_months | justification |
-|---|---|---|---|---|
-| 500001 | 1 | 1 | 12 | Spring ve veritabanı araçları gerekiyor |
+| request_id (PK, FK) | request_type (FK, = SOFTWARE) | product_id (FK) | seat_count | duration_months | justification |
+|---|---|---|---|---|---|
+| 500001 | SOFTWARE | 1 | 1 | 12 | Spring ve veritabanı araçları gerekiyor |
 
 ### 2.7 `approval_rule`
 | rule_id (PK) | request_type | step_no | approver_kind | min_amount |
@@ -161,14 +163,23 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 5 | EXPENSE | 3 | DEPT_HEAD | 5000.00 *(örnek eşik)* |
 | 6 | SOFTWARE | 1 | PROJECT_LEAD | NULL |
 | 7 | SOFTWARE | 2 | IT | NULL |
+| 8 | VEHICLE | 1 | PROJECT_LEAD | NULL |
+| 9 | VEHICLE | 2 | IT | NULL |
+
+> PROJECT_LEAD ve DEPT_HEAD adımları kişiye (`approver_id`), HR / FINANCE / IT adımları role (`approver_role_id`) atanır.
 
 ### 2.8 `approval_step` (weak)
-| request_id (PK, FK) | step_no (PK) | approver_id (FK) | decided_by_id (FK) | status | decided_at | comment |
-|---|---|---|---|---|---|---|
-| 500003 | 1 | 205 | 205 | APPROVED | 2026-10-02 09:10 | Uygun |
-| 500003 | 2 | 101 | 233 | APPROVED | 2026-10-03 11:20 | Vekâleten onaylandı |
-| 500001 | 1 | 205 | NULL | PENDING | NULL | NULL |
-| 500001 | 2 | 412 | NULL | WAITING | NULL | NULL |
+| request_id (PK, FK) | step_no (PK) | approver_id (FK) | approver_role_id (FK) | decided_by_id (FK) | status | decided_at | comment |
+|---|---|---|---|---|---|---|---|
+| 500003 | 1 | 205 | NULL | 205 | APPROVED | 2026-10-02 09:10 | Uygun |
+| 500003 | 2 | 101 | NULL | 233 | APPROVED | 2026-10-03 11:20 | Vekâleten onaylandı |
+| 500001 | 1 | 205 | NULL | NULL | PENDING | NULL | NULL |
+| 500001 | 2 | NULL | 6 (IT) | NULL | WAITING | NULL | NULL |
+| 500004 | 1 | 101 | NULL | NULL | PENDING | NULL | NULL |
+| 500004 | 2 | NULL | 6 (IT) | NULL | WAITING | NULL | NULL |
+
+> Her satırda `approver_id` ile `approver_role_id` değerlerinden tam biri doludur.
+> 500004'ü açan 205, aynı zamanda 11 numaralı projenin lideridir. Kendi talebini onaylayamayacağı için 1. adım onun yöneticisi 101'e atanmıştır.
 
 > 500003'ün 2. adımında atanan kişi 101 (Ayşe Demir), ancak o gün vekâlet olduğu için kararı 233 vermiş.
 

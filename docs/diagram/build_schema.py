@@ -97,6 +97,7 @@ table("req", "request", "superclass", "~300K", [
 ])
 table("req", "leave_request", "subclass", None, [
     ("request_id", "BIGINT", "PF", "request"),
+    ("request_type", "VARCHAR(10)", "", None),
     ("leave_type_id", "INT", "F", "leave_type"),
     ("start_date", "DATE", "", None),
     ("end_date", "DATE", "", None),
@@ -104,6 +105,7 @@ table("req", "leave_request", "subclass", None, [
 ])
 table("req", "expense_request", "subclass", None, [
     ("request_id", "BIGINT", "PF", "request"),
+    ("request_type", "VARCHAR(10)", "", None),
     ("business_purpose", "VARCHAR(255)", "", None),
     ("trip_start", "DATE", "", None),
     ("trip_end", "DATE", "", None),
@@ -120,6 +122,7 @@ table("req", "expense_item", "weak", "~250K", [
 ])
 table("req", "vehicle_request", "subclass", None, [
     ("request_id", "BIGINT", "PF", "request"),
+    ("request_type", "VARCHAR(10)", "", None),
     ("vehicle_id", "INT", "F", "vehicle"),
     ("start_at", "TIMESTAMPTZ", "", None),
     ("end_at", "TIMESTAMPTZ", "", None),
@@ -128,6 +131,7 @@ table("req", "vehicle_request", "subclass", None, [
 ])
 table("req", "software_request", "subclass", None, [
     ("request_id", "BIGINT", "PF", "request"),
+    ("request_type", "VARCHAR(10)", "", None),
     ("product_id", "INT", "F", "software_product"),
     ("seat_count", "SMALLINT", "", None),
     ("duration_months", "SMALLINT", "", None),
@@ -144,6 +148,7 @@ table("req", "approval_step", "weak", "~650K", [
     ("request_id", "BIGINT", "PF", "request"),
     ("step_no", "SMALLINT", "P", None),
     ("approver_id", "INT", "F", "employee"),
+    ("approver_role_id", "INT", "F", "app_role"),
     ("decided_by_id", "INT", "F", "employee"),
     ("status", "VARCHAR(10)", "", None),
     ("decided_at", "TIMESTAMPTZ", "", None),
