@@ -13,7 +13,7 @@
 
 Her üye projenin tüm aşamalarında görev alır. Tablodaki alanlar, o kısmın sorumlusunu gösterir.
 
-> Taslak durumu: 17 Ekim 2026. Onay eşik tutarları örnek değerlerdir ve müşteriye göre `approval_rule` tablosundan değiştirilir.
+> Teslim sürümü: 19 Ekim 2026. Onay eşik tutarları örnek değerlerdir ve müşteriye göre `approval_rule` tablosundan değiştirilir.
 
 ---
 
@@ -167,6 +167,8 @@ Bir çalışan birden fazla role sahip olabilir. Aktif kullanıcı hesabı ve ak
 ## 4. Mantıksal Tasarım: Tablolar ve Anahtarlar
 
 İlişkisel şema diyagramı `docs/sema.png` dosyasındadır. Tüm tabloların kolonları ve birbiriyle tutarlı örnek satırları `TABLOLAR.md` içindedir. İlk DDL taslağı `db/schema.sql` dosyasıdır.
+
+![WorkDesk ilişkisel şema diyagramı](docs/sema.png)
 
 Gösterim: **PK** = birincil anahtar, **FK** = yabancı anahtar, **UQ** = tekil, **CK** = check kısıtı.
 EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tablonun PK'si aynı zamanda üst tabloya FK"** yöntemiyle eşlenmiştir. Alt tür bütünlüğü şöyle sağlanır: `request` üzerinde UQ (request_id, request_type) bulunur; her alt tablo sabit bir `request_type` değeri (CK) taşır ve (request_id, request_type) ile `request`'e bağlanır. Böylece bir talep yanlış türde veya iki ayrı alt tabloda yer alamaz. "Her talebin bir alt kaydı vardır" kuralı ise talep oluşturma transaction'ında uygulanır.
