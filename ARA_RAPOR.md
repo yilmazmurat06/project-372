@@ -418,3 +418,12 @@ Her işlem tek servis bağlantısında ve tek transaction içinde tamamlanır. O
 | 10 – 26 Kasım | AI: BEM Asistan | Murat |
 | 17 – 27 Kasım | Analitik sorgular ve performans ölçümleri | Emre |
 | 27 Kasım – 3 Aralık | Son rapor ve demo (veritabanı/sorgu bölümleri Emre, mimari/backend/AI Murat, arayüz/veri üretimi Ata) | Hepsi |
+
+
+---
+
+## 8. Yapay Zekâ Kullanım Beyanı
+
+Bu projenin hazırlık sürecinde yapay zekâ destekli bir araç kullanılmıştır: Anthropic tarafından geliştirilen **Claude** (Claude Code). Araç; gereksinim ve tasarım dokümanlarının (bu rapor, `PROJE_PLANI.md`, `TABLOLAR.md`, `YETKILENDIRME_MODELI.md`) taslaklarının yazılmasında ve düzenlenmesinde, ilk DDL taslağının (`db/schema.sql`) hazırlanmasında, EER ve şema diyagramlarını üreten betiklerin yazılmasında, tasarım tutarlılığının gözden geçirilmesinde ve raporun PDF'e dönüştürülmesinde yardımcı olarak kullanılmıştır.
+
+Projenin konusu, kapsamı ve tasarım kararları grup üyelerine aittir. Üretilen içerik grup üyeleri tarafından incelenmiş, düzenlenmiş ve onaylanmıştır. Rapordaki içerikten ve teslim edilen çalışmadan grup üyeleri sorumludur.
