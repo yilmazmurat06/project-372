@@ -86,7 +86,7 @@ Bu süreçler çoğu şirkette e-posta, Excel ve kâğıt fişlerle yürür. Tal
 | **Yemekhane Sorumlusu** | Yemek ve günlük menü girer |
 | **Sistem Yöneticisi (Admin)** | Departman, proje, rol ve onay kurallarını yönetir |
 
-Bir çalışan birden fazla role sahip olabilir. Örneğin hem proje lideri hem de çalışandır. Bu yüzden roller ayrı bir M:N tablosunda tutulur.
+Bir çalışan birden fazla role sahip olabilir. Roller `app_role` ve `employee_role` ile M:N tutulur. Aktif hesabı olan aktif çalışanlar temel çalışan işlemlerini yapabilir; özel izinler rol atamalarından gelir. Uygulama rolü DB rolüne bire bir çevrilmez; eşleme işleme göre yapılır. ADMIN, DB yöneticisi değildir. Ayrıntılar: [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md).
 
 ---
 
@@ -382,16 +382,27 @@ Her indeks, demoda **indeksli ve indekssiz** `EXPLAIN ANALYZE` çıktılarıyla 
 
 ### 7.3 Veritabanı Rolleri (GRANT / REVOKE)
 
-| DB rolü | Yetki |
-|---------|-------|
-| `workdesk_admin` | Tüm tablolarda tam yetki, DDL |
-| `workdesk_app` | Backend'in bağlandığı rol. Tablolarda SELECT/INSERT/UPDATE, `audit_log` üzerinde yalnızca INSERT, DELETE yok |
-| `workdesk_hr` | `employee`, `leave_*` tablolarında yazma |
-| `workdesk_finance` | `expense_*`, `reimbursement_payment` tablolarında yazma |
-| `workdesk_reporting` | Yalnızca `v_*` view'larında SELECT. Ham tablolar REVOKE |
-| `workdesk_chatbot` | Yalnızca `v_chatbot_*` view'larında SELECT, `chat_*` tablolarında INSERT. Masraf, maaş gibi tablolara erişemez |
+Yetkilendirme için esas kaynak [YETKILENDIRME_MODELI.md](YETKILENDIRME_MODELI.md) belgesidir. **9 DB rolü** servis işlemlerine göre ayrı bağlantı havuzlarında kullanılır; kullanıcılar doğrudan DB hesabı almaz.
 
-Demoda `workdesk_reporting` rolüyle ham tabloya erişmeye çalışılıp `permission denied` hatası gösterilecek. Aynı gösterim asistan için de yapılacak: asistanın bağlandığı rol, başka çalışanların masraflarını **veritabanı seviyesinde** okuyamaz. Model yanlış bir sorgu üretse bile veri sızmaz.
+| DB rolü | Planlanan yetki |
+|--------|----------------|
+| `workdesk_admin` | Kurulum, migration ve GRANT yönetimi; runtime bağlantısı değil |
+| `workdesk_app` | Kimlik sorguları, temel çalışan işlemleri, talep/onay akışı; bütün tablolarda genel yazma yetkisi yok |
+| `workdesk_hr` | Çalışan, izin ve mevzuat yönetimi; rol atama yok |
+| `workdesk_finance` | Onaylı masraf ödeme ve aynı transaction içindeki gerekli yan etkiler |
+| `workdesk_assets` | Araç/yazılım katalogları ve atamalar |
+| `workdesk_cafeteria` | Yemek, alerjen ve menü yönetimi |
+| `workdesk_management` | Organizasyon, proje, uygulama rolü, onay kuralı, ortak yapılandırma ve mevzuat yönetimi |
+| `workdesk_reporting` | Açıkça izin verilen rapor view'larında SELECT |
+| `workdesk_chatbot` | Asistan menü/mevzuat view'larını okuma ve gerekli sohbet kayıtlarını ekleme |
+
+Backend her istekte kimliği, güncel işlem iznini ve kayıt kapsamını denetler. Havuz sunucuda seçilir; örneğin FINANCE kullanıcısının onayı app, ödemesi finance havuzuyla yürür. İlk sürümde satır kapsamı backend filtreleriyle uygulanır; RLS henüz uygulanmış değildir. ADMIN rolü DDL veya bütün iş izinlerini otomatik kazanmaz.
+
+Her iş işlemi tek bağlantı ve transaction kullanır. İzin son onayı gibi alanlar arası yan etkiler için dar kapsamlı DB fonksiyonları planlanır; app rolüne genel bakiye/lisans yönetimi açılmaz. Runtime rollerine audit UPDATE/DELETE verilmez. Ayrıntılı tablo/kolon/fonksiyon izinleri `db/roles.sql` içinde tanımlanacaktır.
+
+Demoda reporting/chatbot ile yetkisiz ham tablo erişimi ve app ile rol atama/ödeme denemeleri reddedilmelidir. Kayıt sahipliği, departman kapsamı ve vekâlet kontrolleri backend entegrasyon testleriyle gösterilecektir.
+
+---
 
 ### 7.4 Sentetik Veri ve Toplu Yükleme
 
@@ -449,7 +460,7 @@ Not: Sentetik fişler için gerçek görsel üretilmez. `receipt_file` satırlar
 2. **Ana Sayfa / Dashboard:** açık taleplerim, bekleyen onaylarım, bugünün menüsü, izin bakiyem
 3. **Yeni Talep:** tür seçimi ve türe özel form (izin / masraf + fiş kalemleri / araç / yazılım)
 4. **Taleplerim:** liste, filtreler, detay ve onay zinciri zaman çizelgesi
-5. **Onay Kutusu:** onayla veya reddet, yorum ekle (yalnızca onaylayıcı rolleri)
+5. **Onay Kutusu:** onayla veya reddet, yorum ekle (atanmış kişiler, atanmış role sahip çalışanlar ve geçerli kişisel vekiller; kayıt bazlı kontrol)
 6. **İzinlerim:** bakiye ve geçmiş
 7. **Araç Filosu ve Takvim:** müsaitlik görünümü
 8. **Lisanslarım / Yazılım Kataloğu**
@@ -457,7 +468,7 @@ Not: Sentetik fişler için gerçek görsel üretilmez. `receipt_file` satırlar
 10. **BEM Asistan:** sohbet ekranı, konuşma geçmişi, cevaplarda kaynak doküman bağlantıları
 11. **Vekâlet:** vekil atama, aktif ve geçmiş vekâletler
 12. **Raporlar:** departman harcamaları, onay süreleri, lisans maliyetleri, AI fiş kontrolü istatistikleri (yönetici, finans)
-13. **Yönetim:** departman, proje, çalışan, rol, onay kuralı, para birimi/kur ve mevzuat dokümanı yükleme (admin, İK)
+13. **Yönetim:** Admin için organizasyon/proje/rol/onay kuralı/ortak yapılandırma; İK için çalışan/izin yönetimi; ikisi için mevzuat yükleme. Menü içindeki her işlem ayrı izinle korunur.
 
 ### 8.3 Transaction Gerektiren İşlemler
 
@@ -472,7 +483,7 @@ Not: Sentetik fişler için gerçek görsel üretilmez. `receipt_file` satırlar
 | **Yazılım talebi onayı** | `request` FULFILLED + `software_license` kaydı |
 | **Masraf ödemesi** | `reimbursement_payment` + `request` FULFILLED + log |
 
-Eşzamanlılık için iki onaylayıcının aynı adıma aynı anda karar vermesi `SELECT … FOR UPDATE` ile engellenecek.
+Onay transaction içinde talep ve adım kilitlenir; atama/vekâlet, kendi talebi olmaması ve PENDING durumu tekrar kontrol edilir. İzin son onayında ortak bakiye satırı da korunur. Kimlik, havuz ve kayıt kapsamı kuralları [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md) içinde tanımlıdır.
 
 ---
 
@@ -527,7 +538,7 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 
 ### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata)
 - [ ] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint
-- [ ] `roles.sql`: DB rolleri ve GRANT/REVOKE
+- [ ] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları
 - [ ] `views.sql`
 - [ ] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları)
 - [ ] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum
@@ -536,7 +547,8 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [ ] FastAPI iskeleti, `db` modülü (pyodbc bağlantı havuzu ve transaction yardımcısı), kimlik doğrulama (JWT)
 - [ ] Talep oluşturma ve onay akışı servisleri (transaction'lar, §8.3)
 - [ ] İzin, araç, lisans, masraf, yemekhane ve rapor endpoint'leri
-- [ ] Transaction ve rollback senaryoları için entegrasyon testleri
+- [ ] Merkezi izin/policy katmanı ve servis bazlı bağlantı havuzları
+- [ ] Transaction/rollback, sahiplik, vekâlet, rol iptali ve DB erişim sınırları için entegrasyon testleri
 
 ### Faz 4: Frontend (5 – 24 Kasım) · Sorumlu: Ata
 - [ ] Giriş ve rol bazlı menü

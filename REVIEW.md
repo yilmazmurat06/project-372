@@ -3,6 +3,8 @@
 **Tarih:** 17 Ekim 2026  
 **İncelenen dosyalar:** `PROJE_PLANI.md`, `ARA_RAPOR.md`, `TABLOLAR.md` ve `docs/diagram/build_schema.py`
 
+> **19 Ekim 2026 güncellemesi:** Yetkilendirme kararları [YETKILENDIRME_MODELI.md](YETKILENDIRME_MODELI.md) belgesine taşındı ve proje belgeleri buna göre güncellendi. Aşağıdaki bulgular 17 Ekim tarihli tasarım incelemesini korur. Özellikle vekâletin asıl onaylayıcıyı koruması ve kayıt bazlı onay kontrolü artık tasarım kararıdır; Uzaktan alınan güncellemeler ayrıca DDL taslağı (`db/schema.sql`), EER diyagramı ve tasarım düzeltmeleri içerir. Bu not eski bulguların tamamının yeniden test edildiği anlamına gelmez; backend yetkilendirmesi, SQL roller ve yetki testleri henüz tamamlanmış değildir.
+
 ## Genel değerlendirme
 
 Proje fikri mantıklı ve veritabanı dersi için oldukça uygun. Ortak talep modeli, alt türler, çok adımlı onay, kaynak yönetimi ve raporlama birbirini destekliyor. Ancak mevcut tasarım henüz tamamen tutarlı değil: uygulamaya geçmeden önce bütünlük açıkları, belirsiz iş kuralları ve kapsam riski giderilmeli.

@@ -72,7 +72,7 @@ WorkDesk bir **startup ürünü** olarak tasarlanmıştır. Hedef müşteriler o
 | Yemekhane Sorumlusu | Yemekleri ve günlük menüleri girer |
 | Sistem Yöneticisi | Organizasyon yapısını, rolleri ve onay kurallarını yönetir |
 
-Bir çalışan birden fazla role sahip olabilir.
+Bir çalışan birden fazla role sahip olabilir. Aktif kullanıcı hesabı ve aktif çalışan kaydı temel çalışan işlemleri için yeterlidir; özel izinler `employee_role` üzerinden gelir. Uygulama rolleri DB rollerine işlem bazında eşlenir. ADMIN, PostgreSQL yöneticisi değildir. Ayrıntılı kararlar [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md) belgesindedir.
 
 ### 2.2 Fonksiyonel Gereksinimler
 
@@ -97,7 +97,7 @@ Bir çalışan birden fazla role sahip olabilir.
 ### 2.3 Fonksiyonel Olmayan Gereksinimler
 
 - Birden fazla tabloyu etkileyen işlemler **transaction** içinde yapılmalı, hata durumunda geri alınmalıdır.
-- Veritabanı erişimi rol bazlı olmalıdır. Örneğin raporlama kullanıcısı yalnızca view'ları okuyabilir.
+- Veritabanı erişimi servis bazlı 9 rolle sınırlandırılmalıdır. Backend kimlik, güncel izin, kayıt kapsamı ve durum kontrolü yapmalıdır. Raporlama rolü yalnızca izinli rapor view'larını okuyabilir; departman filtresi backend tarafından uygulanır.
 - Sık kullanılan sorgular için uygun indeksler tanımlanmalıdır.
 - Uygulama üç katmanlı olmalı ve veritabanına **ODBC** ile erişmelidir.
 - AI modelleri şirket içinde çalışmalı, veriler dışarı gönderilmemelidir. AI servisi çalışmasa bile talep süreci tıkanmamalıdır.
@@ -284,7 +284,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 1. PROJECT_LEAD adımı: `project_id` doluysa proje lideri, boşsa talep edenin yöneticisi.
 2. Kendi talebini onaylama yasaktır. Atanacak kişi talep sahibiyse adım onun yöneticisine atanır.
 3. HR, FINANCE, IT adımları role atanır. O role sahip, talep sahibi olmayan herhangi bir çalışan karar verebilir; ilk karar adımı kapatır.
-4. Uygun onaylayıcı yoksa (yönetici zinciri bitti, role sahip kimse yok) adım ADMIN rolüne atanır (`approver_role_id` = ADMIN), PENDING olur ve admin'e bildirim gider; admin kararı kendisi verir veya vekil atar. Böylece adım hiçbir zaman sahipsiz kalmaz.
+4. Uygun onaylayıcı yoksa (yönetici zinciri bitti, role sahip kimse yok) adım ADMIN rolüne atanır (`approver_role_id` = ADMIN), PENDING olur ve admin'e bildirim gider; talep sahibi olmayan aktif bir admin karar verir. Böylece adım hiçbir zaman sahipsiz kalmaz.
 5. DEPT_HEAD adımı: talep edenin departmanından başlayıp `parent_dept_id` zincirinde yukarı çıkılır; talep sahibi ve önceki adımların onaylayıcıları dışında kalan ilk departman başkanı (`head_employee_id`) atanır.
 
 **approval_delegation**: (delegation_id **PK**, delegator_id FK → employee ON DELETE CASCADE, delegate_id FK → employee ON DELETE CASCADE, start_date, end_date, request_type NULL (NULL = tüm türler), reason). CK delegator_id ≠ delegate_id, CK end_date ≥ start_date. **Exclusion constraint:** aynı `delegator_id` için tarih aralıkları çakışamaz.
@@ -364,7 +364,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 | VTYS | PostgreSQL 16 + pgvector eklentisi |
 | İndeksler | `request(requester_id, created_at)`, `request(status, request_type)`, `approval_step(approver_id) WHERE status='PENDING'` ve `approval_step(approver_role_id) WHERE status='PENDING'` (partial), `approval_delegation(delegator_id, start_date, end_date)`, `audit_log` BRIN(created_at), `daily_menu(menu_date)`, araç çakışması için GiST, `policy_chunk.embedding` için HNSW |
 | View'lar | `v_request_overview`, `v_my_pending_approvals`, `v_expense_request_total`, `v_expense_item_try`, `v_expense_ai_summary`, `v_leave_balance_remaining`, `v_active_delegations`, `v_today_menu`, `v_department_monthly_spend`, `v_chatbot_menu`, `v_chatbot_policy` |
-| DB rolleri | `workdesk_admin`, `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_reporting`, `workdesk_chatbot` (yalnızca kendi view'larını okur). GRANT/REVOKE ile yetkilendirilir |
+| DB rolleri | 9 rol: `workdesk_admin` (migration), `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_assets`, `workdesk_cafeteria`, `workdesk_management`, `workdesk_reporting`, `workdesk_chatbot`. Servis bazlı havuzlar ve hedefli GRANT/REVOKE; ayrıntılar [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md) |
 | Veri yükleme | Python (Faker) ile CSV üretimi ve `COPY` ile toplu yükleme. `request` ~300k, `approval_step` ~650k, `expense_item` ~250k, `receipt_ai_check` ~270k, `meal_rating` ~300k, `chat_message` ~300k, `audit_log` ~1M satır |
 | Analitik sorgular | Departman bazlı masraf (HAVING ve subquery), onaylayıcı darboğaz sıralaması (RANK), departman başına en maliyetli 3 proje (ROW_NUMBER), kümülatif izin kullanımı (SUM OVER), yemek puanı trendi (LAG), AI ile insan kararının uyum oranı, döviz masraflarının TL karşılığı (LATERAL, ROLLUP) |
 
@@ -380,7 +380,7 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 | **Ana Sayfa** | Açık taleplerim, onayımı bekleyenler (sayı), izin bakiyem, bugünün menüsü, son bildirimler | Herkes |
 | **Yeni Talep** | Tür seçimi. İzin: tür ve tarih aralığı. Masraf: fiş kalemi ekleme/çıkarma, para birimi seçimi, fiş görseli yükleme. Araç: tarih-saat, varış yeri, müsaitlik kontrolü. Yazılım: katalogdan ürün, koltuk, süre | Herkes |
 | **Taleplerim** | Listeleme, durum/tür/tarih filtresi, detay, onay zinciri zaman çizelgesi, AI fiş kontrolü sonucu, iptal | Herkes |
-| **Onay Kutusu** | Bekleyen talepler (vekâleten gelenler dahil), detay, fiş görseli ve AI kararı/gerekçesi, TL karşılıkları, onayla/reddet ve yorum, geçmiş kararlar | Proje Lideri, Departman Başkanı, İK, Finans, IT |
+| **Onay Kutusu** | Bekleyen talepler (vekâleten gelenler dahil), detay, fiş görseli ve AI kararı/gerekçesi, TL karşılıkları, onayla/reddet ve yorum, geçmiş kararlar | Atanmış kişiler, atanmış role sahip çalışanlar ve geçerli kişisel vekiller |
 | **Vekâlet** | Vekil atama (tarih aralığı, talep türü), aktif ve geçmiş vekâletler | Onaylayıcı rolleri |
 | **BEM Asistan** | Sohbet ekranı, konuşma geçmişi, cevaplarda kaynak doküman bağlantısı | Herkes |
 | **İzinlerim** | Bakiye (türe göre), izin geçmişi | Herkes |
@@ -389,7 +389,9 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 | **Masraf Ödemeleri** | Ödeme bekleyen onaylı masraflar, ödeme kaydı girme | Finans |
 | **Yemekhane** | Günlük ve haftalık menü, alerjen filtresi, puanlama. Menü ve yemek girişi | Herkes, Yemekhane Sorumlusu |
 | **Raporlar** | Departman harcamaları, onay süreleri, izin kullanımı, lisans maliyetleri, yemek puanları, AI fiş kontrolü istatistikleri | Departman Başkanı, Finans, Admin |
-| **Yönetim** | Departman, proje, çalışan, rol, onay kuralı, izin türü, masraf kategorisi, para birimi ve kur CRUD; mevzuat dokümanı yükleme | Admin, İK |
+| **Yönetim** | Departman, proje, çalışan, rol, onay kuralı, izin türü, masraf kategorisi, para birimi ve kur CRUD; mevzuat dokümanı yükleme | Admin: organizasyon/rol/ortak yapılandırma; İK: çalışan/izin; ikisi: mevzuat |
+
+Menü görünürlüğü tek başına yetki kontrolü değildir. Her endpoint merkezi izin ve kayıt kapsamı kontrolü yapar; ADMIN tüm iş izinlerini otomatik kazanmaz. RLS ilk sürümde uygulanmış kabul edilmez.
 
 ### 6.1 Transaction Gerektiren Başlıca İşlemler
 
@@ -400,6 +402,8 @@ Kısıt: CK tam olarak biri dolu (`approver_id` XOR `approver_role_id`). Karar v
 5. **Araç onayı:** araç ataması. Zaman çakışması varsa ROLLBACK. Talep reddedilir veya iptal edilirse `is_active` = FALSE yapılır, araç serbest kalır.
 6. **Masraf ödemesi:** ödeme kaydı (TL) + talep durumu FULFILLED + log
 7. **Mevzuat dokümanı yükleme:** doküman + tüm parçaları ve embedding'leri. Biri bile başarısızsa hiçbiri eklenmez.
+
+Her işlem tek servis bağlantısında ve tek transaction içinde tamamlanır. Onayda talep/adım, izin son onayında ayrıca bakiye satırı korunur; yetki ve durum yeniden doğrulanır. App rolünün kaynak yan etkileri dar kapsamlı DB fonksiyonlarıyla uygulanacak; genel ödeme, rol atama veya bakiye yönetimi yetkisi verilmeyecektir. Aktör kimliği doğrulanmış kullanıcıdan alınır.
 
 ### 6.2 Varsayılan Onay Kuralları (örnek şirket için)
 

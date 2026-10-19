@@ -20,7 +20,7 @@ Bu belge, [PROJE_PLANI.md](PROJE_PLANI.md) ve [ARA_RAPOR.md](ARA_RAPOR.md) için
 | 6. İzlenebilirlik | 2 |
 | **Toplam** | **42 tablo** |
 
-Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indeksleri hariç).
+Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indeksleri hariç).
 
 ### Tablo türlerine göre dağılım
 
@@ -387,6 +387,10 @@ Ek olarak: **11 view**, **6 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | v_chatbot_menu | Asistanın okuyabildiği menü verisi |
 | v_chatbot_policy | Asistanın okuyabildiği aktif mevzuat parçaları |
 
-## 8. Veritabanı Rolleri (6)
+## 8. Veritabanı Rolleri (9)
 
-`workdesk_admin`, `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_reporting`, `workdesk_chatbot`
+`workdesk_admin`, `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_assets`, `workdesk_cafeteria`, `workdesk_management`, `workdesk_reporting`, `workdesk_chatbot`
+
+8 uygulama rolü `app_role` içinde, çalışan atamaları `employee_role` içinde tutulur. PostgreSQL rolleri bu tablonun satırları değildir; servis işlemlerinin erişimini sınırlar. Kullanıcı rolüyle bire bir eşleşmezler. `workdesk_admin` yalnızca kurulum/migration içindir; uygulama ADMIN rolü yönetim işlemlerinde `workdesk_management` kullanır.
+
+Havuzlar, izin matrisi ve kayıt bazlı kontroller: [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md). Bu değişiklik iş tablosu eklemez; toplam 42 tablo korunur.
