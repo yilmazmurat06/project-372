@@ -11,7 +11,7 @@ GROUPS = [
     ("org", "Organizasyon", "#2563eb"),
     ("req", "Talepler ve Onay Akışı", "#7c3aed"),
     ("res", "Kaynaklar", "#0d9488"),
-    ("ai", "AI: Fiş Kontrolü ve BEM Asistan", "#db2777"),
+    ("ai", "Fiş Dosyaları ve BEM Asistan", "#db2777"),
     ("caf", "Yemekhane", "#ea580c"),
     ("log", "İzlenebilirlik", "#475569"),
 ]
@@ -179,8 +179,8 @@ table("res", "leave_balance", None, None, [
     ("employee_id", "INT", "PF", "employee"),
     ("leave_type_id", "INT", "PF", "leave_type"),
     ("year", "SMALLINT", "P", None),
-    ("entitled_days", "NUMERIC(4,1)", "", None),
-    ("used_days", "NUMERIC(4,1)", "", None),
+    ("entitled_days", "SMALLINT", "", None),
+    ("used_days", "SMALLINT", "", None),
 ])
 table("res", "expense_category", None, None, [
     ("category_id", "SERIAL", "P", None),
@@ -280,19 +280,6 @@ table("ai", "receipt_file", None, "~250K", [
     ("size_bytes", "INT", "", None),
     ("sha256", "CHAR(64)", "U", None),
     ("uploaded_at", "TIMESTAMPTZ", "", None),
-])
-table("ai", "receipt_ai_check", None, "~270K", [
-    ("check_id", "BIGSERIAL", "P", None),
-    ("file_id", "BIGINT", "F", "receipt_file"),
-    ("model_name", "VARCHAR(80)", "", None),
-    ("extracted_amount", "NUMERIC(12,2)", "", None),
-    ("extracted_currency", "CHAR(3)", "", None),
-    ("extracted_date", "DATE", "", None),
-    ("extracted_merchant", "VARCHAR(120)", "", None),
-    ("decision", "VARCHAR(12)", "", None),
-    ("confidence", "NUMERIC(4,3)", "", None),
-    ("reason", "TEXT", "", None),
-    ("checked_at", "TIMESTAMPTZ", "", None),
 ])
 table("ai", "policy_document", None, None, [
     ("doc_id", "SERIAL", "P", None),
@@ -420,7 +407,7 @@ LEGEND = """
     <div><span class="vol">~300K</span> Sentetik veri hedefi (250K+ şartı)</div>
   </div>
   <div class="stats">
-    <div><b>42</b><span>tablo</span></div>
+    <div><b>41</b><span>tablo</span></div>
     <div><b>11</b><span>view</span></div>
     <div><b>6</b><span>DB rolü</span></div>
     <div><b>~15</b><span>indeks</span></div>

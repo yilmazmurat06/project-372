@@ -66,8 +66,6 @@ E = {
     "lic": (2750, 330, "SoftwareLicense", "strong", ["_license_id", "start_date", "end_date", "unit_monthly_cost"]),
     # AI
     "rfile": (550, 330, "ReceiptFile", "strong", ["_file_id", "storage_path", "mime_type", "size_bytes", "sha256 (UQ)"]),
-    "rchk": (200, 330, "ReceiptAICheck", "strong", [
-        "_check_id", "model_name", "extracted_* (tutar, tarih, işletme)", "decision", "confidence", "reason"]),
     "pdoc": (2650, 1650, "PolicyDocument", "strong", ["_doc_id", "title", "category", "version", "is_active"]),
     "pchk": (2650, 1950, "PolicyChunk", "weak", ["_chunk_no (kısmi)", "content", "embedding"]),
     "csess": (2000, 1700, "ChatSession", "strong", ["_session_id", "started_at", "last_message_at"]),
@@ -88,7 +86,7 @@ GROUP_COLOR = {
     "item": "#7c3aed", "step": "#7c3aed", "rule": "#7c3aed", "deleg": "#7c3aed",
     "ltype": "#0d9488", "lbal": "#0d9488", "cat": "#0d9488", "cur": "#0d9488", "rate": "#0d9488",
     "pay": "#0d9488", "vhc": "#0d9488", "prod": "#0d9488", "lic": "#0d9488",
-    "rfile": "#db2777", "rchk": "#db2777", "pdoc": "#db2777", "pchk": "#db2777", "csess": "#db2777", "cmsg": "#db2777",
+    "rfile": "#db2777", "pdoc": "#db2777", "pchk": "#db2777", "csess": "#db2777", "cmsg": "#db2777",
     "caf": "#ea580c", "menu": "#ea580c", "dish": "#ea580c", "alg": "#ea580c",
     "notif": "#475569", "audit": "#475569",
 }
@@ -137,7 +135,6 @@ R = [
     ("cur", "item", "priced_in", "1", "N", "p", "t"),
     ("cur", "rate", "has_rate", "1", "N", "p", "t"),
     ("item", "rfile", "has_receipt", "1", "1", "p", "t"),
-    ("rfile", "rchk", "checked_by", "1", "N", "p", "t"),
     ("exp", "pay", "paid_by", "1", "1", "p", "t"),
     ("emp", "pay", "paid_by_employee", "1", "N", "p", "t"),
     ("ltype", "leave", "of_type", "1", "N", "p", "t"),

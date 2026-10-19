@@ -16,9 +16,9 @@ Bu belge, [PROJE_PLANI.md](PROJE_PLANI.md) ve [ARA_RAPOR.md](ARA_RAPOR.md) için
 | 2. Talepler ve onay akışı | 9 |
 | 3. Kaynaklar (izin, masraf, döviz, araç, yazılım) | 9 |
 | 4. Yemekhane | 7 |
-| 5. AI (fiş kontrolü ve BEM Asistan) | 7 |
+| 5. Fiş dosyaları ve BEM Asistan | 6 |
 | 6. İzlenebilirlik | 2 |
-| **Toplam** | **42 tablo** |
+| **Toplam** | **41 tablo** |
 
 Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indeksleri hariç).
 
@@ -26,7 +26,7 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 
 | Tür | Adet | Tablolar |
 |-----|------|----------|
-| Güçlü varlık (strong entity) | 26 | department, job_title, employee, app_role, project, request, approval_rule, approval_delegation, leave_type, expense_category, reimbursement_payment, currency, vehicle, software_product, software_license, cafeteria, dish, allergen, daily_menu, receipt_file, receipt_ai_check, policy_document, chat_session, chat_message, notification, audit_log |
+| Güçlü varlık (strong entity) | 25 | department, job_title, employee, app_role, project, request, approval_rule, approval_delegation, leave_type, expense_category, reimbursement_payment, currency, vehicle, software_product, software_license, cafeteria, dish, allergen, daily_menu, receipt_file, policy_document, chat_session, chat_message, notification, audit_log |
 | Alt sınıf (subclass, PK = FK) | 5 | user_account*, leave_request, expense_request, vehicle_request, software_request |
 | Zayıf varlık (weak entity) | 3 | expense_item, approval_step, policy_chunk |
 | İlişki tablosu (M:N / ternary) | 6 | employee_role, project_member, dish_allergen, menu_item, meal_rating, chat_message_source |
@@ -44,7 +44,6 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | request (+ alt türler) | ~300.000 |
 | meal_rating | ~300.000 |
 | chat_message | ~300.000 |
-| receipt_ai_check | ~270.000 |
 | expense_item / receipt_file | ~250.000 |
 
 ---
@@ -89,9 +88,8 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 3 | DEPT_HEAD |
 | 4 | HR |
 | 5 | FINANCE |
-| 6 | IT |
-| 7 | CAFETERIA |
-| 8 | ADMIN |
+| 6 | CAFETERIA |
+| 7 | ADMIN |
 
 ### 1.6 `employee_role` (M:N)
 | employee_id (PK, FK) | role_id (PK, FK) |
@@ -124,7 +122,7 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | request_id (PK) | requester_id (FK) | project_id (FK) | request_type | title | description | priority | status | created_at | updated_at | closed_at |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 500001 | 1042 | 11 | SOFTWARE | IntelliJ IDEA Ultimate | Spring profili için | NORMAL | PENDING | 2026-10-13 10:02 | 2026-10-13 10:02 | NULL |
-| 500002 | 1042 | 11 | EXPENSE | Müşteri ziyareti yemek | Berlin, 2 kişi | NORMAL | AI_REVIEW | 2026-10-14 09:30 | 2026-10-14 09:30 | NULL |
+| 500002 | 1042 | 11 | EXPENSE | Müşteri ziyareti yemek | Berlin, 2 kişi | NORMAL | PENDING | 2026-10-14 09:30 | 2026-10-14 09:30 | NULL |
 | 500003 | 1042 | 11 | LEAVE | Yıllık izin | | NORMAL | APPROVED | 2026-10-01 14:00 | 2026-10-03 11:20 | 2026-10-03 11:20 |
 | 500004 | 205 | 11 | VEHICLE | Müşteri ziyareti (Ankara OSB) | | HIGH | PENDING | 2026-10-14 08:55 | 2026-10-14 08:55 | NULL |
 
@@ -164,12 +162,12 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 4 | EXPENSE | 2 | FINANCE | NULL |
 | 5 | EXPENSE | 3 | DEPT_HEAD | 5000.00 *(örnek eşik)* |
 | 6 | SOFTWARE | 1 | PROJECT_LEAD | NULL |
-| 7 | SOFTWARE | 2 | IT | NULL |
+| 7 | SOFTWARE | 2 | ADMIN | NULL |
 | 8 | SOFTWARE | 3 | DEPT_HEAD | 1000.00 *(örnek eşik, aylık maliyet)* |
 | 9 | VEHICLE | 1 | PROJECT_LEAD | NULL |
-| 10 | VEHICLE | 2 | IT | NULL |
+| 10 | VEHICLE | 2 | ADMIN | NULL |
 
-> PROJECT_LEAD ve DEPT_HEAD adımları kişiye (`approver_id`), HR / FINANCE / IT adımları role (`approver_role_id`) atanır.
+> PROJECT_LEAD ve DEPT_HEAD adımları kişiye (`approver_id`), HR / FINANCE / ADMIN adımları role (`approver_role_id`) atanır.
 
 ### 2.8 `approval_step` (weak)
 | request_id (PK, FK) | step_no (PK) | approver_id (FK) | approver_role_id (FK) | decided_by_id (FK) | delegation_id (FK) | status | activated_at | decided_at | comment |
@@ -177,9 +175,9 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 500003 | 1 | 205 | NULL | 205 | NULL | APPROVED | 2026-10-01 14:00 | 2026-10-02 09:10 | Uygun |
 | 500003 | 2 | 101 | NULL | 233 | 7 | APPROVED | 2026-10-02 09:10 | 2026-10-03 11:20 | Vekâleten onaylandı |
 | 500001 | 1 | 205 | NULL | NULL | NULL | PENDING | 2026-10-13 10:02 | NULL | NULL |
-| 500001 | 2 | NULL | 6 (IT) | NULL | NULL | WAITING | NULL | NULL | NULL |
+| 500001 | 2 | NULL | 7 (ADMIN) | NULL | NULL | WAITING | NULL | NULL | NULL |
 | 500004 | 1 | 101 | NULL | NULL | NULL | PENDING | 2026-10-14 08:55 | NULL | NULL |
-| 500004 | 2 | NULL | 6 (IT) | NULL | NULL | WAITING | NULL | NULL | NULL |
+| 500004 | 2 | NULL | 7 (ADMIN) | NULL | NULL | WAITING | NULL | NULL | NULL |
 
 > Her satırda `approver_id` ile `approver_role_id` değerlerinden tam biri doludur.
 > 500004'ü açan 205, aynı zamanda 11 numaralı projenin lideridir. Kendi talebini onaylayamayacağı için 1. adım onun yöneticisi 101'e atanmıştır.
@@ -207,6 +205,8 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 |---|---|---|---|---|
 | 1042 | 1 | 2026 | 14 | 9 |
 | 1042 | 2 | 2026 | 3 | 0 |
+
+> Kalan bakiye (`entitled_days − used_days`) en az −5 olabilir (avans izin; CHECK `used_days ≤ entitled_days + 5`). Onay bu sınırı aşacaksa reddedilir.
 
 ### 3.3 `expense_category`
 | category_id (PK) | name (UQ) | max_per_item |
@@ -307,7 +307,7 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 
 ---
 
-## 5. AI: Fiş Kontrolü ve BEM Asistan (7 tablo)
+## 5. Fiş Dosyaları ve BEM Asistan (6 tablo)
 
 ### 5.1 `receipt_file`
 | file_id (PK) | request_id, item_no (FK, UQ) | storage_path | mime_type | size_bytes | sha256 (UQ) | uploaded_at |
@@ -316,31 +316,24 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 80002 | 500002, 2 | receipts/2026/10/80002.png | image/png | 198004 | 47ab…0c | 2026-10-14 09:29 |
 | 80003 | 500002, 3 | receipts/2026/10/80003.jpg | image/jpeg | 356120 | c1d9…7f | 2026-10-14 09:30 |
 
-### 5.2 `receipt_ai_check`
-| check_id (PK) | file_id (FK) | model_name | extracted_amount | extracted_currency | extracted_date | extracted_merchant | decision | confidence | reason | checked_at |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 80001 | vision-local-v1 | 64.50 | EUR | 2026-10-08 | Café Einstein | PASS | 0.962 | Tüm alanlar eşleşiyor | 2026-10-14 09:31 |
-| 2 | 80002 | vision-local-v1 | 32.00 | EUR | 2026-10-09 | Uber | SUSPICIOUS | 0.881 | Fişteki tutar 32,00 €, girilen 23,00 € | 2026-10-14 09:31 |
-| 3 | 80003 | vision-local-v1 | NULL | NULL | NULL | NULL | UNREADABLE | 0.210 | Görsel bulanık | 2026-10-14 09:31 |
-
-### 5.3 `policy_document`
+### 5.2 `policy_document`
 | doc_id (PK) | title | category | version | effective_date | storage_path | uploaded_by (FK) | is_active |
 |---|---|---|---|---|---|---|---|
 | 1 | Masraf ve Seyahat Yönetmeliği | Finans | 2.1 | 2026-01-01 | policies/masraf_v2.1.pdf | 310 | true |
 | 2 | İzin Yönetmeliği | İK | 1.4 | 2025-07-01 | policies/izin_v1.4.pdf | 150 | true |
 
-### 5.4 `policy_chunk` (weak)
+### 5.3 `policy_chunk` (weak)
 | doc_id (PK, FK) | chunk_no (PK) | content | embedding |
 |---|---|---|---|
 | 1 | 7 | "Yurt dışı görevlerde kişi başı yemek gideri günlük 60 EUR'yu aşamaz…" | [0.021, -0.113, …] |
 | 2 | 3 | "Yıllık izin hakkı, kıdemi 1–5 yıl arası çalışanlar için 14 iş günüdür…" | [0.087, 0.004, …] |
 
-### 5.5 `chat_session`
+### 5.4 `chat_session`
 | session_id (PK) | employee_id (FK) | started_at | last_message_at |
 |---|---|---|---|
 | 42001 | 1042 | 2026-10-14 11:58 | 2026-10-14 12:01 |
 
-### 5.6 `chat_message`
+### 5.5 `chat_message`
 | message_id (PK) | session_id (FK) | sender | content | intent | latency_ms | created_at |
 |---|---|---|---|---|---|---|
 | 1 | 42001 | USER | Bugün öğlen yemekte ne var? | NULL | NULL | 11:58:10 |
@@ -348,7 +341,7 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | 3 | 42001 | USER | Yurt dışında yemek limiti ne kadar? | NULL | NULL | 12:00:40 |
 | 4 | 42001 | ASSISTANT | Kişi başı günlük 60 EUR. (Masraf ve Seyahat Yönetmeliği v2.1) | POLICY | 1820 | 12:00:42 |
 
-### 5.7 `chat_message_source` (M:N)
+### 5.6 `chat_message_source` (M:N)
 | message_id (PK, FK) | doc_id (PK) | chunk_no (PK) |
 |---|---|---|
 | 4 | 1 | 7 |
@@ -379,7 +372,6 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | v_my_pending_approvals | Onaylayıcıya göre bekleyen adımlar (kişi, rol ve vekâlet) |
 | v_expense_request_total | Masraf talebi başına TL toplam |
 | v_expense_item_try | Her kalemin TL karşılığı (kur ile) |
-| v_expense_ai_summary | Talep başına AI kararlarının özeti |
 | v_active_delegations | Bugün geçerli vekâletler |
 | v_leave_balance_remaining | Kalan izin günleri |
 | v_today_menu | Bugünün menüsü, alerjenler, ortalama puan |
@@ -391,6 +383,6 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 
 `workdesk_admin`, `workdesk_app`, `workdesk_hr`, `workdesk_finance`, `workdesk_assets`, `workdesk_cafeteria`, `workdesk_management`, `workdesk_reporting`, `workdesk_chatbot`
 
-8 uygulama rolü `app_role` içinde, çalışan atamaları `employee_role` içinde tutulur. PostgreSQL rolleri bu tablonun satırları değildir; servis işlemlerinin erişimini sınırlar. Kullanıcı rolüyle bire bir eşleşmezler. `workdesk_admin` yalnızca kurulum/migration içindir; uygulama ADMIN rolü yönetim işlemlerinde `workdesk_management` kullanır.
+7 uygulama rolü `app_role` içinde, çalışan atamaları `employee_role` içinde tutulur. PostgreSQL rolleri bu tablonun satırları değildir; servis işlemlerinin erişimini sınırlar. Kullanıcı rolüyle bire bir eşleşmezler. `workdesk_admin` yalnızca kurulum/migration içindir; uygulama ADMIN rolü yönetim işlemlerinde `workdesk_management` kullanır.
 
-Havuzlar, izin matrisi ve kayıt bazlı kontroller: [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md). Bu değişiklik iş tablosu eklemez; toplam 42 tablo korunur.
+Havuzlar, izin matrisi ve kayıt bazlı kontroller: [Yetkilendirme Modeli](YETKILENDIRME_MODELI.md). Bu değişiklik iş tablosu eklemez; toplam 41 tablo korunur.

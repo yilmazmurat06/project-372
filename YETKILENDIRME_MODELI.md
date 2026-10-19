@@ -11,7 +11,7 @@ Bu belge uygulama rolleri, PostgreSQL rolleri ve backend kontrolleri için esas 
 - Eşleme kullanıcıya göre bire bir değil, yapılan işleme göre yapılır. FINANCE rolündeki bir çalışan kendi izin talebini normal çalışan yetkisiyle oluşturur.
 - Uygulama rolleri kişinin iş yetkilerini; PostgreSQL rolleri ilgili servis işleminin veri erişimini belirler.
 - Her istekte kimlik, işlem izni, kayıt kapsamı ve iş akışının mevcut durumu doğrulanır. Tanımlanmamış izinler reddedilir.
-- Uygulamadaki ADMIN, PostgreSQL'deki `workdesk_admin` değildir. Uygulama yöneticisi DDL veya süper kullanıcı yetkisi kazanmaz; otomatik olarak finans veya bütün onay adımlarına erişim de kazanmaz. Yalnızca ADMIN rolüne yönlendirilmiş onay adımlarında karar verebilir.
+- Uygulamadaki ADMIN, PostgreSQL'deki `workdesk_admin` değildir. Uygulama yöneticisi DDL veya süper kullanıcı yetkisi kazanmaz; otomatik olarak finans veya bütün onay adımlarına erişim de kazanmaz. Yalnızca ADMIN rolüne yönlendirilmiş onay adımlarında (araç/yazılım onayı ve yedek onaylayıcı) karar verebilir.
 - İlk sürümde ayrı DB rolleriyle ayrı bağlantı havuzları kullanılır. Havuzu istemci değil, backend servis kodu seçer.
 - Bir iş işlemi tek bağlantı ve tek transaction içinde tamamlanır. Aynı işlem sırasında farklı havuzlara geçilmez.
 - İlk sürümde kayıt kapsamını backend uygular. RLS, ayrıca tasarlanıp test edilirse eklenebilecek ikinci koruma katmanıdır; mevcut tasarımda uygulanmış kabul edilmez.
@@ -27,13 +27,12 @@ Bu belge uygulama rolleri, PostgreSQL rolleri ve backend kontrolleri için esas 
 | DEPT_HEAD | Atanmış onay adımında karar verme, departman raporu | Yönettiği departmanlar; alt departmanlar ilk sürümde otomatik dahil değildir |
 | HR | Çalışan, izin türü ve hak/bakiye yönetimi; mevzuat yükleme | İK işlemleri; rol atama veya masraf ödeme yetkisi yok |
 | FINANCE | Masraf ödeme, finans raporları; atanmış finans onayı | Şirket genelindeki ilgili finans verileri; ödeme için talep ayrıca onaylı olmalı |
-| IT | Araç/lisans kataloğu ve atama işlemleri; atanmış IT onayı | İlgili kaynaklar ve talepler |
 | CAFETERIA | Yemek, alerjen ve menü yönetimi | Yemekhane verileri |
-| ADMIN | Organizasyon, proje, uygulama rolü, onay kuralı ve ortak yapılandırma yönetimi; mevzuat yükleme, rapor okuma; ADMIN rolüne yönlendirilmiş adımlarda onay | İzin verilen yönetim işlemleri; tüm iş kurallarını aşan bir yetki değil |
+| ADMIN | Sistem yöneticisi (şirket IT ekibi). Organizasyon, proje, uygulama rolü, onay kuralı ve ortak yapılandırma yönetimi; araç/lisans kataloğu ve atama işlemleri; mevzuat yükleme, rapor okuma; ADMIN rolüne yönlendirilmiş adımlarda (araç/yazılım onayı ve yedek onay) karar verme | İzin verilen yönetim işlemleri; tüm iş kurallarını aşan bir yetki değil |
 
 Aktif kullanıcı hesabı ve aktif çalışan kaydı olan herkes temel çalışan işlemlerini yapabilir; bunun için EMPLOYEE kaydının ayrıca atanmış olması zorunlu değildir. Özel izinler `employee_role` üzerinden gelir. Rol birleşimi izinleri birleştirir fakat kayıt kapsamı ve kendi talebini onaylayamama gibi kuralları kaldırmaz.
 
-Onay yetkisi kişiye atanmış adımdan, adımın atandığı role güncel üyelikten veya kişisel atama için geçerli vekâletten gelir. `approver_id` ve `approver_role_id` alanlarından tam biri doludur. HR/FINANCE/IT ve yedek ADMIN adımlarında ilgili role sahip, talep sahibi olmayan aktif çalışanlardan ilk karar veren adımı kapatır. Role atanan adımlar için kişisel vekâlet rol üyeliğinin yerine geçmez. Vekil, asıl kişinin HR/FINANCE gibi diğer izinlerini kazanmaz. Asıl onaylayıcının rolü ve kapsamı adım oluşturulurken doğrulanır; karar anında aktiflik ve yetkinin devam ettiği de kontrol edilir.
+Onay yetkisi kişiye atanmış adımdan, adımın atandığı role güncel üyelikten veya kişisel atama için geçerli vekâletten gelir. `approver_id` ve `approver_role_id` alanlarından tam biri doludur. HR/FINANCE/ADMIN (araç/yazılım onayı ve yedek) adımlarında ilgili role sahip, talep sahibi olmayan aktif çalışanlardan ilk karar veren adımı kapatır. Role atanan adımlar için kişisel vekâlet rol üyeliğinin yerine geçmez. Vekil, asıl kişinin HR/FINANCE gibi diğer izinlerini kazanmaz. Asıl onaylayıcının rolü ve kapsamı adım oluşturulurken doğrulanır; karar anında aktiflik ve yetkinin devam ettiği de kontrol edilir.
 
 ## 3. İşlem → PostgreSQL rolü eşlemesi
 
@@ -51,7 +50,7 @@ Toplam **9 PostgreSQL rolü** planlanır. Aşağıdaki tablo yetki kapsamını t
 | Asistan veri okuması ve cevap kaydı | `workdesk_chatbot` | `v_chatbot_menu`, `v_chatbot_policy` üzerinde SELECT; gerekli sohbet/kaynak kayıtlarını ekleme; masraf/çalışan tablolarını okuma yok |
 | Kurulum / migration | `workdesk_admin` | Şema ve GRANT yönetimi; normal uygulama trafiğinde kullanılmaz |
 
-Onay işlemleri, onaylayıcının uygulama rolünden bağımsız olarak `workdesk_app` ile yürür. FINANCE kullanıcısının onayı `workdesk_app`, ödeme işlemi `workdesk_finance` kullanır. Mevzuat yükleme HR için `workdesk_hr`, ADMIN için `workdesk_management` havuzuna yönlenir; seçim sunucuda doğrulanmış izne göre yapılır.
+Onay işlemleri, onaylayıcının uygulama rolünden bağımsız olarak `workdesk_app` ile yürür. FINANCE kullanıcısının onayı `workdesk_app`, ödeme işlemi `workdesk_finance` kullanır. Mevzuat yükleme HR için `workdesk_hr`, ADMIN için `workdesk_management` havuzuna yönlenir; ADMIN'in araç/lisans işlemleri `workdesk_assets` havuzunu kullanır; seçim sunucuda doğrulanmış izne göre yapılır.
 
 ### 3.1 Ortak yan etkiler ve kısıtlı iş akışları
 
@@ -59,7 +58,7 @@ Onay işlemleri, onaylayıcının uygulama rolünden bağımsız olarak `workdes
 - `workdesk_app` bütün tablolara genel yazma yetkisi almaz. Kimlik doğrulama için gereken parola özeti yalnızca sunucuda kullanılır; API yanıtlarına veya rapor view'larına konmaz.
 - İzin son onayı gibi işlemler farklı alanlara dokunur. `workdesk_app` üzerinden genel bakiye/lisans yönetimi açmak yerine, son onay ve kaynak yan etkilerini aynı transaction içinde yapan dar kapsamlı DB fonksiyonları planlanır. Bunlar geçerli durum, bakiye ve tekrar işleme kontrollerini uygular.
 - Ayrıcalıklı fonksiyon gerekirse sabit ve güvenli `search_path`, şema adıyla nesne referansları, sınırlı sahip yetkileri ve yalnızca gerekli role EXECUTE kullanılır; PUBLIC EXECUTE kaldırılır. Bu fonksiyonlar backend kimlik doğrulamasının yerini almaz.
-- AI fiş kontrolü, `workdesk_app` kullanan güvenilir backend işi olarak çalışır. `workdesk_chatbot` rolüne masraf verisi yazma izni verilmez.
+- `workdesk_chatbot` rolüne masraf verisi yazma izni verilmez.
 - Menü kalemi kaldırma ve rol atamasını geri alma gibi işlemler için gerekli ilişki tablolarında hedefli DELETE verilebilir. Bu, bütün tablolara DELETE yetkisi anlamına gelmez.
 
 ## 4. Backend istek akışı
@@ -96,7 +95,7 @@ FastAPI tarafında sorumluluklar:
 
 Kişisel atamada `approval_step.approver_id` asıl onaylayıcıyı, rol atamasında `approver_role_id` yetkili rolü tutar. `decided_by_id` gerçek karar vereni, `delegation_id` kullanılan kişisel vekâleti kaydeder. Vekilin onay kutusu aktif kişisel vekâletleri de sorgular.
 
-Güncel proje belgelerindeki yönlendirme korunur: PROJECT_LEAD adımı projeli taleplerde liderine, projesiz taleplerde yöneticisine gider. Kendi talebini onaylayacak kişi yerine yöneticiye yönlendirilir. DEPT_HEAD için departman hiyerarşisinde uygun başkan aranır. HR/FINANCE/IT adımları ilgili role atanır; uygun onaylayıcı bulunamazsa ADMIN rolüne yönlendirilir. Bu yedek atama ADMIN'e başka adımları veya kendi talebini onaylama hakkı vermez. Uygun aktif admin de yoksa işlem açık hata/bildirimle müdahale bekler; kendiliğinden onaylanmaz.
+Güncel proje belgelerindeki yönlendirme korunur: PROJECT_LEAD adımı projeli taleplerde liderine, projesiz taleplerde yöneticisine gider. Kendi talebini onaylayacak kişi yerine yöneticiye yönlendirilir. DEPT_HEAD için departman hiyerarşisinde uygun başkan aranır. HR/FINANCE/ADMIN adımları ilgili role atanır; uygun onaylayıcı bulunamazsa ADMIN rolüne yönlendirilir. Bu yedek atama ADMIN'e başka adımları veya kendi talebini onaylama hakkı vermez. Uygun aktif admin de yoksa işlem açık hata/bildirimle müdahale bekler; kendiliğinden onaylanmaz.
 
 Karar anında aktiflik ve üyelik tekrar kontrol edilir. Kişisel atamadaki kişinin pasife alınması veya yetkisini kaybetmesi durumunda yetkili yeniden atama gerekir. Rol adımlarında kalan uygun üyeler karar verebilir.
 
@@ -112,7 +111,7 @@ POST /requests/{id}/approve
   Sonraki adımı aç veya talebi sonuçlandır
   Son onaysa ilgili kaynak yan etkisini uygula
     İzin için ortak bakiye satırını da kilitle
-    Tekrar işleme ve yetersiz bakiye kontrolü yap
+    Tekrar işleme ve bakiye kontrolü yap (onay sonrası kalan bakiye −5'in altına inemez)
   Bildirim ve audit log ekle
   COMMIT; hata varsa ROLLBACK
 ```
@@ -155,7 +154,7 @@ RLS sonradan eklenirse doğrulanmış kullanıcı bağlamı transaction kapsamı
 - FINANCE rolü kaldırılan kullanıcı eski JWT ile yeni ödeme yapamaz.
 - HR uygulama rolü atayamaz; ADMIN doğrudan finans ödemesi veya kendine onay veremez.
 - Aynı onay/ödeme iki kez işlendiğinde ikinci işlem kaynakları yeniden değiştirmez.
-- İki ayrı izin onayı aynı bakiyeyi aştığında işlemlerden biri reddedilir.
+- İki ayrı izin onayı kalan bakiyeyi −5'in altına indirdiğinde işlemlerden biri reddedilir.
 - `workdesk_app` ile doğrudan rol ataması, ödeme ve genel bakiye yönetimi reddedilir; izinli son onay fonksiyonu gerekli yan etkileri atomik uygular.
 - Reporting ve chatbot rolleri yetkisiz ham tabloları okuyamaz; runtime rolleri DDL ve audit UPDATE/DELETE yapamaz.
 - Departman filtreleri liste, rapor ve export yollarında çalışır.
