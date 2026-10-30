@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException
+
 from workdesk.models import Decision, Payment
 from workdesk.security import User
 from workdesk.workflow import can_read, decide, expense_total, pay, role_target, step_authority

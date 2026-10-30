@@ -1,5 +1,6 @@
 import pytest
 from fastapi import HTTPException
+
 from workdesk.config import Settings
 from workdesk.db import Database
 

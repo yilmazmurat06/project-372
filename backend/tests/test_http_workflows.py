@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlite_support import SQLiteDatabase
+
 from workdesk.ai import Answer
 from workdesk.config import Settings
 from workdesk.main import create_app
@@ -445,3 +446,143 @@ def test_integer_entitlement_and_five_day_advance_balance(system):
     response = client.put("/manage/leave-balances/10/1/2026", headers=tokens[10], json={"entitled_days": 13})
     assert response.status_code == 409
     assert client.get("/leave-balances", headers=tokens[10]).json()[0]["entitled_days"] == 14
+
+
+def test_service_roles_cannot_read_other_employees_drafts_or_receipts(system):
+    client, db, tokens, _ = system
+    key = draft(client, tokens[10])
+    item(client, tokens[10], key)
+    file_id = receipt(client, tokens[10], key).json()["file_id"]
+    # Finance (user 30) holds expense.pay but the draft is not payable yet: neither request nor receipt is visible.
+    assert client.get(f"/requests/{key}", headers=tokens[30]).status_code == 404
+    assert client.get(f"/receipts/{file_id}", headers=tokens[30]).status_code == 404
+    assert client.get(f"/requests/{key}", headers=tokens[10]).status_code == 200
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    for who in (20, 30):
+        assert (
+            client.post(
+                f"/requests/{key}/decision", headers=tokens[who], json={"decision": "APPROVED"}
+            ).status_code
+            == 200
+        )
+    # Once approved the payer may read it and download the receipt.
+    assert client.get(f"/requests/{key}", headers=tokens[30]).status_code == 200
+    assert client.get(f"/receipts/{file_id}", headers=tokens[30]).status_code == 200
+
+
+def test_asset_manager_cannot_read_vehicle_or_software_drafts(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(7,'ADMIN')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(40,7)")
+    tokens[40] = {
+        "Authorization": "Bearer "
+        + client.post("/auth/token", data={"username": "user40", "password": "test-password-123"}).json()[
+            "access_token"
+        ]
+    }
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO software_product(product_id,vendor,name,monthly_cost) VALUES(1,'V','N',10)")
+    response = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={
+            "request_type": "SOFTWARE",
+            "title": "IDE",
+            "software": {"product_id": 1, "seat_count": 1, "duration_months": 12},
+        },
+    )
+    key = response.json()["request_id"]
+    assert client.get(f"/requests/{key}", headers=tokens[40]).status_code == 404
+
+
+def test_draft_update_does_not_write_request_type(system):
+    client, db, tokens, _ = system
+    key = draft(client, tokens[10])
+    statements = []
+    original = db.session.execute
+    db.session.execute = lambda sql, *params: (statements.append(sql), original(sql, *params))[1]
+    try:
+        response = client.put(
+            f"/requests/{key}",
+            headers=tokens[10],
+            json={"request_type": "EXPENSE", "title": "Renamed", "expense": {"business_purpose": "x"}},
+        )
+    finally:
+        db.session.execute = original
+    assert response.status_code == 200, response.text
+    updates = [sql for sql in statements if sql.startswith("UPDATE request SET")]
+    assert updates and all("request_type" not in sql for sql in updates)
+    with db.transaction() as tx:
+        assert tx.one("SELECT title FROM request WHERE request_id=?", key)["title"] == "Renamed"
+
+
+def test_hr_account_upsert_binds_values_instead_of_reading_excluded(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(4,'HR')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(40,4)")
+    hr = {
+        "Authorization": "Bearer "
+        + client.post("/auth/token", data={"username": "user40", "password": "test-password-123"}).json()[
+            "access_token"
+        ]
+    }
+    statements = []
+    original = db.session.execute
+    db.session.execute = lambda sql, *params: (statements.append(sql), original(sql, *params))[1]
+    try:
+        for password in (
+            "first-new-password-1",
+            "second-new-password-2",
+        ):  # create, then reset (conflict path)
+            response = client.put(
+                "/manage/employees/10/account", headers=hr, json={"username": "user10", "password": password}
+            )
+            assert response.status_code == 200, response.text
+    finally:
+        db.session.execute = original
+    upserts = [sql for sql in statements if "INSERT INTO user_account" in sql]
+    assert upserts and all("excluded" not in sql for sql in upserts)
+    login = client.post("/auth/token", data={"username": "user10", "password": "second-new-password-2"})
+    assert login.status_code == 200
+
+
+class FakeDatabaseError(Exception):
+    __module__ = "pyodbc"
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (
+            ("P0001", "[P0001] ERROR:  bakımdaki araç atanamaz;\nError while executing the query (1)"),
+            "bakımdaki araç atanamaz",
+        ),
+        (
+            ("23514", "ERROR:  kalan bakiye -5 günün altına inemez (hak=14, kullanılan=19, talep=1)"),
+            "kalan bakiye -5 günün altına inemez (hak=14, kullanılan=19, talep=1)",
+        ),
+        # Table-level violations and UNIQUE conflicts keep the generic message (no relation/constraint/hash leak).
+        (
+            ("23514", 'ERROR:  new row for relation "leave_balance" violates check constraint "x"'),
+            "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
+        ),
+        (
+            ("23505", 'ERROR:  duplicate key value violates unique constraint "receipt_file_sha256_key"'),
+            "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
+        ),
+    ],
+)
+def test_database_rule_messages_reach_the_user_without_leaking_internals(system, monkeypatch, args, expected):
+    client, _, tokens, _ = system
+    from workdesk import workflow
+
+    def boom(*_):
+        raise FakeDatabaseError(*args)
+
+    monkeypatch.setattr(workflow, "submit", boom)
+    quiet = TestClient(client.app, raise_server_exceptions=False)
+    response = quiet.post("/requests/1/submit", headers=tokens[10])
+    assert response.status_code == 409
+    assert response.json()["detail"] == expected

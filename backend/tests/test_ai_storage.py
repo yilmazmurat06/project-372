@@ -5,6 +5,7 @@ import httpx
 import pytest
 from fastapi import HTTPException
 from PIL import Image
+
 from workdesk.ai import Answer, Ollama, upload_policy
 from workdesk.config import Settings
 from workdesk.security import User

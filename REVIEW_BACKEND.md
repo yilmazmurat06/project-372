@@ -1,0 +1,76 @@
+# WorkDesk — Backend Commit İncelemesi (Murat)
+
+**Tarih:** 30 Ekim 2026
+**İncelenen commit'ler:** `853e0ff` (feat: WorkDesk API ve yerel AI akışları), `4c35645` (fix: akış ve izinlerin güncel tasarımla hizalanması)
+**Yöntem:** `backend/` kodu okundu (tüm `workdesk/*.py`, `DB_CONTRACT.md`, `README.md`, `compose.yaml`, `Dockerfile`). Veritabanı sınırı gerçek PostgreSQL 16 + pgvector üzerinde
+`db/tests/` ile sınandı: backend'in her havuzda çalıştırdığı SQL ifadeleri ilgili rolle çalıştırıldı.
+**Çalıştırıldı:** `pytest` (Python 3.14, `requirements-tested.txt`): başlangıçta 79 geçti / 9 atlandı (README ile aynı); `ruff` 6 import sıralama hatası verdi (README "temiz" diyordu). **Çalıştırılmadı:** canlı ODBC (`unixodbc` kurulu değil), Ollama, Docker build.
+
+> **Düzeltildi (aynı değişiklik kümesinde):** bulgular 1, 2, 3, 4, 5 ve ruff hataları giderildi; her biri için regresyon testi eklendi (87 geçti / 9 atlandı). Düzeltmeler olmadan 6 yeni test düşüyor.
+
+Etiketler: **[DB]** = gerçek PostgreSQL'de doğrulandı, **[Kod]** = kod okunarak tespit edildi.
+
+## Genel değerlendirme
+
+Mimari tasarım belgeleriyle uyumlu ve sağlam: ham SQL tamamen parametreli, her istekte kullanıcı/rol veritabanından yeniden okunuyor, havuzlar kimlikle
+doğrulanıyor (`current_user`, `rolsuper`, `rolbypassrls`), her iş tek transaction'da ve hata durumunda bağlantı temizleniyor, kilit sırası
+(talep → adım → bakiye) tutarlı, vekâlet asıl onaylayıcıyı koruyor. Hata işleyicisi bağlantı bilgisi ve SQL sızdırmıyor. Aşağıdaki bulgular tasarımı
+bozmuyor; çoğu uygulama ayrıntısı veya DB ile sınır uyumsuzluğu.
+
+`backend/DB_CONTRACT.md` içinde "canlı ortamda doğrulanmamış" denen maddelerin DB tarafı artık doğrulandı (`db/tests/run.sh`, 241 SQL kontrolü + 10 eşzamanlılık kontrolü):
+eşzamanlı iki izin onayında −5 sınırı (ikinci işlem kilitte bekleyip reddediliyor), gerçek araç exclusion ihlali, son onay fonksiyonu ve lisans etkileri, tüm GRANT sınırları.
+
+## Bulgular
+
+### 1. [Orta] [DB] HR hesap/parola ucu `excluded.password_hash` ile en az yetkiyle çalışmıyor
+`backend/workdesk/admin.py:202-208` — `INSERT ... ON CONFLICT (employee_id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash`.
+PostgreSQL, `excluded.<kolon>` okumalarında o kolonda **SELECT** yetkisi ister. `workdesk_hr` yetkilendirme modeli gereği parola özetlerini okuyamaz
+(`YETKILENDIRME_MODELI.md` §3.1), bu yüzden ifade `42501` ile reddedilir ve uç 503 verir.
+Sınama: `db/tests/03_role_grants.sql` ("hr: excluded.password_hash biçimi reddedilir"). Değerleri parametre olarak bağlayan biçim
+(`DO UPDATE SET username = ?, password_hash = ?`) en az yetkiyle çalışır ve testlidir.
+**Öneri:** `excluded.*` yerine parametreleri iki kez bağlayın. DB'yi gevşetmek (HR'ye özet okuma) önerilmez: tüm çalışanların bcrypt özetlerine çevrimdışı saldırıya kapı açar.
+
+### 2. [Orta] [Kod] FINANCE ve ADMIN başkalarının taslak talep ve fişlerini okuyabiliyor
+`backend/workdesk/workflow.py:111-119` (`can_read`) — `expense.pay` yetkisi olan herkes **her** masraf talebini, `asset.manage` yetkisi olan herkes **her** araç/yazılım talebini
+durumundan bağımsız okuyabiliyor. `download_receipt` (`main.py:281`) aynı kontrolü kullandığı için FINANCE, başka çalışanların **DRAFT** masraflarının fiş görsellerini de indirebilir.
+`YETKILENDIRME_MODELI.md` §5 "ilgili işlem için yetkili servis kullanıcısı" der; ödeme/atama için ilgili durum APPROVED/FULFILLED'dır.
+**Öneri:** finans için `status IN ('APPROVED','FULFILLED')`, varlık yönetimi için `status <> 'DRAFT'` koşulu ekleyin; `GET /requests/{id}` ve `/receipts/{id}` için "başka çalışanın taslağı" testi yazın.
+
+### 3. [Düşük] [DB] Taslak güncellemesi `request_type` kolonunu da SET ediyor
+`workflow.py:145-161` — `common` içinde `request_type` var ve `UPDATE request SET request_type=?, ...` ile değişmeyen tür yeniden yazılıyor. Bu yüzden `workdesk_app`'e
+`UPDATE (request_type)` yetkisi vermek zorunda kalındı (`db/roles.sql`; test ilk koşuda `permission denied` verdi). Tür zaten bileşik FK ile korunuyor, ama gereksiz yetki.
+**Öneri:** UPDATE'ten `request_type` çıkarılırsa bu yetki geri alınabilir.
+
+### 4. [Orta] [Kod]+[DB] DB iş kuralı hataları kullanıcıya genel 409 olarak dönüyor
+`main.py:46-66` — `23*`, `40001`, `40P01`, `P0001` durumları tek bir genel mesaja çevriliyor. `workdesk_apply_request_effect` kullanıcıya yönelik, Türkçe anlamlı mesajlarla hata verir
+(ör. "kalan bakiye -5 günün altına inemez", "bakımdaki araç atanamaz", "araç talebi aktif değil"). Kullanıcı bakiyesinin neden yetmediğini göremez.
+**Öneri:** `P0001` (ve fonksiyonun `23514` bakiye hatası) için `exc.args[1]` içindeki mesajın sonuna kadar ilk satırını döndürün; `23505` (UNIQUE) için yalnızca genel mesaj kalsın (özet/SHA sızdırmamak için).
+
+### 5. [Orta] [Kod] `compose.yaml` yalnızca `schema.sql` yüklüyor; `/health/ready` hiç yeşil olmaz
+`backend/compose.yaml` — `local-db` profili yalnızca `../db/schema.sql` bağlıyor (`10-schema.sql`). `README.md` bunu belgeliyor, ancak roller/view'lar/fonksiyon artık hazır.
+**Öneri (Emre'nin dosyaları hazır):** `integrity.sql`, `functions.sql`, `views.sql`, `roles.sql` sırayla `20-…`, `30-…`, `40-…`, `50-…` olarak `docker-entrypoint-initdb.d`'ye eklenmeli;
+rol parolaları için `db/set-role-passwords.sh` ayrıca çalıştırılmalı (parola dosyada tutulmaz). Bu değişiklik Murat'ın dosyasında olduğu için yapılmadı.
+
+### 6. [Düşük] [Kod] Giriş ucunda deneme sınırı yok
+`main.py:98-115` — başarısız girişler için gecikme/kilit yok. bcrypt maliyeti saldırıyı yavaşlatır ama sınırlama yok; ders kapsamında kabul edilebilir, belgelenmesi yeterli.
+
+### 7. [Düşük] [Kod] Fiş PDF'i yalnızca başlık baytlarıyla doğrulanıyor
+`storage.py:28-31` — `%PDF-` ile başlayan her içerik `application/pdf` olarak kaydedilir. `pypdf` zaten bağımlılık; yüklemede `PdfReader` ile ilk sayfanın okunabilirliği kontrol edilebilir.
+
+### 8. [Düşük] [Kod] Onaylı iznin iptali tarih kontrolsüz
+`workflow.py:339-340` — talep sahibi APPROVED izni, izin günleri geçmiş olsa bile iptal edip günleri iade ettirebilir. DB fonksiyonu bunu kısıtlamaz (iş kuralı belirsiz).
+**Öneri:** ürün kuralı belirleyin (ör. başlangıç tarihinden sonra iptal yalnızca İK).
+
+### 9. [Bilgi] Mükerrer mantık
+`v_my_pending_approvals` (DB) ve `main.py:317-339` + `workflow.step_authority` aynı yetki mantığını iki yerde tutuyor. Fark çıkarsa Onay Kutusu ile `decide` çelişir. Backend'in karar anındaki
+kontrolü esas olduğu için sorun yok; view yalnızca raporlama/ikinci güvence içindir.
+
+### 10. [Bilgi] Test altyapısı
+`tests/sqlite_support.py` SQLite ile mantığı sınıyor (kilit, exclusion, GRANT, pgvector sınanamaz — dosyada da yazıyor). `db/tests/` bu açığı kapatıyor; `WORKDESK_INTEGRATION=1` testleri canlı ODBC ile hâlâ çalıştırılmadı.
+
+## Uyum doğrulaması (olumlu)
+
+Aşağıdaki backend ifadeleri gerçek PostgreSQL'de ilgili rolle **hatasız çalıştı** (`db/tests/03_role_grants.sql`): giriş, `load_user`, talep+alt tür oluşturma (`RETURNING` ve sequence),
+masraf kalemi upsert, fiş ekleme/değiştirme/CASCADE silme, onay adımı oluşturma/aktivasyon/karar, red sonrası araç serbest bırakma, vekâlet, onay kutusu sorgusu,
+menü + puan upsert, sohbet kaydı, finans ödeme transaction'ı, assets/cafeteria/management yönetim ifadeleri, reporting ve chatbot view sorguları (pgvector `<=>` dahil).
+Durum geçişleri (`submit`, `decide`, `cancel`, `pay`) ve yeniden atama dizileri bütünlük tetikleyicileri açıkken baştan sona yeniden oynatıldı (`db/tests/04_backend_flows.sql`) ve çalışıyor.

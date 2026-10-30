@@ -1,4 +1,5 @@
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from io import BytesIO
@@ -21,6 +22,23 @@ from .security import User, current_user, issue_token, load_user, require, verif
 from .storage import MAX_FILE, Storage
 
 logger = logging.getLogger(__name__)
+
+
+def rule_message(exc):
+    """Veritabanı iş kuralı fonksiyonlarının (RAISE EXCEPTION) kullanıcıya yönelik mesajı; yoksa None.
+
+    Yalnızca P0001 ve fonksiyonun yazdığı bakiye hatası (23514) iletilir. Tablo kısıtı (ad, ilişki, değer içerir),
+    UNIQUE (SHA-256 vb.) ve bağlantı hataları genel mesajda kalır.
+    """
+    state = str(exc.args[0]) if exc.args else ""
+    raw = str(exc.args[1]) if len(exc.args) > 1 else ""
+    match = re.search(r"ERROR:\s*(.+?)(?:;\nError|\n|$)", raw, re.S)
+    if not match or state not in {"P0001", "23514"}:
+        return None
+    message = match.group(1).strip()
+    if "violates" in message or "relation" in message:
+        return None
+    return message[:200]
 
 
 def create_app(settings=None, database=None, ai_client=None):
@@ -51,7 +69,10 @@ def create_app(settings=None, database=None, ai_client=None):
             if state.startswith("23") or state in {"40001", "40P01", "P0001"}:
                 return JSONResponse(
                     status_code=409,
-                    content={"detail": "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."},
+                    content={
+                        "detail": rule_message(exc)
+                        or "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."
+                    },
                 )
             return JSONResponse(
                 status_code=503,

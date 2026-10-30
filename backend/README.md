@@ -10,10 +10,10 @@ servis havuzu, dört talep türü, onay/vekâlet/iptal/ödeme akışları, dosya
 erişimi, katalog/yemekhane/yönetim API'leri, yerel Ollama adaptörü
 ve kaynaklı mevzuat sohbeti uygulanmıştır.
 
-**Tam sistem şu an hazır değildir:** Repoda DB rollerinin/view'ların ve
-dar kapsamlı kaynak etkisi fonksiyonunun uygulaması yoktur. Bunlar Emre'nin
-işidir ve değiştirilmemiştir. Canlı DB, kullanıcı/rol/katalog verisi ve
-DB bağlantısı olmadan iş endpoint'leri kullanılamaz. Ollama yalnızca asistan/embedding
+**Veritabanı nesneleri hazırdır:** roller, view'lar, kaynak etkisi fonksiyonu ve bütünlük
+kuralları `../db/` altındadır (kurulum: `../db/README.md`). Canlı DB, rol parolaları
+(`../db/set-role-passwords.sh`), kullanıcı/katalog verisi ve ODBC bağlantısı olmadan
+iş endpoint'leri kullanılamaz; uçtan uca canlı entegrasyon henüz çalıştırılmadı. Ollama yalnızca asistan/embedding
 için gereklidir; masraf akışı AI çağrısı yapmaz. Ayrıntılı arayüz
 ve kabul sınırları: [DB_CONTRACT.md](DB_CONTRACT.md).
 
@@ -61,10 +61,11 @@ kullanılır. API'nin servis DSN'lerinde `SERVER=db` ve her havuzun ayrı runtim
 hesabı belirtilmelidir. Yerel imaj TLS yapılandırmaz; TLS zorunlu DSN kullanımı
 ayrıca sertifika yapılandırması gerektirir.
 
-Profil, Emre'nin mevcut `../db/schema.sql` dosyasını salt okunur bağlar ve
-**yalnızca boş DB volume'unun ilk açılışında** çalıştırır. Mevcut DB'yi migrate
-etmez; roller, GRANT'lar, view'lar, iş akışı fonksiyonu veya seed üretmez.
-Bunlar ilgili sahipleri tarafından sağlanmadan `/health/ready` başarılı olmaz.
+Profil `../db/` altındaki `schema`, `integrity`, `functions`, `views`, `indexes_analytics` ve
+`roles` SQL dosyalarını salt okunur bağlar ve **yalnızca boş DB volume'unun ilk açılışında**
+sırayla çalıştırır. Mevcut DB'yi migrate etmez ve seed üretmez. Roller parolasız oluşur;
+`/health/ready` için `../db/set-role-passwords.sh` ile parolalar atanmalı ve `.env`
+içindeki sekiz bağlantı metni bu parolalarla doldurulmalıdır.
 Docker yapılandırması statik test edilir; canlı container kurulumu doğrulanmadı.
 
 Fişler JPEG, PNG veya PDF olarak saklanır ve yetkili insan onaylayıcı tarafından

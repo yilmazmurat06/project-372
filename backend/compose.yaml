@@ -14,6 +14,11 @@ services:
     volumes:
       - database:/var/lib/postgresql/data
       - ../db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ../db/integrity.sql:/docker-entrypoint-initdb.d/20-integrity.sql:ro
+      - ../db/functions.sql:/docker-entrypoint-initdb.d/30-functions.sql:ro
+      - ../db/views.sql:/docker-entrypoint-initdb.d/40-views.sql:ro
+      - ../db/indexes_analytics.sql:/docker-entrypoint-initdb.d/50-indexes_analytics.sql:ro
+      - ../db/roles.sql:/docker-entrypoint-initdb.d/60-roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d workdesk"]
       interval: 5s

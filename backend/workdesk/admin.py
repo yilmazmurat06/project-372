@@ -200,9 +200,12 @@ def account(employee_id: int, data: Account, request: Request, user: User = Depe
         user = load_user(tx, user.employee_id)
         require(user, "employee.manage")
         tx.execute(
+            # excluded.* okuması PostgreSQL'de password_hash üzerinde SELECT yetkisi ister; HR'de yoktur.
             "INSERT INTO user_account(employee_id,username,password_hash) VALUES(?,?,?) "
-            "ON CONFLICT(employee_id) DO UPDATE SET username=excluded.username,password_hash=excluded.password_hash",
+            "ON CONFLICT(employee_id) DO UPDATE SET username=?,password_hash=?",
             employee_id,
+            data.username,
+            password_hash,
             data.username,
             password_hash,
         )

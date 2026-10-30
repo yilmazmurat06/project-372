@@ -1,9 +1,8 @@
 # Backend ↔ veritabanı entegrasyon sözleşmesi
 
 Bu dosya Murat'ın backend kodunun beklediği arayüzü tanımlar. SQL uygulaması
-Emre'nin sorumluluğundadır. `db/schema.sql`, roller, view'lar ve analitik sorgular
-bu çalışmada değiştirilmedi. Aşağıdaki fonksiyon adı ve view kolonları mevcut bir
-SQL uygulamasından alınmış değildir; backend entegrasyonu için önerilen sözleşmedir.
+Emre'nindir ve `db/` altında uygulanmıştır (`db/functions.sql`, `db/views.sql`, `db/roles.sql`);
+bu sözleşmeye göre yazılmış ve `db/tests/` ile PostgreSQL 16'da sınanmıştır.
 
 ## Mevcut şema
 
@@ -111,7 +110,6 @@ fixture'ı beklenir. Rollback kontrolü geçici bir notification ekler, aynı
 transaction'da görür, hata sonrası yeni bağlantıda bulunmadığını doğrular.
 Yetki testleri WHERE FALSE ile veri değiştirmeden izin reddini ölçer.
 
-Henüz canlı ortamda doğrulanmayan kabul maddeleri: eşzamanlı iki izin
-onayında kalan bakiyenin −5'in altına düşmesini önleyen kilitleme, gerçek araç exclusion ihlali,
-son onay fonksiyonu ve lisans etkileri, tüm GRANT sınırları. Bunlar yalnızca
-Python mock testleri geçiyor diye tamamlanmış sayılmamalıdır.
+Veritabanı tarafında doğrulanan kabul maddeleri (`db/tests/run.sh`): eşzamanlı iki izin onayında
+−5 kilitlemesi, gerçek araç exclusion ihlali, son onay fonksiyonu ve lisans etkileri, tüm GRANT
+sınırları. Python tarafının canlı ODBC üzerinden uçtan uca doğrulaması (`WORKDESK_INTEGRATION=1`) henüz yapılmadı.

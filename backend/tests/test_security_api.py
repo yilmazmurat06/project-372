@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+
 from workdesk.config import Settings
 from workdesk.main import create_app
 from workdesk.models import RequestInput

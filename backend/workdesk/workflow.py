@@ -111,9 +111,18 @@ def step_authority(tx, user, req, step):
 def can_read(tx, user, req):
     if req["requester_id"] == user.employee_id:
         return True
-    if req["request_type"] == "EXPENSE" and user.can("expense.pay"):
+    # Servis yetkisi yalnızca ilgili işlemin başladığı durumlarda okuma verir; başkasının taslağı görünmez.
+    if (
+        req["request_type"] == "EXPENSE"
+        and req["status"] in {"APPROVED", "FULFILLED"}
+        and user.can("expense.pay")
+    ):
         return True
-    if req["request_type"] in {"VEHICLE", "SOFTWARE"} and user.can("asset.manage"):
+    if (
+        req["request_type"] in {"VEHICLE", "SOFTWARE"}
+        and req["status"] != "DRAFT"
+        and user.can("asset.manage")
+    ):
         return True
     steps = tx.all("SELECT * FROM approval_step WHERE request_id=?", req["request_id"])
     return any(step_authority(tx, user, req, step)[0] for step in steps)
@@ -152,11 +161,13 @@ def save_request(tx, user, data, request_id=None):
         old = owned_draft(tx, request_id, user)
         if old["request_type"] != data.request_type:
             raise HTTPException(409, "Taslağın türü değiştirilemez.")
+        # Tür değişmez (yukarıda doğrulandı); UPDATE'e girmemesi workdesk_app'e request_type yetkisi gerektirmez.
+        editable = {k: v for k, v in common.items() if k != "request_type"}
         tx.execute(
             "UPDATE request SET "
-            + ",".join(f"{k}=?" for k in common)
+            + ",".join(f"{k}=?" for k in editable)
             + ",updated_at=now() WHERE request_id=?",
-            *common.values(),
+            *editable.values(),
             request_id,
         )
         tx.execute(
