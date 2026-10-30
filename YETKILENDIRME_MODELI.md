@@ -2,7 +2,7 @@
 
 **Karar tarihi:** 19 Ekim 2026
 
-**Durum:** Uygulanacak tasarım. Tablolar için `db/schema.sql` DDL taslağı mevcuttur. Backend yetkilendirmesi, SQL roller ve yetki testleri henüz uygulanmış değildir.
+**Durum:** 9 DB rolü ve GRANT matrisi `db/roles.sql` içinde uygulandı; iş akışı fonksiyonu `db/functions.sql`, bütünlük kuralları `db/integrity.sql` içindedir. Rol sınırları PostgreSQL 16 üzerinde `db/tests/` ile doğrulandı (§9'daki DB düzeyi maddeler). Backend'in canlı ODBC ile uçtan uca entegrasyon testleri henüz yapılmadı.
 
 Bu belge uygulama rolleri, PostgreSQL rolleri ve backend kontrolleri için esas kaynaktır. [Proje planı](PROJE_PLANI.md), [ara rapor](ARA_RAPOR.md) ve [tablo kataloğu](TABLOLAR.md) bu modelin özetini içerir.
 
@@ -162,7 +162,7 @@ RLS sonradan eklenirse doğrulanmış kullanıcı bağlamı transaction kapsamı
 
 ## 10. Uygulama işleri ve kaynaklar
 
-Henüz yapılacak işler: `db/roles.sql` izin matrisi, dar kapsamlı iş akışı fonksiyonları, backend izin/policy katmanı, havuz yapılandırması ve yukarıdaki entegrasyon testleri. Bu belge yeni iş tablosu eklemez; tablo sayısı 42, uygulama rolü sayısı 8 olarak kalır.
+Uygulananlar: `db/roles.sql` izin matrisi, dar kapsamlı iş akışı fonksiyonu ve DB düzeyi yetki testleri. Kalanlar: canlı ODBC üzerinden backend entegrasyon testleri (`WORKDESK_INTEGRATION=1`). Bu belge yeni iş tablosu eklemez; tablo sayısı 42, uygulama rolü sayısı 8 olarak kalır.
 
 - [PostgreSQL 16 — SET ROLE](https://www.postgresql.org/docs/16/sql-set-role.html): rol geçişi, üyelik ve LOCAL kapsamı.
 - [PostgreSQL 16 — Row Security Policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html): satır politikaları ve bypass istisnaları.

@@ -1,6 +1,6 @@
 -- WorkDesk: ilk DDL taslağı (PostgreSQL 16 + pgvector)
 -- Kaynak: ARA_RAPOR.md §4 ve PROJE_PLANI.md §5. Rol/GRANT ve view dosyaları ayrıdır (roles.sql, views.sql).
--- Not: Bu taslak henüz bir PostgreSQL örneğinde çalıştırılıp doğrulanmamıştır.
+-- Doğrulama: PostgreSQL 16 + pgvector üzerinde hatasız çalışır (db/tests/run.sh). Tablolar arası kurallar integrity.sql içindedir.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;  -- EXCLUDE kısıtlarında '=' operatörü için
 CREATE EXTENSION IF NOT EXISTS vector;      -- pgvector (policy_chunk.embedding)

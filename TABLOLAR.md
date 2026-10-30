@@ -20,7 +20,7 @@ Bu belge, [PROJE_PLANI.md](PROJE_PLANI.md) ve [ARA_RAPOR.md](ARA_RAPOR.md) için
 | 6. İzlenebilirlik | 2 |
 | **Toplam** | **41 tablo** |
 
-Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indeksleri hariç).
+Ek olarak: **10 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indeksleri hariç).
 
 ### Tablo türlerine göre dağılım
 
@@ -364,7 +364,7 @@ Ek olarak: **11 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 
 ---
 
-## 7. View'lar (11)
+## 7. View'lar (10)
 
 | View | Ne gösterir |
 |------|-------------|

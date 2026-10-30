@@ -5,6 +5,19 @@
 
 > **19 Ekim 2026 güncellemesi:** Yetkilendirme kararları [YETKILENDIRME_MODELI.md](YETKILENDIRME_MODELI.md) belgesine taşındı ve proje belgeleri buna göre güncellendi. Aşağıdaki bulgular 17 Ekim tarihli tasarım incelemesini korur. Özellikle vekâletin asıl onaylayıcıyı koruması ve kayıt bazlı onay kontrolü artık tasarım kararıdır; Uzaktan alınan güncellemeler ayrıca DDL taslağı (`db/schema.sql`), EER diyagramı ve tasarım düzeltmeleri içerir. Bu not eski bulguların tamamının yeniden test edildiği anlamına gelmez; backend yetkilendirmesi, SQL roller ve yetki testleri henüz tamamlanmış değildir.
 
+> **30 Ekim 2026 güncellemesi (veritabanı uygulaması):** Aşağıdaki bulguların veritabanı tarafı `db/` altında uygulandı ve PostgreSQL 16 + pgvector üzerinde `db/tests/run.sh` ile sınandı.
+> Backend davranışı için bkz. [REVIEW_BACKEND.md](REVIEW_BACKEND.md).
+>
+> | # | Bulgu | Durum |
+> |---|-------|-------|
+> | 1 | Talebin tam bir alt türe ait olması | Kapandı: bileşik FK (yanlış tür / çift alt kayıt) + `integrity.sql` ertelenebilir constraint trigger (alt kaydı olmayan talep COMMIT'te reddedilir). DRAFT da kurala tabidir. |
+> | 2 | Onaylayıcı seçimi | Backend'de (`workflow.resolve_person`, `role_target`); DB ikinci güvence: talep sahibi onaylayıcı/karar veren olamaz, role atanan adımda karar veren role sahip olmalı. |
+> | 3 | Vekâlet kaydı | Kapandı: `approver_id` korunur, `decided_by_id` + `delegation_id` kaydedilir; tetikleyici vekâletin gerçekten geçerli (kişi, tarih, tür) olduğunu doğrular. |
+> | 4 | İptal edilen araç rezervasyonu | Kapandı: kısmi EXCLUDE (`WHERE is_active AND vehicle_id IS NOT NULL`); iptal/red `is_active = FALSE` ile aracı serbest bırakır, geçmiş atama korunur. Test: `01_integrity`, `02_workflow_function`. |
+> | 5 | Q2/Q3 için eksik veri | Kapandı: `approval_step.activated_at`, `software_license.unit_monthly_cost`; Q2 ve Q3 bu alanları kullanır. |
+> | 6 | Kardinalite/katılım | Kapandı: `head_employee_id` UNIQUE; fiş UNIQUE + gönderimde tamlık (backend) ve `db/checks.sql` kuralı. |
+> | 7 | NOT NULL ve izin bakiyesi yaşam döngüsü | Kapandı: NOT NULL'lar; −5 sınırı, yıl aşan izin, iade ve çift işleme koruması `workdesk_apply_request_effect` içinde; eşzamanlı onay `FOR UPDATE` ile sıralanır (`db/tests/concurrency.sh`). |
+
 ## Genel değerlendirme
 
 Proje fikri mantıklı ve veritabanı dersi için oldukça uygun. Ortak talep modeli, alt türler, çok adımlı onay, kaynak yönetimi ve raporlama birbirini destekliyor. Ancak mevcut tasarım henüz tamamen tutarlı değil: uygulamaya geçmeden önce bütünlük açıkları, belirsiz iş kuralları ve kapsam riski giderilmeli.

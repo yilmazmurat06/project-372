@@ -521,13 +521,13 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre** (tablo bazında), Murat (gözden geçirme)
 - [ ] Tablo, anahtar ve kısıt listesi (§5) · **Emre**
 - [ ] Menü ve fonksiyon listesi (§8.2) · **Ata** (menü/ekranlar), Murat (API fonksiyonları)
-- [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (henüz PostgreSQL'de çalıştırılıp doğrulanmadı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir · **Emre**
+- [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (30 Ekim'de PostgreSQL 16 + pgvector üzerinde çalıştırılıp doğrulandı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir · **Emre**
 - [ ] **Ara rapor PDF teslimi: 20 Ekim 23:59** · derleme ve teslim: **Murat**, son okuma: hepsi
 
 ### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata, Docker ortamı: Murat)
-- [ ] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint
-- [ ] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları
-- [ ] `views.sql`
+- [x] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint · `integrity.sql` ile tablolar arası kurallar (`db/README.md`)
+- [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 242 SQL + 10 eşzamanlılık kontrolü
+- [x] `views.sql` (10 view)
 - [ ] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları) · **Ata** (Emre veri dağılımlarını ve kısıt kurallarını verir)
 - [ ] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum · **Murat**
 
@@ -555,9 +555,9 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 > AI kısmı en riskli faz. Zaman yetmezse öncelik sırası: **mevzuat soruları > yemek soruları**. Yemek soruları basit bir view sorgusuyla da cevaplanabilir.
 
 ### Faz 5: Analitik Sorgular ve Performans (17 – 27 Kasım) · Sorumlu: Emre
-- [ ] Q1–Q8 sorgularının yazılması (`db/queries/`)
-- [ ] İndeksli ve indekssiz `EXPLAIN ANALYZE` karşılaştırmaları
-- [ ] Sonuçların ekran görüntüsü ve tablo olarak rapora aktarılması
+- [x] Q1–Q8 sorgularının yazılması (`db/queries/`)
+- [x] İndeksli ve indekssiz `EXPLAIN ANALYZE` karşılaştırmaları (`db/perf/RESULTS.md`)
+- [ ] Sonuçların ekran görüntüsü ve tablo olarak rapora aktarılması (tablolar `db/perf/RESULTS.md` içinde hazır)
 
 ### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık) · Ortak (madde başına sorumlu belirtilmiştir)
 - [ ] Son rapor (yönergedeki 8 başlık eksiksiz) · veritabanı tasarımı, kısıt, indeks ve sorgu bölümleri **Emre**; mimari, backend ve AI bölümleri **Murat**; arayüz ve veri üretimi bölümleri **Ata**
