@@ -10,7 +10,7 @@ girilir. Kişisel gezi veya belirsiz süreli araç kullanımı onay kapsamı de�
 
 2. Rezervasyon
 Talep oluşturmak araç ayırmak anlamına gelmez. İlk onay iş ihtiyacını,
-IT/varlık sorumlusu adımı ise kaynak uygunluğunu değerlendirir. Son onayda
+sistem yöneticisi (ADMIN) adımı ise kaynak uygunluğunu değerlendirir. Son onayda
 AVAILABLE durumundaki bir araç seçilir. MAINTENANCE veya RETIRED durumundaki
 araçlar atanamaz. Model ve koltuk sayısı katalogdan kontrol edilir.
 

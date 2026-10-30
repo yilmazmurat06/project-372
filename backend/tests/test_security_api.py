@@ -149,3 +149,20 @@ def test_active_user_has_base_permissions_without_employee_role():
     user = User(10, frozenset(), 2)
     assert user.can("request.create")
     assert not user.can("anything.unknown")
+
+
+def test_current_seven_roles_and_admin_asset_permissions():
+    from workdesk.security import PERMISSIONS
+
+    assert set(PERMISSIONS) == {
+        "EMPLOYEE",
+        "PROJECT_LEAD",
+        "DEPT_HEAD",
+        "HR",
+        "FINANCE",
+        "CAFETERIA",
+        "ADMIN",
+    }
+    assert User(10, frozenset({"ADMIN"}), 2).can("asset.manage")
+    assert not User(10, frozenset({"ADMIN"}), 2).can("expense.pay")
+    assert not User(10, frozenset({"IT"}), 2).can("asset.manage")

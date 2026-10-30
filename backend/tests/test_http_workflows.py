@@ -8,11 +8,10 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlite_support import SQLiteDatabase
-from workdesk.ai import Answer, Ollama, process_receipts
+from workdesk.ai import Answer
 from workdesk.config import Settings
 from workdesk.main import create_app
 from workdesk.security import hash_password
-from workdesk.storage import Storage
 
 
 @pytest.fixture
@@ -94,17 +93,16 @@ def receipt(client, token, key, number=1, color="red"):
     )
 
 
-def test_expense_http_lifecycle_with_real_writes_and_ai_outage(system):
-    client, db, tokens, settings = system
+def test_expense_http_lifecycle_without_ai_dependency(system):
+    client, db, tokens, _ = system
+    client.app.state.ai.post = Mock(side_effect=httpx.ConnectError("offline"))
     key = draft(client, tokens[10])
     item(client, tokens[10], key)
     assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 409
     assert receipt(client, tokens[10], key).status_code == 200
     response = client.post(f"/requests/{key}/submit", headers=tokens[10])
-    assert response.json()["status"] == "AI_REVIEW", response.text
-    ai = Ollama(settings)
-    ai.post = Mock(side_effect=httpx.ConnectError("offline"))
-    assert process_receipts(db, ai, Storage(settings.storage_dir), key)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "PENDING"
     assert client.get("/approvals", headers=tokens[20]).json()["items"][0]["request_id"] == key
     assert (
         client.post(
@@ -132,12 +130,14 @@ def test_expense_http_lifecycle_with_real_writes_and_ai_outage(system):
     )
     detail = client.get(f"/requests/{key}", headers=tokens[10]).json()
     assert detail["status"] == "FULFILLED"
-    assert detail["ai_checks"][0]["decision"] == "UNREADABLE"
+    assert "ai_checks" not in detail
+    assert len(detail["receipts"]) == 1
     assert len(client.get("/approvals/history", headers=tokens[20]).json()) == 1
     assert client.get("/approvals/history", headers=tokens[40]).json() == []
     with db.transaction() as tx:
         assert tx.one("SELECT COUNT(*) AS n FROM reimbursement_payment")["n"] == 1
     assert "finance" in db.pools_used
+    client.app.state.ai.post.assert_not_called()
 
 
 def test_receipt_replacement_duplicate_rollback_and_private_download(system):
@@ -343,3 +343,105 @@ def test_policy_chunk_failure_rolls_back_document_and_earlier_chunks(system, mon
     with db.transaction() as tx:
         assert tx.one("SELECT COUNT(*) AS n FROM policy_document")["n"] == 0
         assert tx.one("SELECT COUNT(*) AS n FROM policy_chunk")["n"] == 0
+
+
+def enable_admin(db, employee_id=40):
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(7,'ADMIN')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(?,7)", employee_id)
+
+
+@pytest.mark.parametrize("kind,fields,status", RESOURCE_PAYLOADS[1:])
+def test_admin_manages_assets_and_approves_assigned_resource_step(system, monkeypatch, kind, fields, status):
+    client, db, tokens, _ = system
+    enable_admin(db)
+    catalog = (
+        ("software_product", {"vendor": "Test", "name": "IDE", "monthly_cost": "100.00"})
+        if kind == "SOFTWARE"
+        else ("vehicle", {"plate": "TEST-1", "seats": 5})
+    )
+    response = client.post(f"/manage/{catalog[0]}", headers=tokens[40], json=catalog[1])
+    assert response.status_code == 200, response.text
+    assert "assets" in db.pools_used
+    for step, approver in ((1, "PROJECT_LEAD"), (2, "ADMIN")):
+        rule = client.post(
+            "/manage/approval_rule",
+            headers=tokens[40],
+            json={"request_type": kind, "step_no": step, "approver_kind": approver},
+        )
+        assert rule.status_code == 200, rule.text
+    obsolete = client.post(
+        "/manage/approval_rule",
+        headers=tokens[40],
+        json={"request_type": kind, "step_no": 3, "approver_kind": "IT"},
+    )
+    assert obsolete.status_code == 422
+    created = client.post(
+        "/requests", headers=tokens[10], json={"request_type": kind, "title": "Asset", **fields}
+    )
+    key = created.json()["request_id"]
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    # ADMIN cannot override the personal first step.
+    assert (
+        client.post(
+            f"/requests/{key}/decision", headers=tokens[40], json={"decision": "APPROVED"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(f"/requests/{key}/decision", headers=tokens[20], json={"decision": "APPROVED"}).json()[
+            "status"
+        ]
+        == "PENDING"
+    )
+    assert client.get("/approvals", headers=tokens[40]).json()["items"][0]["request_id"] == key
+    original = db.session.one
+    calls = []
+
+    def effect(sql, *params):
+        if "public.workdesk_apply_request_effect" in sql:
+            calls.append(params)
+            return {"status": status}
+        return original(sql, *params)
+
+    monkeypatch.setattr(db.session, "one", effect)
+    decision = {"decision": "APPROVED"}
+    if kind == "VEHICLE":
+        decision["vehicle_id"] = 1
+    approved = client.post(f"/requests/{key}/decision", headers=tokens[40], json=decision)
+    assert approved.json()["status"] == status, approved.text
+    assert calls == [(key, 40, decision.get("vehicle_id"), False)]
+    assert (
+        client.post(f"/requests/{key}/payment", headers=tokens[40], json={"bank_ref": "NO"}).status_code
+        == 403
+    )
+
+
+@pytest.mark.parametrize("days", [14.5, "14.5", -1, 32768, True])
+def test_entitlement_rejects_non_integer_or_out_of_range_days(system, days):
+    client, db, tokens, _ = system
+    enable_policy_upload(db)
+    response = client.put(
+        "/manage/leave-balances/10/1/2026", headers=tokens[10], json={"entitled_days": days}
+    )
+    assert response.status_code == 422
+
+
+def test_integer_entitlement_and_five_day_advance_balance(system):
+    client, db, tokens, _ = system
+    enable_policy_upload(db)
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE)"
+        )
+    response = client.put("/manage/leave-balances/10/1/2026", headers=tokens[10], json={"entitled_days": 14})
+    assert response.status_code == 200, response.text
+    assert response.json()["entitled_days"] == 14
+    with db.transaction() as tx:
+        tx.execute("UPDATE leave_balance SET used_days=19 WHERE employee_id=10")
+    balance = client.get("/leave-balances", headers=tokens[10])
+    assert balance.json()[0]["remaining_days"] == -5
+    # Reducing entitlement below the existing five-day advance must roll back.
+    response = client.put("/manage/leave-balances/10/1/2026", headers=tokens[10], json={"entitled_days": 13})
+    assert response.status_code == 409
+    assert client.get("/leave-balances", headers=tokens[10]).json()[0]["entitled_days"] == 14

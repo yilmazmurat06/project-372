@@ -3,14 +3,14 @@ Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: IT
 Bu metin yalnızca kurgusal şirket demosu için hazırlanmıştır.
 
 1. Katalog
-Yazılım talepleri IT tarafından yönetilen software_product kataloğundaki
+Yazılım talepleri ADMIN tarafından yönetilen software_product kataloğundaki
 ürünler için açılır. Çalışan ürün, koltuk sayısı, süre ve iş gerekçesini girer.
 Katalog dışı ürünü kullanıcı kendi talep gövdesinden oluşturamaz. Yeni ürün
-gerektiğinde IT sorumlusu önce katalog kaydını hazırlar.
+gerektiğinde sistem yöneticisi önce katalog kaydını hazırlar.
 
 2. Onay
 Proje lideri veya projesiz çalışan için yönetici iş ihtiyacını değerlendirir.
-IT adımı role atanır; aktif, ilgili role sahip ve talep sahibi olmayan ilk
+ADMIN adımı role atanır; aktif, ilgili role sahip ve talep sahibi olmayan ilk
 yetkili karar verebilir. Aylık toplam maliyet ilgili approval_rule eşiğini
 aşıyorsa departman başkanı adımı da eklenir. Kural karşılaştırmasında toplam
 aylık maliyet koltuk sayısı ile birim aylık ücretin çarpımıdır; toplam sözleşme
@@ -32,4 +32,4 @@ Kaynak etkisi başarısızsa onay kararı da geri alınır.
 Çalışan Lisanslarım ekranında kendi lisanslarını görür. Lisans kayıtları
 fiziksel lisans anahtarını veya tedarikçi şifresini içermez. Bu demo otomatik
 tedarikçi satın alması yapmaz; yalnızca şirket içi tahsis kaydını yönetir.
-Başkasına devir ve abonelik feshi için IT'nin ayrıca işlem yapması gerekir.
+Başkasına devir ve abonelik feshi için ADMIN'in ayrıca işlem yapması gerekir.

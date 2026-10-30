@@ -28,7 +28,6 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     ollama_url: str = "http://127.0.0.1:11434"
     chat_model: str = "qwen2.5:7b"
-    vision_model: str = "llama3.2-vision:11b"
     embedding_model: str = "nomic-embed-text"
     ai_timeout: float = Field(default=90, gt=0)
 

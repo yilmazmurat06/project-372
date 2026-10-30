@@ -94,7 +94,7 @@ class Menu(Input):
 class Rule(Input):
     request_type: RequestType
     step_no: int = Field(gt=0, le=32767)
-    approver_kind: Literal["PROJECT_LEAD", "DEPT_HEAD", "HR", "FINANCE", "IT"]
+    approver_kind: Literal["PROJECT_LEAD", "DEPT_HEAD", "HR", "FINANCE", "ADMIN"]
     min_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 
@@ -114,7 +114,7 @@ class Rate(Input):
 
 
 class Entitlement(Input):
-    entitled_days: Decimal = Field(ge=0, max_digits=4, decimal_places=1)
+    entitled_days: int = Field(strict=True, ge=0, le=32767)
 
 
 class Account(Input):

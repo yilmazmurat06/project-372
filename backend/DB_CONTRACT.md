@@ -7,7 +7,7 @@ SQL uygulamasından alınmış değildir; backend entegrasyonu için önerilen s
 
 ## Mevcut şema
 
-Backend, repodaki 42 tabloyu ve kolon adlarını kullanır. İlişki/kısıt değişikliği
+Backend, repodaki 41 tabloyu ve kolon adlarını kullanır. İlişki/kısıt değişikliği
 gerektirmez. PostgreSQL 16+, pgvector ve btree_gist gerekir. ODBC oturumlarında
 veritabanının saat dilimi şirket saat dilimine (`Europe/Istanbul`) ayarlanmalıdır;
 vekâlet, menü ve üyelik için `CURRENT_DATE` kullanılır. Saatli araç girişleri UTC
@@ -45,6 +45,13 @@ Yetki matrisi için ana kaynak `../YETKILENDIRME_MODELI.md` dosyasıdır. Ek ola
   genel yazma veya DELETE yetkisi beklenmez. İlişki silme yalnızca
   employee_role, menu_item, dish_allergen ve taslak expense_item içindir.
 
+Uygulama rolleri yedidir: EMPLOYEE, PROJECT_LEAD, DEPT_HEAD, HR, FINANCE,
+CAFETERIA, ADMIN. Ayrı bir IT rolü yoktur. ADMIN araç/yazılım yönetiminde
+assets havuzunu kullanır; onayda yalnızca atandığı adımda karar verir ve
+finans ödeme yetkisi kazanmaz. Onay kuralı türleri PROJECT_LEAD, DEPT_HEAD,
+HR, FINANCE, ADMIN'dir. Masraf gönderimi diğer türler gibi PENDING'e geçer;
+AI fiş kontrolü, ara AI durumu veya sonuç tablosu kullanılmaz.
+
 ## Atomik kaynak etkisi fonksiyonu
 
 Backend aynı `workdesk_app` transaction'ında şu çağrıyı yapar:
@@ -66,7 +73,8 @@ COMMIT/ROLLBACK yapmaz; çağıran transaction'ın parçasıdır. Beklenen kontr
 1. Talep türü/durumu, aktif gerçek aktör ve son onayın tamamlandığı doğrulanır.
    Aktör kendi talebini onaylayamaz. App rolüne genel bakiye/lisans yönetimi açılmaz.
 2. İzin: başlangıç yılının `leave_balance` satırı `FOR UPDATE` ile kilitlenir;
-   yeterli bakiye ve `balance_applied=FALSE` şartıyla used_days artırılır,
+   `entitled_days - (used_days + day_count) >= -5` ve `balance_applied=FALSE`
+   şartıyla used_days artırılır. Gün değerleri tam sayıdır (SMALLINT);
    balance_applied TRUE olur. Yıl aşan izin başlangıç yılından düşer.
 3. İzin iptali: talep sahibi, APPROVED durumu ve balance_applied TRUE kontrol
    edilir; aynı bakiye satırı kilitlenir, günler iade edilir, işaret FALSE olur.
@@ -104,6 +112,6 @@ transaction'da görür, hata sonrası yeni bağlantıda bulunmadığını doğru
 Yetki testleri WHERE FALSE ile veri değiştirmeden izin reddini ölçer.
 
 Henüz canlı ortamda doğrulanmayan kabul maddeleri: eşzamanlı iki izin
-onayında bakiye yarışının önlenmesi, gerçek araç exclusion ihlali,
+onayında kalan bakiyenin −5'in altına düşmesini önleyen kilitleme, gerçek araç exclusion ihlali,
 son onay fonksiyonu ve lisans etkileri, tüm GRANT sınırları. Bunlar yalnızca
 Python mock testleri geçiyor diye tamamlanmış sayılmamalıdır.

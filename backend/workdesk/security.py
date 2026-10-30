@@ -25,9 +25,9 @@ PERMISSIONS = {
     "DEPT_HEAD": {"delegation.manage", "report.department"},
     "HR": {"employee.manage", "leave.manage", "policy.upload", "delegation.manage"},
     "FINANCE": {"expense.pay", "report.finance", "delegation.manage"},
-    "IT": {"asset.manage", "delegation.manage"},
     "CAFETERIA": {"cafeteria.manage"},
     "ADMIN": {
+        "asset.manage",
         "organization.manage",
         "role.assign",
         "config.manage",

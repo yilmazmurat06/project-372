@@ -28,8 +28,8 @@ Gerekli kur yoksa talep gönderilemez ve İK değil, ortak yapılandırma yetkil
 kur kaydını tamamlamalıdır. Geri ödeme TL yapılır. Ödeme referansı kaydedilir.
 Aynı talep ikinci kez ödenemez; yalnızca onaylanmış masraf ödenebilir.
 
-5. AI ve insan kararı
-AI fişteki tutar, tarih, para birimi ve işletmeyi okur. Uyuşmazlıkta
-SUSPICIOUS, okunamayan fişte UNREADABLE sonucu verir. Sonuç tavsiyedir;
-AI talebi onaylamaz veya reddetmez. AI servisi kapalıysa da talep insan
-onayına gider. İnsan gerekçeyi ve fişi inceleyerek karar verir.
+5. İnsan onayı
+Fişler yetkili onaylayıcılar tarafından incelenir. Talep gönderildiğinde
+ilk insan onay adımı hemen açılır. Fişlere otomatik AI kararı verilmez;
+BEM Asistan'ın çalışmaması masraf gönderimini veya onayını engellemez.
+İnsan onaylayıcı fişi, iş amacını ve girilen kalem bilgilerini karşılaştırır.

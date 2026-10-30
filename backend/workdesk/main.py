@@ -175,11 +175,6 @@ def create_app(settings=None, database=None, ai_client=None):
                     "SELECT file_id,item_no,mime_type,size_bytes FROM receipt_file WHERE request_id=?",
                     request_id,
                 )
-                req["ai_checks"] = tx.all(
-                    "SELECT c.* FROM receipt_ai_check c JOIN receipt_file f USING(file_id) "
-                    "WHERE f.request_id=? ORDER BY c.check_id DESC",
-                    request_id,
-                )
             return req
 
     @app.put("/requests/{request_id}/items/{item_no}", tags=["expenses"])

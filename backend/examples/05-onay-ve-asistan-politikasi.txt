@@ -14,7 +14,7 @@ Onaylayıcı belirli tarih aralığı için aktif bir çalışanı vekil seçebi
 kişisel onay türlerini kapsar. Başlangıç ve bitiş günü dahildir. Aynı asıl
 onaylayıcının farklı türler dahil tarihleri çakışan iki vekâleti bulunamaz.
 Vekâlet yalnızca kişisel onay atamalarında kullanılır; finans ödeme, İK
-yönetimi veya role atanan IT onayı gibi izinleri vekile kazandırmaz.
+yönetimi veya role atanan ADMIN onayı gibi izinleri vekile kazandırmaz.
 
 3. Kararın izlenmesi
 Vekil karar verdiğinde approver_id asıl onaylayıcı olarak kalır. Gerçek

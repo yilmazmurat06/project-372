@@ -1,19 +1,20 @@
 # WorkDesk backend — Murat Yılmaz
 
-Bu dizin `PROJE_PLANI.md` Faz 3 ve Faz 4b kapsamındadır. Mevcut tasarım
+Bu dizin `PROJE_PLANI.md` Faz 3, Faz 4b ve Murat’a atanmış Docker ortamı kapsamındadır. Mevcut tasarım
 belgeleri, `db/`, frontend, diyagramlar ve sentetik veri üretimi değiştirilmedi.
 
 ## Durum
 
 FastAPI uygulaması ve Swagger arayüzü çalışır. JWT, merkezi izinler, sekiz
 servis havuzu, dört talep türü, onay/vekâlet/iptal/ödeme akışları, dosya
-erişimi, katalog/yemekhane/yönetim API'leri, yerel Ollama adaptörü, fiş worker'ı
+erişimi, katalog/yemekhane/yönetim API'leri, yerel Ollama adaptörü
 ve kaynaklı mevzuat sohbeti uygulanmıştır.
 
 **Tam sistem şu an hazır değildir:** Repoda DB rollerinin/view'ların ve
 dar kapsamlı kaynak etkisi fonksiyonunun uygulaması yoktur. Bunlar Emre'nin
 işidir ve değiştirilmemiştir. Canlı DB, kullanıcı/rol/katalog verisi ve
-Ollama modelleri bağlanmadan iş endpoint'leri kullanılamaz. Ayrıntılı arayüz
+DB bağlantısı olmadan iş endpoint'leri kullanılamaz. Ollama yalnızca asistan/embedding
+için gereklidir; masraf akışı AI çağrısı yapmaz. Ayrıntılı arayüz
 ve kabul sınırları: [DB_CONTRACT.md](DB_CONTRACT.md).
 
 ## Yerel çalıştırma
@@ -42,38 +43,34 @@ ve örnek hesaplar ilgili ekip üyeleri tarafından hazırlanmalıdır.
 
 ## Backend + yerel AI konteynerleri
 
+Aşağıdaki komutlar ileride kurulum yapılacağı zaman içindir; bu güncellemede
+kurulum, model indirme veya servis başlatma yapılmadı.
+
 ```sh
 docker compose up --build -d
 docker compose exec ollama ollama pull qwen2.5:7b
-docker compose exec ollama ollama pull llama3.2-vision:11b
 docker compose exec ollama ollama pull nomic-embed-text
 ```
 
-Compose yalnızca API, fiş worker'ı ve Ollama içerir; DB/frontend kurmaz.
-Harici DB adresini `.env` içinde belirleyin (`host.docker.internal` host'a
-erişim içindir). API ve worker aynı dosya volume'unu kullanır. Modellerin
-ilk indirilmesi internet ister; çalışma sırasında şirket verisi yerel
-Ollama'ya gider. Model/URL yalnızca sunucu ayarlarından alınır. Cloud model
-etiketleri kullanılmamalıdır. Görsel model donanıma göre yavaş olabilir.
+Varsayılan Compose API ve Ollama içerir; harici DB adresi `.env` ile belirlenir.
+İsteğe bağlı `local-db` profili PostgreSQL 16 + pgvector içerir. Kullanmak için
+önce `.db-password` dosyasına yalnızca DB kurulum parolası yazılmalıdır.
+Bu dosya git ve Docker build kapsamı dışındadır; secret yalnızca DB'ye bağlanır,
+API'ye aktarılmaz. Ardından `docker compose --profile local-db up --build -d`
+kullanılır. API'nin servis DSN'lerinde `SERVER=db` ve her havuzun ayrı runtime
+hesabı belirtilmelidir. Yerel imaj TLS yapılandırmaz; TLS zorunlu DSN kullanımı
+ayrıca sertifika yapılandırması gerektirir.
 
-Yerel API çalıştırılıyorsa ayrı terminalde worker gerekir:
+Profil, Emre'nin mevcut `../db/schema.sql` dosyasını salt okunur bağlar ve
+**yalnızca boş DB volume'unun ilk açılışında** çalıştırır. Mevcut DB'yi migrate
+etmez; roller, GRANT'lar, view'lar, iş akışı fonksiyonu veya seed üretmez.
+Bunlar ilgili sahipleri tarafından sağlanmadan `/health/ready` başarılı olmaz.
+Docker yapılandırması statik test edilir; canlı container kurulumu doğrulanmadı.
 
-```sh
-.venv/bin/python -m workdesk.worker
-# Tek seferlik kuyruk işleme:
-.venv/bin/python -m workdesk.worker --once
-```
-
-Kuyruk `request.status=AI_REVIEW` kayıtlarıdır. Worker durursa kayıt kalır,
-yeniden başlatılınca devam eder. AI çağrısı transaction dışında yapılır;
-sonuçlar tek transaction'da yazılır. İki worker aynı işi okusa bile kilit
-altında durum kontrolü ikinci kaydı engeller. AI kesintisi insan onayını
-engellemez. Bozuk model yanıtları da okunamayan fiş olarak değerlendirilir.
-Worker her turda kuyruğun başlangıçtaki son ID'sine kadar sayfalayarak ilerler;
-ilk 20 hatalı kayıt sonraki işleri engellemez. Sürekli çalışma modunda geçici
-kuyruk bağlantı hatasından sonra yeniden dener; `--once` hatayı dışarı verir.
-PDF fişler saklanabilir ancak bu sürümde görsel modele
-render edilmez; `UNREADABLE` olarak insan incelemesine gider.
+Fişler JPEG, PNG veya PDF olarak saklanır ve yetkili insan onaylayıcı tarafından
+incelenir. Fiş worker'ı veya görsel model gerekmiyor. Ollama yalnızca yerel
+BEM Asistan ve mevzuat embedding çağrılarını alır; model/URL sunucu ayarıdır.
+Cloud model etiketleri kullanılmamalıdır.
 
 ## API kullanım sırası
 
@@ -83,7 +80,7 @@ render edilmez; `UNREADABLE` olarak insan incelemesine gider.
 3. Masrafsa `PUT /requests/{id}/items/{item_no}` ile kalem,
    aynı yolun `/receipt` uzantısına multipart `file` ile fiş eklenir.
 4. `POST /requests/{id}/submit` tamlığı ve kurları doğrular; onay zincirini
-   aynı transaction'da kurar. Masraf AI_REVIEW, diğerleri PENDING olur.
+   aynı transaction'da kurar. Dört tür de PENDING olur; ilk onay adımı hemen açılır.
 5. `GET /approvals`; `POST /requests/{id}/decision` gövdesi
    `{"decision":"APPROVED","comment":"Uygun"}`. Son araç onayında
    `vehicle_id` eklenir. Red için `REJECTED` kullanılır.
@@ -112,9 +109,11 @@ yoktur; işlem ortasında süreç ölürse yetim dosya kalabilir.
 
 İzin gün sayısı formdan alınır, tarih aralığından büyük olamaz; tatil/iş
 günü takvimi belgelerde tanımlanmadığı için otomatik tatil hesabı yapılmaz.
-Yıl aşan izin başlangıç yılından düşer. Fiş eşleştirme şimdilik tam tutar
-eşitliği kullanır; tolerans açık tasarım kararı olduğu için sessizce %5
-varsayılmaz. ADMIN finans ödeme veya başka onay adımlarını aşma yetkisi kazanmaz.
+Yıl aşan izin başlangıç yılından düşer. İzin hakları tam sayı JSON değerleriyle
+girilir (0–32767); kalan bakiye en düşük −5 olabilir. Bu alt sınırı son onayda
+uygulamak Emre’nin DB fonksiyonunun sorumluluğudur. ADMIN araç/lisans yönetimi
+yapar ve kendisine atanmış adımda karar verir; finans ödeme veya başka
+onay adımlarını aşma yetkisi kazanmaz. Ayrı IT uygulama rolü yoktur.
 
 `/manage/*` typed OpenAPI modelleri ile organizasyon, çalışan, hesap,
 rol ataması, izin hakkı, araç/yazılım, yemek/alerjen/menü, kur ve onay
@@ -175,7 +174,7 @@ planla uyumlu Python 3.12 kullanır. Docker daemon ve unixODBC bu makinede
 hazır olmadığından Docker build, gerçek ODBC ve model inference bu çalışmada
 doğrulanamamıştır. Canlı bağlantı bilgileri sağlanmamıştır.
 
-30 Ekim 2026 son doğrulaması: **75 test geçti, 9 canlı DB testi atlandı**;
+30 Ekim 2026 son doğrulaması: **79 test geçti, 9 canlı DB testi atlandı**;
 Ruff temiz. Bu tamamlamada paket/sürücü/model kurulumu veya servis başlatma
 yapılmadı; mevcut sanal ortam kullanıldı. TestClient bağımlılığında httpx
 kullanımı için bir deprecation uyarısı var; test başarısızlığı yok.
@@ -187,14 +186,16 @@ yazma/rollback senaryolarını çalıştırır. Emre'nin kaynak dosyasını değ
 
 | Test edilen temel akış | Doğrulanan sonuç |
 |---|---|
-| Giriş → masraf taslağı → kalem/fiş → gönderim → AI kesintisi → iki onay → ödeme | HTTP, SQL kayıtları, bildirim/karar geçmişi, tek ödeme |
+| Giriş → masraf taslağı → kalem/fiş → gönderim → iki insan onayı → ödeme (AI kapalı) | HTTP, SQL kayıtları, bildirim/karar geçmişi, tek ödeme |
 | Eksik onaylayıcı / geçersiz alt tür | Önceden yazılan onay/üst talep kayıtları transaction ile geri alınır |
 | Fiş değiştirme / yinelenen SHA | Başarılı değişimde eski dosya kaldırılır; hatada eski kayıt/dosya korunur |
 | İzin, yazılım ve araç son onayı | Harici DB fonksiyonu test dublörüyle çağrı parametreleri ve türle uyumlu sonuç denetlenir; yanlış sonuçta karar geri alınır |
 | Araç seçimsiz son onay / izin iptali | Araç seçimi zorunlu; izin iptali doğru aktör ve iptal bayrağıyla DB sınırına iletilir |
 | Mevzuat → kaynaklı sohbet → geçmiş | Doküman/parça/mesaj/kaynak kayıtları, sahiplik; ikinci parça yazılamazsa doküman dahil rollback |
 | Ana sayfa ve onay geçmişi | Başka çalışanın sayıları ve kararları gösterilmez |
-| Bozuk AI yanıtı ve kuyruk | Kontrollü doğrulama hatası; başarısız ilk sayfa sonraki işlere engel olmaz |
+| Bozuk asistan/embedding yanıtı | Kontrollü doğrulama hatası; başarısız embedding doküman yazmaz |
+| ADMIN araç/yazılım yetkisi ve onay kuralı | Assets havuzu, ADMIN adımı; IT kuralı ve finans ödeme reddedilir |
+| İzin hakkı ve avans | Kesirli/sınır dışı giriş reddedilir; −5 kalan bakiye sunulur, bu sınırı bozan hak azaltımı geri alınır |
 
 Ollama, pgvector sıralaması, servis view'ları ve kaynak etkisi fonksiyonu
 bu senaryolarda test dublörleriyle temsil edilir. Gerçek izin bakiyesi

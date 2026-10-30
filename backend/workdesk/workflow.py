@@ -247,10 +247,9 @@ def submit(tx, user, request_id):
         count += 1
     if count == 0:
         raise HTTPException(409, "Bu talep için uygulanabilir onay kuralı yok.")
-    status = "AI_REVIEW" if req["request_type"] == "EXPENSE" else "PENDING"
+    status = "PENDING"
     tx.execute("UPDATE request SET status=?,updated_at=now() WHERE request_id=?", status, request_id)
-    if status == "PENDING":
-        activate_next(tx, req)
+    activate_next(tx, req)
     audit(tx, user, "request", request_id, "UPDATE", "DRAFT", status)
     return {"request_id": request_id, "status": status}
 
@@ -335,7 +334,7 @@ def cancel(tx, user, request_id):
     user = load_user(tx, user.employee_id)
     if req["requester_id"] != user.employee_id:
         raise HTTPException(404, "Talep bulunamadı.")
-    if req["status"] not in {"DRAFT", "AI_REVIEW", "PENDING", "APPROVED"}:
+    if req["status"] not in {"DRAFT", "PENDING", "APPROVED"}:
         raise HTTPException(409, "Talep bu durumda iptal edilemez.")
     if req["status"] == "APPROVED" and req["request_type"] == "LEAVE":
         source_effect(tx, req, user, cancel=True)

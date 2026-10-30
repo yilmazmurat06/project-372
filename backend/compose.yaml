@@ -1,5 +1,24 @@
-# Backend-owned services only. Existing PostgreSQL is configured through .env.
+# Murat's runtime configuration. SQL sources remain owned by the DB maintainer.
 services:
+  db:
+    image: pgvector/pgvector:pg16
+    profiles: [local-db]
+    environment:
+      POSTGRES_DB: workdesk
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    command: ["postgres", "-c", "timezone=Europe/Istanbul"]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d workdesk"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
   api:
     build: .
     env_file: .env
@@ -13,19 +32,6 @@ services:
       - receipts:/app/storage
     depends_on:
       - ollama
-  receipt-worker:
-    build: .
-    command: ["python", "-m", "workdesk.worker"]
-    env_file: .env
-    environment:
-      WORKDESK_OLLAMA_URL: http://ollama:11434
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - receipts:/app/storage
-    restart: unless-stopped
-    depends_on:
-      - ollama
   ollama:
     image: ollama/ollama:0.6.8
     environment:
@@ -33,5 +39,9 @@ services:
     volumes:
       - models:/root/.ollama
 volumes:
+  database:
   receipts:
   models:
+secrets:
+  db_password:
+    file: .db-password
