@@ -50,7 +50,7 @@ CREATE TABLE user_account (
 
 CREATE TABLE app_role (
     role_id  SERIAL PRIMARY KEY,
-    code     VARCHAR(20) NOT NULL UNIQUE   -- EMPLOYEE, PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, IT, CAFETERIA, ADMIN
+    code     VARCHAR(20) NOT NULL UNIQUE   -- EMPLOYEE, PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, CAFETERIA, ADMIN
 );
 
 CREATE TABLE employee_role (
@@ -98,10 +98,10 @@ CREATE TABLE leave_balance (
     employee_id    INT      NOT NULL REFERENCES employee(employee_id),
     leave_type_id  INT      NOT NULL REFERENCES leave_type(leave_type_id),
     year           SMALLINT NOT NULL,
-    entitled_days  NUMERIC(4,1) NOT NULL,
-    used_days      NUMERIC(4,1) NOT NULL DEFAULT 0,
+    entitled_days  SMALLINT NOT NULL CHECK (entitled_days >= 0),
+    used_days      SMALLINT NOT NULL DEFAULT 0,
     PRIMARY KEY (employee_id, leave_type_id, year),
-    CHECK (used_days >= 0 AND used_days <= entitled_days)
+    CHECK (used_days >= 0 AND used_days <= entitled_days + 5)   -- kalan bakiye en az -5 gün (avans izin)
 );
 
 CREATE TABLE expense_category (
@@ -129,7 +129,7 @@ CREATE TABLE vehicle (
     brand       VARCHAR(40),
     model       VARCHAR(40),
     seats       SMALLINT,
-    status      VARCHAR(15) NOT NULL DEFAULT 'AVAILABLE'
+    status      VARCHAR(15) NOT NULL DEFAULT 'AVAILABLE' CHECK (status IN ('AVAILABLE','MAINTENANCE','RETIRED'))
 );
 
 CREATE TABLE software_product (
@@ -154,7 +154,7 @@ CREATE TABLE request (
     description   TEXT,
     priority      VARCHAR(10) NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('LOW','NORMAL','HIGH')),
     status        VARCHAR(12) NOT NULL DEFAULT 'DRAFT'
-                  CHECK (status IN ('DRAFT','AI_REVIEW','PENDING','APPROVED','REJECTED','CANCELLED','FULFILLED')),
+                  CHECK (status IN ('DRAFT','PENDING','APPROVED','REJECTED','CANCELLED','FULFILLED')),
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     closed_at     TIMESTAMPTZ,
@@ -253,7 +253,7 @@ CREATE TABLE approval_rule (
     rule_id        SERIAL PRIMARY KEY,
     request_type   VARCHAR(10) NOT NULL CHECK (request_type IN ('LEAVE','EXPENSE','VEHICLE','SOFTWARE')),
     step_no        SMALLINT    NOT NULL CHECK (step_no > 0),
-    approver_kind  VARCHAR(15) NOT NULL CHECK (approver_kind IN ('PROJECT_LEAD','DEPT_HEAD','HR','FINANCE','IT')),
+    approver_kind  VARCHAR(15) NOT NULL CHECK (approver_kind IN ('PROJECT_LEAD','DEPT_HEAD','HR','FINANCE','ADMIN')),
     min_amount     NUMERIC(12,2),   -- NULL: adım her zaman eklenir; dolu: tutar eşiği aşılırsa eklenir
     UNIQUE (request_type, step_no)
 );
@@ -276,7 +276,7 @@ CREATE TABLE approval_step (
     request_id        BIGINT   NOT NULL REFERENCES request(request_id) ON DELETE CASCADE,
     step_no           SMALLINT NOT NULL,
     approver_id       INT REFERENCES employee(employee_id),   -- kişiye atanan adım (PROJECT_LEAD, DEPT_HEAD)
-    approver_role_id  INT REFERENCES app_role(role_id),       -- role atanan adım (HR, FINANCE, IT, ADMIN)
+    approver_role_id  INT REFERENCES app_role(role_id),       -- role atanan adım (HR, FINANCE, ADMIN)
     decided_by_id     INT REFERENCES employee(employee_id) ON DELETE SET NULL,
     delegation_id     INT REFERENCES approval_delegation(delegation_id) ON DELETE SET NULL,
     status            VARCHAR(10) NOT NULL DEFAULT 'WAITING'
@@ -345,7 +345,7 @@ CREATE TABLE meal_rating (
 );
 
 -- ---------------------------------------------------------------------------
--- 6. AI: fiş kontrolü ve BEM Asistan
+-- 6. Fiş dosyaları ve BEM Asistan
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE receipt_file (
@@ -359,20 +359,6 @@ CREATE TABLE receipt_file (
     uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (request_id, item_no),             -- her kalemin en fazla bir fişi
     FOREIGN KEY (request_id, item_no) REFERENCES expense_item(request_id, item_no) ON DELETE CASCADE
-);
-
-CREATE TABLE receipt_ai_check (
-    check_id            BIGSERIAL PRIMARY KEY,
-    file_id             BIGINT NOT NULL REFERENCES receipt_file(file_id) ON DELETE CASCADE,
-    model_name          VARCHAR(80) NOT NULL,
-    extracted_amount    NUMERIC(12,2),
-    extracted_currency  CHAR(3),
-    extracted_date      DATE,
-    extracted_merchant  VARCHAR(120),
-    decision            VARCHAR(12) NOT NULL CHECK (decision IN ('PASS','SUSPICIOUS','UNREADABLE')),
-    confidence          NUMERIC(4,3) CHECK (confidence BETWEEN 0 AND 1),
-    reason              TEXT,
-    checked_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE policy_document (
@@ -407,7 +393,7 @@ CREATE TABLE chat_message (
     session_id  BIGINT NOT NULL REFERENCES chat_session(session_id) ON DELETE CASCADE,
     sender      VARCHAR(10) NOT NULL CHECK (sender IN ('USER','ASSISTANT')),
     content     TEXT NOT NULL,
-    intent      VARCHAR(20),   -- MENU, POLICY, LEAVE_BALANCE, OTHER
+    intent      VARCHAR(20) CHECK (intent IN ('MENU','POLICY','LEAVE_BALANCE','OTHER')),
     latency_ms  INT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -438,7 +424,7 @@ CREATE TABLE audit_log (
     actor_id     INT REFERENCES employee(employee_id) ON DELETE SET NULL,
     entity_name  VARCHAR(50) NOT NULL,
     entity_id    VARCHAR(50) NOT NULL,
-    action       VARCHAR(10) NOT NULL,
+    action       VARCHAR(10) NOT NULL CHECK (action IN ('INSERT','UPDATE','DELETE')),
     old_value    TEXT,
     new_value    TEXT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -458,6 +444,7 @@ CREATE INDEX idx_daily_menu_date     ON daily_menu (menu_date);
 CREATE INDEX idx_employee_dept       ON employee (dept_id);
 CREATE INDEX idx_project_member_emp  ON project_member (employee_id);
 CREATE INDEX idx_delegation_period   ON approval_delegation (delegator_id, start_date, end_date);
-CREATE INDEX idx_ai_check_file       ON receipt_ai_check (file_id, checked_at DESC);
 CREATE INDEX idx_chunk_embedding     ON policy_chunk USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX idx_chat_msg_session    ON chat_message (session_id, created_at);
+CREATE INDEX idx_notification_recipient ON notification (recipient_id, is_read, created_at DESC);
+CREATE INDEX idx_license_employee    ON software_license (employee_id);

@@ -27,7 +27,7 @@ EER tasarımında `Request` özelleştirmesi disjoint ve total olarak tanımlanm
 
 **Kaynak:** `ARA_RAPOR.md`, §4.2 ve §6.2; `TABLOLAR.md`, §1.7 ve §2.1.
 
-`request.project_id` boş olabilir ama varsayılan ilk onaylayıcı proje lideridir. Projeye bağlı olmayan bir çalışanın talebinin kime gideceği tanımlanmamış. Birden fazla FINANCE veya IT çalışanı varsa hangisinin seçileceği de belirsizdir.
+`request.project_id` boş olabilir ama varsayılan ilk onaylayıcı proje lideridir. Projeye bağlı olmayan bir çalışanın talebinin kime gideceği tanımlanmamış. Birden fazla FINANCE veya ADMIN çalışanı varsa hangisinin seçileceği de belirsizdir.
 
 Kendi talebini onaylama durumu örneklerde de ortaya çıkıyor: 500004 numaralı araç talebini oluşturan 205, talebin bağlı olduğu 11 numaralı projenin lideridir.
 
@@ -58,7 +58,6 @@ Tanımlanan exclusion constraint aynı araçtaki bütün zaman aralıklarını k
 | Rapor | Sorun | Öneri |
 |---|---|---|
 | Q2: Onaylayıcının karar süresi | `decided_at` var, adımın ne zaman `PENDING` olduğu yok. Talebin açılışından ölçmek sonraki onaylayıcıya önceki beklemeyi de yükler. | `activated_at` gibi bir başlangıç zamanı tutun. |
-| Q8: AI–insan karar uyumu | AI kararı fiş düzeyinde, insan kararı talep düzeyinde. Bir talebin reddedilmesi içindeki her fişin reddedildiğini göstermez. | Raporu talep düzeyinde tanımlayın veya fiş düzeyinde insan değerlendirmesi ekleyin. |
 | Q3: Tarihsel lisans maliyeti | Yalnızca ürünün güncel `monthly_cost` değeri var. Fiyat değişince eski maliyetler yeniden hesaplanır. | Lisans/edinim anındaki fiyatı tutun veya raporu güncel fiyatla maliyet olarak adlandırın. |
 
 ### 6. [P2] Bazı kardinaliteler ilişkisel kısıtlarla örtüşmüyor
@@ -90,7 +89,6 @@ Ayrıntılı tabloda `expense_item.amount`, `request.request_type` ve `request.s
 | Para biriminin kalem düzeyinde olması | Aynı seyahatte farklı para birimleri kullanılmasını doğru karşılıyor. |
 | `meal_rating` → `menu_item` birleşik FK | Menüde bulunmayan bir yemeğe o menü üzerinden puan verilmesini engelliyor. |
 | `project_member` anahtarında katılım tarihi | Ayrılıp yeniden katılmayı temsil ediyor; dönem çakışması kuralı da eklenmeli. |
-| `receipt_ai_check` ilişkisinin 1:N olması | Yeniden kontrol geçmişini koruyor. |
 | Müşteri başına ayrı veritabanı | Belirtilen single-tenant kapsamda `company_id` bulunmaması tutarlı. |
 
 ## Belgeler arası küçük tutarsızlıklar
@@ -104,14 +102,14 @@ Ayrıntılı tabloda `expense_item.amount`, `request.request_type` ve `request.s
 
 **İçerik açısından çok uygun; teslim kapsamı açısından fazla iddialı.** Proje doğal biçimde EER, normalizasyon, birleşik anahtar, FK, transaction, eşzamanlılık, yetkilendirme, analitik SQL ve indeks ölçümü sunuyor. Tabloların büyük bölümü gerçek iş gereksinimlerine karşılık geliyor.
 
-Üç kişilik ekip için 42 tablo, React arayüzü, backend, yerel görsel model, RAG/chatbot ve milyonlarca satır veri ciddi uygulama yükü oluşturur. Yemekhane şirket içi portal fikrine uyuyor; AI modülleri de ürün değerini artırabilir. Ancak AI özelliklerinin uygulama maliyeti, dersin temel veritabanı kazanımlarına göre yüksektir.
+Üç kişilik ekip için 41 tablo, React arayüzü, backend, RAG/chatbot ve milyonlarca satır veri ciddi uygulama yükü oluşturur. Yemekhane şirket içi portal fikrine uyuyor; AI modülleri de ürün değerini artırabilir. Ancak AI özelliklerinin uygulama maliyeti, dersin temel veritabanı kazanımlarına göre yüksektir.
 
 ### Önerilen öncelik sırası
 
 1. Dört talep türü, organizasyon, onay akışı ve kaynak işlemlerini sağlamlaştırın.
 2. Çalıştırılabilir DDL, bütünlük ihlali örnekleri, transaction/rollback demoları ve en az beş doğru analitik sorguyu tamamlayın.
 3. Yemekhane modülünü birleşik FK ve puan analizi örneği olarak koruyabilirsiniz.
-4. AI fiş kontrolünü ek özellik, chatbot/RAG bölümünü süreye bağlı son aşama olarak ele alın.
+4. Chatbot/RAG bölümünü süreye bağlı son aşama olarak ele alın.
 
 ### Ders yönergesi açısından teyit edilmesi gerekenler
 
