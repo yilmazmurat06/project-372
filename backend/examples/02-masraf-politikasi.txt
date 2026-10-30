@@ -1,0 +1,35 @@
+BEM Software Technology — Masraf ve Seyahat Politikası (DEMO)
+Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: Finans
+Bu belge tamamen kurgusaldır; demo amaçlı limitler gerçek şirket kuralları değildir.
+
+1. İş amacı
+Masraf talebi müşteri ziyareti, şirket toplantısı veya önceden planlanmış
+iş seyahatiyle ilgili olmalıdır. Talepte iş amacı ve varsa seyahat tarihleri
+belirtilir. Kişisel alışveriş, aile giderleri ve açıklanmayan ödemeler örnek
+şirket kapsamında geri ödenmez. Bu değerlendirmeyi insan onaylayıcı yapar.
+
+2. Fiş ve para birimi
+Her harcama ayrı bir kalemdir. Kategori, harcama tarihi, işletme, tutar ve
+para birimi girilir. Her kaleme tek bir JPEG, PNG veya PDF fişi eklenir.
+Fiş en fazla 10 MB olabilir. Aynı dosya özeti birden çok fiş kaydında
+kullanılamaz. Taslak fişsiz kaydedilebilir ancak gönderim için bütün fişler gerekir.
+
+3. Demo yemek limiti
+Yurt dışı görevlerde kişi başı günlük yemek üst sınırı bu demo politikada
+60 EUR olarak belirlenmiştir. İki kişinin ortak fişinde kişi sayısı açıklamaya
+yazılır. Kategori tablosundaki TL kalem limitleri ayrı yapılandırmadır.
+Bu belgedeki günlük limit backend tarafından otomatik ret kuralına çevrilmez;
+finans yetkilisi iş amacı ve açıklamayla birlikte değerlendirir.
+
+4. Döviz ve ödeme
+Kalemler farklı para birimlerinde olabilir; varsayılan TRY'dir. TL karşılığı
+harcama tarihinde veya öncesindeki en yakın kur kaydından hesaplanır.
+Gerekli kur yoksa talep gönderilemez ve İK değil, ortak yapılandırma yetkilisi
+kur kaydını tamamlamalıdır. Geri ödeme TL yapılır. Ödeme referansı kaydedilir.
+Aynı talep ikinci kez ödenemez; yalnızca onaylanmış masraf ödenebilir.
+
+5. AI ve insan kararı
+AI fişteki tutar, tarih, para birimi ve işletmeyi okur. Uyuşmazlıkta
+SUSPICIOUS, okunamayan fişte UNREADABLE sonucu verir. Sonuç tavsiyedir;
+AI talebi onaylamaz veya reddetmez. AI servisi kapalıysa da talep insan
+onayına gider. İnsan gerekçeyi ve fişi inceleyerek karar verir.

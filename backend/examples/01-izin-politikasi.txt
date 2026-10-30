@@ -1,0 +1,35 @@
+BEM Software Technology — İzin Politikası (DEMO)
+Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: İK
+Bu belge tamamen kurgusaldır ve yalnızca WorkDesk gösterimi için hazırlanmıştır.
+
+1. Amaç ve kapsam
+Bu politika örnek şirketin tam zamanlı, yarı zamanlı, stajyer ve sözleşmeli
+çalışanlarının izin taleplerinin uygulama üzerinden kaydedilmesini düzenler.
+Kişisel izin hakları için esas kaynak İK'nın ilgili yıl için tanımladığı
+leave_balance kaydıdır. Bu metin her çalışana otomatik hak tanımlamaz.
+
+2. Talep oluşturma
+Çalışan izin türünü, başlangıç ve bitiş tarihini, kullanılacak gün sayısını
+ve kısa açıklamasını girer. Gün sayısı pozitif olmalıdır ve tarih aralığının
+takvim günü sayısını aşamaz. Resmî tatiller ve çalışma düzenine göre gün
+sayısının doğrulanması çalışan ve onaylayıcının sorumluluğundadır.
+Başlangıç yılından sonraki yıla taşan izin başlangıç yılının bakiyesinden düşer.
+
+3. Onay zinciri
+Projeli izin ilk olarak proje liderine gider. Projesiz izin çalışanın
+yöneticisine gider. Talep sahibi ilk onaylayıcıysa onun yöneticisi kullanılır.
+İkinci adımda departman hiyerarşisindeki uygun başkan karar verir. Hiçbir
+çalışan kendi talebini onaylayamaz. Uygun onaylayıcı yoksa yedek ADMIN adımı
+oluşturulur; aktif ve talep sahibi olmayan admin de yoksa işlem müdahale bekler.
+
+4. Bakiye ve iptal
+Taslak veya bekleyen talep bakiyeyi azaltmaz. Son onay sırasında bakiye
+kontrol edilir. Yetersiz bakiye varsa onay ve tüm kaynak değişiklikleri geri
+alınır. Aynı onay ikinci kez gün düşemez. Onaylanmış izin iptal edilince daha
+önce düşülen günler aynı yıl/tür bakiyesine iade edilir. İptal geçmişi korunur.
+
+5. Yetki ve mahremiyet
+Çalışan kendi bakiyesini ve taleplerini görebilir. İK hak tanımlarını yönetir.
+Proje lideri rolü bütün şirket izinlerini okumaya yetmez; talebe atanmış
+olmak gerekir. BEM Asistan genel politika sorularını cevaplar; kişisel kalan
+izin bilgisinin kaynağı İzinlerim ekranıdır.

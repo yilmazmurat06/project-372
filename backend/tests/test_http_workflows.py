@@ -1,0 +1,345 @@
+from datetime import date
+from io import BytesIO
+from unittest.mock import Mock
+
+import httpx
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from PIL import Image
+from sqlite_support import SQLiteDatabase
+from workdesk.ai import Answer, Ollama, process_receipts
+from workdesk.config import Settings
+from workdesk.main import create_app
+from workdesk.security import hash_password
+from workdesk.storage import Storage
+
+
+@pytest.fixture
+def system(tmp_path):
+    db = SQLiteDatabase()
+    password = "test-password-123"
+    hashed = hash_password(password)
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO department(dept_id,name) VALUES(1,'Engineering')")
+        tx.execute("INSERT INTO job_title(job_title_id,name,level) VALUES(1,'Engineer',1)")
+        for employee in (20, 30, 10, 40):
+            tx.execute(
+                "INSERT INTO employee(employee_id,first_name,last_name,email,hire_date,dept_id,"
+                "manager_id,job_title_id,employment_type) VALUES(?,?,?,?,?,1,?,1,'FULL_TIME')",
+                employee,
+                f"User{employee}",
+                "Test",
+                f"u{employee}@example.test",
+                date.today(),
+                20 if employee in (10, 40) else None,
+            )
+            tx.execute(
+                "INSERT INTO user_account(employee_id,username,password_hash) VALUES(?,?,?)",
+                employee,
+                f"user{employee}",
+                hashed,
+            )
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(5,'FINANCE')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(30,5)")
+        tx.execute(
+            "INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES('EXPENSE',1,'PROJECT_LEAD')"
+        )
+        tx.execute(
+            "INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES('EXPENSE',2,'FINANCE')"
+        )
+        tx.execute("INSERT INTO currency(currency_code,name) VALUES('TRY','Lira')")
+        tx.execute("INSERT INTO expense_category(category_id,name) VALUES(1,'Food')")
+    settings = Settings(jwt_secret="test-only-secret-" * 4, storage_dir=tmp_path, _env_file=None)
+    app = create_app(settings, db)
+    with TestClient(app) as client:
+        tokens = {}
+        for employee in (10, 20, 30, 40):
+            response = client.post("/auth/token", data={"username": f"user{employee}", "password": password})
+            assert response.status_code == 200, response.text
+            tokens[employee] = {"Authorization": "Bearer " + response.json()["access_token"]}
+        yield client, db, tokens, settings
+
+
+def image_bytes(color="red"):
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def draft(client, token):
+    response = client.post(
+        "/requests",
+        headers=token,
+        json={"request_type": "EXPENSE", "title": "Lunch", "expense": {"business_purpose": "Customer visit"}},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["request_id"]
+
+
+def item(client, token, key, number=1):
+    response = client.put(
+        f"/requests/{key}/items/{number}",
+        headers=token,
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "100.00"},
+    )
+    assert response.status_code == 200, response.text
+
+
+def receipt(client, token, key, number=1, color="red"):
+    return client.put(
+        f"/requests/{key}/items/{number}/receipt",
+        headers=token,
+        files={"file": ("receipt.png", image_bytes(color), "image/png")},
+    )
+
+
+def test_expense_http_lifecycle_with_real_writes_and_ai_outage(system):
+    client, db, tokens, settings = system
+    key = draft(client, tokens[10])
+    item(client, tokens[10], key)
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 409
+    assert receipt(client, tokens[10], key).status_code == 200
+    response = client.post(f"/requests/{key}/submit", headers=tokens[10])
+    assert response.json()["status"] == "AI_REVIEW", response.text
+    ai = Ollama(settings)
+    ai.post = Mock(side_effect=httpx.ConnectError("offline"))
+    assert process_receipts(db, ai, Storage(settings.storage_dir), key)
+    assert client.get("/approvals", headers=tokens[20]).json()["items"][0]["request_id"] == key
+    assert (
+        client.post(
+            f"/requests/{key}/decision", headers=tokens[10], json={"decision": "APPROVED"}
+        ).status_code
+        == 403
+    )
+    first = client.post(f"/requests/{key}/decision", headers=tokens[20], json={"decision": "APPROVED"})
+    assert first.json()["status"] == "PENDING", first.text
+    # First approver cannot decide the newly activated finance step.
+    assert (
+        client.post(
+            f"/requests/{key}/decision", headers=tokens[20], json={"decision": "APPROVED"}
+        ).status_code
+        == 403
+    )
+    final = client.post(f"/requests/{key}/decision", headers=tokens[30], json={"decision": "APPROVED"})
+    assert final.json()["status"] == "APPROVED", final.text
+    paid = client.post(f"/requests/{key}/payment", headers=tokens[30], json={"bank_ref": "DEMO"})
+    assert paid.status_code == 200, paid.text
+    assert float(paid.json()["amount_try"]) == 100
+    assert (
+        client.post(f"/requests/{key}/payment", headers=tokens[30], json={"bank_ref": "AGAIN"}).status_code
+        == 409
+    )
+    detail = client.get(f"/requests/{key}", headers=tokens[10]).json()
+    assert detail["status"] == "FULFILLED"
+    assert detail["ai_checks"][0]["decision"] == "UNREADABLE"
+    assert len(client.get("/approvals/history", headers=tokens[20]).json()) == 1
+    assert client.get("/approvals/history", headers=tokens[40]).json() == []
+    with db.transaction() as tx:
+        assert tx.one("SELECT COUNT(*) AS n FROM reimbursement_payment")["n"] == 1
+    assert "finance" in db.pools_used
+
+
+def test_receipt_replacement_duplicate_rollback_and_private_download(system):
+    client, db, tokens, settings = system
+    key = draft(client, tokens[10])
+    item(client, tokens[10], key)
+    first = receipt(client, tokens[10], key).json()["file_id"]
+    old_files = set(settings.storage_dir.rglob("*.png"))
+    replaced = receipt(client, tokens[10], key, color="blue")
+    assert replaced.status_code == 200 and replaced.json()["file_id"] == first
+    assert not any(path.exists() for path in old_files)
+    assert client.get(f"/receipts/{first}", headers=tokens[40]).status_code == 404
+    assert client.get(f"/receipts/{first}", headers=tokens[10]).content == image_bytes("blue")
+    item(client, tokens[10], key, 2)
+    assert receipt(client, tokens[10], key, 2, "red").status_code == 200
+    before = set(settings.storage_dir.rglob("*.png"))
+    duplicate = receipt(client, tokens[10], key, 1, "red")
+    assert duplicate.status_code == 409
+    assert set(settings.storage_dir.rglob("*.png")) == before
+    assert client.get(f"/receipts/{first}", headers=tokens[10]).content == image_bytes("blue")
+    with db.transaction() as tx:
+        assert tx.one("SELECT COUNT(*) AS n FROM receipt_file")["n"] == 2
+
+
+def test_missing_approver_rolls_back_submission_and_keeps_draft(system):
+    client, db, tokens, _ = system
+    key = draft(client, tokens[10])
+    item(client, tokens[10], key)
+    assert receipt(client, tokens[10], key).status_code == 200
+    with db.transaction() as tx:
+        tx.execute("DELETE FROM employee_role WHERE employee_id=30")
+    result = client.post(f"/requests/{key}/submit", headers=tokens[10])
+    assert result.status_code == 409
+    with db.transaction() as tx:
+        assert tx.one("SELECT status FROM request WHERE request_id=?", key)["status"] == "DRAFT"
+        assert tx.one("SELECT COUNT(*) AS n FROM approval_step WHERE request_id=?", key)["n"] == 0
+
+
+def test_bad_subtype_rolls_back_parent_request(system):
+    client, db, tokens, _ = system
+    response = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={
+            "request_type": "SOFTWARE",
+            "title": "Missing product",
+            "software": {"product_id": 999, "seat_count": 1, "duration_months": 12},
+        },
+    )
+    assert response.status_code == 409
+    with db.transaction() as tx:
+        assert tx.one("SELECT COUNT(*) AS n FROM request")["n"] == 0
+
+
+RESOURCE_PAYLOADS = [
+    (
+        "LEAVE",
+        {"leave": {"leave_type_id": 1, "start_date": "2026-11-01", "end_date": "2026-11-02", "day_count": 2}},
+        "APPROVED",
+    ),
+    ("SOFTWARE", {"software": {"product_id": 1, "seat_count": 2, "duration_months": 12}}, "FULFILLED"),
+    (
+        "VEHICLE",
+        {
+            "vehicle": {
+                "start_at": "2026-11-01T09:00:00+03:00",
+                "end_at": "2026-11-01T18:00:00+03:00",
+                "destination": "Office",
+            }
+        },
+        "APPROVED",
+    ),
+]
+
+
+@pytest.mark.parametrize("kind,fields,status", RESOURCE_PAYLOADS)
+def test_resource_workflows_against_db_function_contract(system, monkeypatch, kind, fields, status):
+    """Only the external DB function is stubbed; HTTP, SQL and transaction code run normally."""
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE)"
+        )
+        tx.execute(
+            "INSERT INTO software_product(product_id,vendor,name,monthly_cost) VALUES(1,'Vendor','IDE',100)"
+        )
+        tx.execute("INSERT INTO vehicle(vehicle_id,plate) VALUES(1,'TEST-1')")
+        tx.execute(
+            "INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES(?,1,'PROJECT_LEAD')", kind
+        )
+    response = client.post(
+        "/requests", headers=tokens[10], json={"request_type": kind, "title": "Test", **fields}
+    )
+    assert response.status_code == 201, response.text
+    key = response.json()["request_id"]
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).json()["status"] == "PENDING"
+    calls = []
+    original = db.session.one
+    function_result = {"status": status}
+
+    def contract(sql, *params):
+        if "public.workdesk_apply_request_effect" in sql:
+            calls.append(params)
+            return {"status": "CANCELLED"} if params[-1] else function_result
+        return original(sql, *params)
+
+    monkeypatch.setattr(db.session, "one", contract)
+    decision = {"decision": "APPROVED"}
+    if kind == "VEHICLE":
+        assert client.post(f"/requests/{key}/decision", headers=tokens[20], json=decision).status_code == 422
+        assert client.get(f"/requests/{key}", headers=tokens[10]).json()["steps"][0]["status"] == "PENDING"
+        decision["vehicle_id"] = 1
+    # Wrong function return must roll back the already-written decision.
+    function_result["status"] = "APPROVED" if kind == "SOFTWARE" else "FULFILLED"
+    assert client.post(f"/requests/{key}/decision", headers=tokens[20], json=decision).status_code == 503
+    assert client.get(f"/requests/{key}", headers=tokens[10]).json()["steps"][0]["status"] == "PENDING"
+    function_result["status"] = status
+    approved = client.post(f"/requests/{key}/decision", headers=tokens[20], json=decision)
+    assert approved.json()["status"] == status, approved.text
+    assert calls[-1] == (key, 20, 1 if kind == "VEHICLE" else None, False)
+    assert client.post(f"/requests/{key}/decision", headers=tokens[20], json=decision).status_code == 409
+    if kind == "LEAVE":
+        cancelled = client.post(f"/requests/{key}/cancel", headers=tokens[10])
+        assert cancelled.json()["status"] == "CANCELLED", cancelled.text
+        assert calls[-1] == (key, 10, None, True)
+
+
+def test_dashboard_is_scoped_to_current_employee(system):
+    client, _, tokens, _ = system
+    draft(client, tokens[10])
+    own = client.get("/dashboard", headers=tokens[10])
+    assert own.status_code == 200, own.text
+    assert own.json()["requests_by_status"] == {"DRAFT": 1}
+    other = client.get("/dashboard", headers=tokens[40])
+    assert other.status_code == 200, other.text
+    assert other.json()["requests_by_status"] == {}
+
+
+def enable_policy_upload(db):
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(4,'HR')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(10,4)")
+
+
+def test_policy_upload_cited_chat_and_private_history(system, monkeypatch):
+    client, db, tokens, _ = system
+    enable_policy_upload(db)
+    provider = client.app.state.ai
+    provider.embed = Mock(side_effect=lambda texts: [[0.1] * 768 for _ in texts])
+    provider.generate = Mock(return_value=Answer(answer="Demo izin hakkı 14 gündür.", sources=[1]))
+    uploaded = client.post(
+        "/policies",
+        headers=tokens[10],
+        data={"title": "Demo İzin", "version": "1.0", "category": "HR", "effective_date": "2026-01-01"},
+        files={"file": ("policy.txt", "Demo izin hakkı 14 gündür.".encode(), "text/plain")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    doc_id = uploaded.json()["doc_id"]
+    original = db.session.all
+
+    def view_contract(sql, *params):
+        if "FROM v_chatbot_policy" in sql:
+            # PostgreSQL view/vector ranking are external boundaries, not SQLite features.
+            return original(
+                "SELECT c.doc_id,c.chunk_no,d.title,d.version,c.content FROM policy_chunk c "
+                "JOIN policy_document d USING(doc_id) WHERE d.is_active=TRUE ORDER BY chunk_no"
+            )
+        return original(sql, *params)
+
+    monkeypatch.setattr(db.session, "all", view_contract)
+    session_id = client.post("/chat/sessions", headers=tokens[10]).json()["session_id"]
+    path = f"/chat/sessions/{session_id}/messages"
+    assert client.get(path, headers=tokens[40]).status_code == 404
+    assert client.post(path, headers=tokens[40], json={"message": "Özel sohbet"}).status_code == 404
+    response = client.post(path, headers=tokens[10], json={"message": "İzin hakkı kaç gün?"})
+    assert response.status_code == 200, response.text
+    assert response.json()["sources"][0]["doc_id"] == doc_id
+    history = client.get(path, headers=tokens[10]).json()
+    assert [row["sender"] for row in history] == ["USER", "ASSISTANT"]
+    assert history[1]["sources"] == [{"doc_id": doc_id, "chunk_no": 1}]
+    assert "hr" in db.pools_used and "chatbot" in db.pools_used
+
+
+def test_policy_chunk_failure_rolls_back_document_and_earlier_chunks(system, monkeypatch):
+    client, db, tokens, _ = system
+    enable_policy_upload(db)
+    client.app.state.ai.embed = Mock(side_effect=lambda texts: [[0.1] * 768 for _ in texts])
+    original = db.session.execute
+
+    def fail_second_chunk(sql, *params):
+        if "INSERT INTO policy_chunk" in sql and params[1] == 2:
+            raise HTTPException(503, "Simulated write failure")
+        return original(sql, *params)
+
+    monkeypatch.setattr(db.session, "execute", fail_second_chunk)
+    response = client.post(
+        "/policies",
+        headers=tokens[10],
+        data={"title": "Test", "version": "1.0", "category": "HR", "effective_date": "2026-01-01"},
+        files={"file": ("policy.txt", b"A" * 2500, "text/plain")},
+    )
+    assert response.status_code == 503
+    with db.transaction() as tx:
+        assert tx.one("SELECT COUNT(*) AS n FROM policy_document")["n"] == 0
+        assert tx.one("SELECT COUNT(*) AS n FROM policy_chunk")["n"] == 0

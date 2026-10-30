@@ -1,0 +1,34 @@
+BEM Software Technology — Şirket Aracı Politikası (DEMO)
+Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: Operasyon
+Bu metin yalnızca kurgusal şirket demosu için hazırlanmıştır.
+
+1. Kullanım amacı
+Araç talepleri müşteri görüşmesi, şirketler arası toplantı ve şirketçe
+planlanan saha çalışmaları içindir. Çalışan varış yerini, kullanım amacını,
+başlangıç ve bitiş saatini belirtir. Saat bilgisi açık bir UTC ofsetiyle
+girilir. Kişisel gezi veya belirsiz süreli araç kullanımı onay kapsamı değildir.
+
+2. Rezervasyon
+Talep oluşturmak araç ayırmak anlamına gelmez. İlk onay iş ihtiyacını,
+IT/varlık sorumlusu adımı ise kaynak uygunluğunu değerlendirir. Son onayda
+AVAILABLE durumundaki bir araç seçilir. MAINTENANCE veya RETIRED durumundaki
+araçlar atanamaz. Model ve koltuk sayısı katalogdan kontrol edilir.
+
+3. Zaman çakışması
+Aynı araç aynı zaman diliminde iki aktif rezervasyonda bulunamaz. Aralıklar
+başlangıç dahil, bitiş hariç değerlendirilir: bir rezervasyon 12:00'de biterse
+diğeri 12:00'de başlayabilir. Aynı anda yapılan çakışan onaylardan biri
+veritabanı kısıtıyla reddedilir ve ilgili işlem tamamen geri alınır.
+
+4. İptal ve kayıt
+Talep reddedildiğinde veya iptal edildiğinde rezervasyon pasif hale gelir.
+Geçmişte hangi aracın atandığı silinmez. Takvim, çalışanlara dolu zaman
+aralıklarını gösterir; başka çalışanın seyahat amacı ve kişisel bilgileri
+ortak filo takviminde yayımlanmaz. Araç kullanımının tamamlanması ve bakım
+işleri varlık sorumlusu tarafından takip edilir.
+
+5. Sorumluluk
+Sürücü araç tesliminde görülen hasarı ve gecikme riskini sorumlu kişiye
+bildirir. Bu demo sistem sürücü belgesi veya trafik cezası yönetmez. Kullanım
+tarihleri değişecekse taslak düzenlenir; gönderilmiş talep için iptal ve yeni
+talep yolu kullanılır. Otomatik onay veya kendi talebini onaylama yoktur.

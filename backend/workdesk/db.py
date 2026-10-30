@@ -1,0 +1,145 @@
+"""Bounded, per-service ODBC pools. One transaction owns one connection."""
+
+from contextlib import contextmanager
+from datetime import datetime
+from queue import Empty, LifoQueue
+from threading import BoundedSemaphore
+
+from fastapi import HTTPException
+
+from .config import POOLS
+
+
+class Session:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def all(self, sql, *params):
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute(sql, self.parameters(params))
+            columns = [column[0] for column in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+        finally:
+            cursor.close()
+
+    def one(self, sql, *params):
+        rows = self.all(sql, *params)
+        return rows[0] if rows else None
+
+    def execute(self, sql, *params):
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute(sql, self.parameters(params))
+            return cursor.rowcount
+        finally:
+            cursor.close()
+
+    @staticmethod
+    def parameters(params):
+        # ODBC SQL_TIMESTAMP drops tzinfo. ISO text preserves the offset for TIMESTAMPTZ.
+        return tuple(
+            value.isoformat() if isinstance(value, datetime) and value.tzinfo else value for value in params
+        )
+
+
+class Pool:
+    def __init__(self, dsn, size, timeout, role, connect=None):
+        self.dsn, self.timeout, self.role = dsn, timeout, role
+        self.idle = LifoQueue(maxsize=size)
+        self.slots = BoundedSemaphore(size)
+        self.connect = connect
+
+    def acquire(self):
+        if not self.dsn:
+            raise HTTPException(503, f"{self.role} ODBC bağlantısı yapılandırılmamış.")
+        if not self.slots.acquire(timeout=self.timeout):
+            raise HTTPException(503, "Veritabanı bağlantı havuzu dolu.")
+        try:
+            try:
+                return self.idle.get_nowait()
+            except Empty:
+                connect = self.connect
+                if connect is None:
+                    import pyodbc
+
+                    pyodbc.pooling = False  # This module owns connection lifecycle.
+                    connect = pyodbc.connect
+                connection = connect(self.dsn, autocommit=False, timeout=10)
+                try:
+                    connection.timeout = 30
+                    identity = Session(connection).one(
+                        "SELECT current_user AS name, rolsuper, rolbypassrls "
+                        "FROM pg_roles WHERE rolname = current_user"
+                    )
+                    if (
+                        not identity
+                        or identity["name"] != f"workdesk_{self.role}"
+                        or identity["rolsuper"]
+                        or identity["rolbypassrls"]
+                    ):
+                        raise HTTPException(
+                            503, "ODBC bağlantısı beklenen sınırlı servis rolünü kullanmıyor."
+                        )
+                    connection.rollback()
+                    return connection
+                except BaseException:
+                    connection.close()
+                    raise
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def release(self, connection, broken=False):
+        try:
+            if broken:
+                connection.close()
+            else:
+                self.idle.put_nowait(connection)
+        finally:
+            self.slots.release()
+
+    def close(self):
+        while not self.idle.empty():
+            self.idle.get_nowait().close()
+
+
+class Database:
+    def __init__(self, settings, connect=None):
+        self.pools = {
+            name: Pool(
+                getattr(settings, f"odbc_{name}").get_secret_value(),
+                settings.pool_size,
+                settings.pool_timeout,
+                name,
+                connect,
+            )
+            for name in POOLS
+        }
+
+    @contextmanager
+    def transaction(self, pool="app"):
+        selected = self.pools[pool]  # Only server-owned literals reach here.
+        connection = selected.acquire()
+        broken = False
+        try:
+            # pyodbc autocommit=False starts the transaction on the first statement.
+            yield Session(connection)
+            connection.commit()
+        except BaseException:
+            try:
+                connection.rollback()
+            except Exception:
+                broken = True
+            raise
+        finally:
+            if not broken:
+                try:
+                    connection.rollback()  # No transaction leaks into the next request.
+                except Exception:
+                    broken = True
+            selected.release(connection, broken)
+
+    def close(self):
+        for pool in self.pools.values():
+            pool.close()

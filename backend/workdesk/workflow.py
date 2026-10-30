@@ -1,0 +1,446 @@
+from decimal import Decimal
+
+from fastapi import HTTPException
+
+from .repository import audit, insert, needed, notify, owned_draft, request_row
+from .security import load_user, require
+
+
+def active(tx, employee_id):
+    return (
+        employee_id is not None
+        and tx.one(
+            "SELECT e.employee_id FROM employee e JOIN user_account u USING(employee_id) "
+            "WHERE e.employee_id=? AND e.is_active=TRUE",
+            employee_id,
+        )
+        is not None
+    )
+
+
+def role_members(tx, role_id, requester_id):
+    return tx.all(
+        "SELECT e.employee_id FROM employee_role er JOIN employee e USING(employee_id) "
+        "JOIN user_account u USING(employee_id) WHERE er.role_id=? "
+        "AND e.is_active=TRUE AND e.employee_id<>?",
+        role_id,
+        requester_id,
+    )
+
+
+def role_target(tx, code, requester_id):
+    role = tx.one("SELECT role_id FROM app_role WHERE code=?", code)
+    if role and role_members(tx, role["role_id"], requester_id):
+        return None, role["role_id"]
+    if code != "ADMIN":
+        return role_target(tx, "ADMIN", requester_id)
+    raise HTTPException(409, "Uygun onaylayıcı veya aktif yedek ADMIN yok; yönetici müdahalesi gerekli.")
+
+
+def resolve_person(tx, req, kind, previous=()):
+    employee = needed(
+        tx.one("SELECT manager_id,dept_id FROM employee WHERE employee_id=?", req["requester_id"])
+    )
+    if kind == "PROJECT_LEAD":
+        person = employee["manager_id"]
+        if req["project_id"]:
+            project = tx.one("SELECT lead_employee_id FROM project WHERE project_id=?", req["project_id"])
+            person = project["lead_employee_id"] if project else None
+        if person == req["requester_id"]:
+            person = employee["manager_id"]
+        return person if person != req["requester_id"] and active(tx, person) else None
+    dept_id, visited = employee["dept_id"], set()
+    while dept_id and dept_id not in visited:
+        visited.add(dept_id)
+        dept = tx.one("SELECT head_employee_id,parent_dept_id FROM department WHERE dept_id=?", dept_id)
+        if not dept:
+            break
+        person = dept["head_employee_id"]
+        if person != req["requester_id"] and person not in previous and active(tx, person):
+            return person
+        dept_id = dept["parent_dept_id"]
+    return None
+
+
+def delegation_for(tx, person, actor, request_type):
+    row = tx.one(
+        "SELECT delegation_id FROM approval_delegation "
+        "WHERE delegator_id=? AND delegate_id=? AND CURRENT_DATE BETWEEN start_date AND end_date "
+        "AND (request_type IS NULL OR request_type=?)",
+        person,
+        actor,
+        request_type,
+    )
+    return row["delegation_id"] if row else None
+
+
+def step_authority(tx, user, req, step):
+    """Return (authorized, delegation id); role delegation never grants role membership."""
+    if req["requester_id"] == user.employee_id:
+        return False, None
+    if step["approver_role_id"]:
+        member = tx.one(
+            "SELECT 1 AS found FROM employee_role WHERE employee_id=? AND role_id=?",
+            user.employee_id,
+            step["approver_role_id"],
+        )
+        return bool(member), None
+    person = step["approver_id"]
+    if not active(tx, person):
+        return False, None
+    rule = tx.one(
+        "SELECT approver_kind FROM approval_rule WHERE request_type=? AND step_no=?",
+        req["request_type"],
+        step["step_no"],
+    )
+    if not rule or rule["approver_kind"] not in {"PROJECT_LEAD", "DEPT_HEAD"}:
+        return False, None
+    previous = tx.all(
+        "SELECT approver_id FROM approval_step WHERE request_id=? AND step_no<?",
+        req["request_id"],
+        step["step_no"],
+    )
+    if resolve_person(tx, req, rule["approver_kind"], [r["approver_id"] for r in previous]) != person:
+        return False, None  # Organization changed: explicit reassignment is required.
+    if person == user.employee_id:
+        return True, None
+    delegation = delegation_for(tx, person, user.employee_id, req["request_type"])
+    return delegation is not None, delegation
+
+
+def can_read(tx, user, req):
+    if req["requester_id"] == user.employee_id:
+        return True
+    if req["request_type"] == "EXPENSE" and user.can("expense.pay"):
+        return True
+    if req["request_type"] in {"VEHICLE", "SOFTWARE"} and user.can("asset.manage"):
+        return True
+    steps = tx.all("SELECT * FROM approval_step WHERE request_id=?", req["request_id"])
+    return any(step_authority(tx, user, req, step)[0] for step in steps)
+
+
+def visible_request(tx, user, request_id):
+    req = request_row(tx, request_id)
+    if not can_read(tx, user, req):
+        raise HTTPException(404, "Talep bulunamadı.")
+    return req
+
+
+def validate_project(tx, project_id, employee_id):
+    if project_id is not None and not tx.one(
+        "SELECT 1 AS found FROM project_member pm JOIN project p USING(project_id) "
+        "WHERE pm.project_id=? AND pm.employee_id=? AND pm.joined_at<=CURRENT_DATE "
+        "AND (pm.left_at IS NULL OR pm.left_at>CURRENT_DATE) AND p.status='ACTIVE'",
+        project_id,
+        employee_id,
+    ):
+        raise HTTPException(403, "Yalnızca aktif üyesi olduğunuz proje için talep açabilirsiniz.")
+
+
+def save_request(tx, user, data, request_id=None):
+    creating = request_id is None
+    user = load_user(tx, user.employee_id)
+    require(user, "request.create")
+    validate_project(tx, data.project_id, user.employee_id)
+    common = data.model_dump(include={"request_type", "title", "description", "priority", "project_id"})
+    kind = data.request_type.lower()
+    detail = getattr(data, kind).model_dump()
+    if request_id is None:
+        request_id = insert(tx, "request", {**common, "requester_id": user.employee_id}, "request_id")
+        insert(tx, f"{kind}_request", {"request_id": request_id, **detail}, "request_id")
+    else:
+        old = owned_draft(tx, request_id, user)
+        if old["request_type"] != data.request_type:
+            raise HTTPException(409, "Taslağın türü değiştirilemez.")
+        tx.execute(
+            "UPDATE request SET "
+            + ",".join(f"{k}=?" for k in common)
+            + ",updated_at=now() WHERE request_id=?",
+            *common.values(),
+            request_id,
+        )
+        tx.execute(
+            f"UPDATE {kind}_request SET " + ",".join(f"{k}=?" for k in detail) + " WHERE request_id=?",
+            *detail.values(),
+            request_id,
+        )
+    audit(tx, user, "request", request_id, "INSERT" if creating else "UPDATE", new=common)
+    return request_row(tx, request_id)
+
+
+def expense_total(tx, request_id, require_receipts=True):
+    items = tx.all(
+        "SELECT i.*, f.file_id, CASE WHEN i.currency_code='TRY' THEN 1 ELSE "
+        "(SELECT rate_to_try FROM exchange_rate x WHERE x.currency_code=i.currency_code "
+        "AND x.rate_date<=i.spent_on ORDER BY x.rate_date DESC LIMIT 1) END AS rate "
+        "FROM expense_item i LEFT JOIN receipt_file f USING(request_id,item_no) "
+        "WHERE i.request_id=? ORDER BY i.item_no",
+        request_id,
+    )
+    if not items or (require_receipts and any(not i["file_id"] for i in items)):
+        raise HTTPException(409, "En az bir masraf kalemi ve her kalem için fiş gerekli.")
+    if any(i["rate"] is None for i in items):
+        raise HTTPException(409, "Masraf tarihinde veya öncesinde gerekli döviz kuru bulunamadı.")
+    return sum((Decimal(str(i["amount"])) * Decimal(str(i["rate"])) for i in items), Decimal(0))
+
+
+def activate_next(tx, req):
+    step = tx.one(
+        "SELECT * FROM approval_step WHERE request_id=? AND status='WAITING' "
+        "ORDER BY step_no LIMIT 1 FOR UPDATE",
+        req["request_id"],
+    )
+    if not step:
+        return False
+    tx.execute(
+        "UPDATE approval_step SET status='PENDING',activated_at=now() WHERE request_id=? AND step_no=?",
+        req["request_id"],
+        step["step_no"],
+    )
+    recipients = (
+        [{"employee_id": step["approver_id"]}]
+        if step["approver_id"]
+        else role_members(tx, step["approver_role_id"], req["requester_id"])
+    )
+    for recipient in recipients:
+        notify(tx, recipient["employee_id"], req["request_id"], "Onayınızı bekleyen yeni bir talep var.")
+    return True
+
+
+def submit(tx, user, request_id):
+    user = load_user(tx, user.employee_id)
+    req = owned_draft(tx, request_id, user)
+    validate_project(tx, req["project_id"], user.employee_id)
+    amount = Decimal(0)
+    if req["request_type"] == "EXPENSE":
+        amount = expense_total(tx, request_id)
+    elif req["request_type"] == "SOFTWARE":
+        row = needed(
+            tx.one(
+                "SELECT p.monthly_cost*s.seat_count AS amount FROM software_request s "
+                "JOIN software_product p USING(product_id) WHERE s.request_id=?",
+                request_id,
+            )
+        )
+        amount = row["amount"]
+    rules = tx.all("SELECT * FROM approval_rule WHERE request_type=? ORDER BY step_no", req["request_type"])
+    previous, count = [], 0
+    for rule in rules:
+        if rule["min_amount"] is not None and amount <= rule["min_amount"]:
+            continue
+        person, role = None, None
+        if rule["approver_kind"] in {"PROJECT_LEAD", "DEPT_HEAD"}:
+            person = resolve_person(tx, req, rule["approver_kind"], previous)
+        else:
+            person, role = role_target(tx, rule["approver_kind"], user.employee_id)
+        if person is None and role is None:
+            person, role = role_target(tx, "ADMIN", user.employee_id)
+        tx.execute(
+            "INSERT INTO approval_step(request_id,step_no,approver_id,approver_role_id) VALUES(?,?,?,?)",
+            request_id,
+            rule["step_no"],
+            person,
+            role,
+        )
+        if person:
+            previous.append(person)
+        count += 1
+    if count == 0:
+        raise HTTPException(409, "Bu talep için uygulanabilir onay kuralı yok.")
+    status = "AI_REVIEW" if req["request_type"] == "EXPENSE" else "PENDING"
+    tx.execute("UPDATE request SET status=?,updated_at=now() WHERE request_id=?", status, request_id)
+    if status == "PENDING":
+        activate_next(tx, req)
+    audit(tx, user, "request", request_id, "UPDATE", "DRAFT", status)
+    return {"request_id": request_id, "status": status}
+
+
+def source_effect(tx, req, user, vehicle_id=None, cancel=False):
+    """DB-owned restricted function contract; no privileged pool switching/fallback SQL."""
+    if req["request_type"] in {"LEAVE", "SOFTWARE", "VEHICLE"}:
+        result = tx.one(
+            "SELECT public.workdesk_apply_request_effect(CAST(? AS bigint), "
+            "CAST(? AS integer), CAST(? AS integer), CAST(? AS boolean)) AS status",
+            req["request_id"],
+            user.employee_id,
+            vehicle_id,
+            cancel,
+        )
+        allowed = (
+            {"CANCELLED"} if cancel else {"FULFILLED" if req["request_type"] == "SOFTWARE" else "APPROVED"}
+        )
+        if not result or result["status"] not in allowed:
+            raise HTTPException(503, "Veritabanı iş akışı fonksiyonu geçersiz sonuç verdi.")
+        return result["status"]
+    return "APPROVED"
+
+
+def decide(tx, user, request_id, data):
+    req = request_row(tx, request_id, True)
+    user = load_user(tx, user.employee_id)
+    if req["status"] != "PENDING":
+        raise HTTPException(409, "Talep onay beklemiyor.")
+    step = needed(
+        tx.one("SELECT * FROM approval_step WHERE request_id=? AND status='PENDING' FOR UPDATE", request_id)
+    )
+    permitted, delegation = step_authority(tx, user, req, step)
+    if not permitted:
+        raise HTTPException(403, "Bu adımda karar verme yetkiniz yok.")
+    if data.vehicle_id is not None and (req["request_type"] != "VEHICLE" or data.decision != "APPROVED"):
+        raise HTTPException(422, "Araç seçimi yalnızca araç onayında kullanılabilir.")
+    tx.execute(
+        "UPDATE approval_step SET status=?,decided_by_id=?,delegation_id=?,decided_at=now(),comment=? "
+        "WHERE request_id=? AND step_no=?",
+        data.decision,
+        user.employee_id,
+        delegation,
+        data.comment,
+        request_id,
+        step["step_no"],
+    )
+    status = "PENDING"
+    if data.decision == "REJECTED":
+        status = "REJECTED"
+        tx.execute(
+            "UPDATE approval_step SET status='SKIPPED' WHERE request_id=? AND status='WAITING'", request_id
+        )
+        if req["request_type"] == "VEHICLE":
+            tx.execute("UPDATE vehicle_request SET is_active=FALSE WHERE request_id=?", request_id)
+    elif not activate_next(tx, req):
+        if req["request_type"] == "VEHICLE" and data.vehicle_id is None:
+            raise HTTPException(422, "Son araç onayında bir araç seçilmelidir.")
+        status = source_effect(tx, req, user, data.vehicle_id)
+    tx.execute(
+        "UPDATE request SET status=?,updated_at=now(), "
+        "closed_at=CASE WHEN ?='PENDING' THEN NULL ELSE now() END WHERE request_id=?",
+        status,
+        status,
+        request_id,
+    )
+    audit(
+        tx,
+        user,
+        "approval_step",
+        f"{request_id}/{step['step_no']}",
+        "UPDATE",
+        "PENDING",
+        {"decision": data.decision, "delegation_id": delegation},
+    )
+    notify(tx, req["requester_id"], request_id, f"Talep durumu: {status}")
+    return {"request_id": request_id, "status": status}
+
+
+def cancel(tx, user, request_id):
+    req = request_row(tx, request_id, True)
+    user = load_user(tx, user.employee_id)
+    if req["requester_id"] != user.employee_id:
+        raise HTTPException(404, "Talep bulunamadı.")
+    if req["status"] not in {"DRAFT", "AI_REVIEW", "PENDING", "APPROVED"}:
+        raise HTTPException(409, "Talep bu durumda iptal edilemez.")
+    if req["status"] == "APPROVED" and req["request_type"] == "LEAVE":
+        source_effect(tx, req, user, cancel=True)
+    if req["request_type"] == "VEHICLE":
+        tx.execute("UPDATE vehicle_request SET is_active=FALSE WHERE request_id=?", request_id)
+    tx.execute(
+        "UPDATE approval_step SET status='SKIPPED' WHERE request_id=? AND status IN ('WAITING','PENDING')",
+        request_id,
+    )
+    tx.execute(
+        "UPDATE request SET status='CANCELLED',updated_at=now(),closed_at=now() WHERE request_id=?",
+        request_id,
+    )
+    audit(tx, user, "request", request_id, "UPDATE", req["status"], "CANCELLED")
+    notify(tx, user.employee_id, request_id, "Talep iptal edildi.")
+    return {"request_id": request_id, "status": "CANCELLED"}
+
+
+def pay(tx, user, request_id, data):
+    user = load_user(tx, user.employee_id)
+    require(user, "expense.pay")
+    req = request_row(tx, request_id, True)
+    if req["request_type"] != "EXPENSE" or req["status"] != "APPROVED":
+        raise HTTPException(409, "Yalnızca onaylanmış masraf ödenebilir.")
+    if tx.one("SELECT payment_id FROM reimbursement_payment WHERE request_id=?", request_id):
+        raise HTTPException(409, "Bu masraf zaten ödenmiş.")
+    amount = expense_total(tx, request_id).quantize(Decimal("0.01"))
+    payment_id = insert(
+        tx,
+        "reimbursement_payment",
+        {
+            "request_id": request_id,
+            "amount_try": amount,
+            "paid_by": user.employee_id,
+            "bank_ref": data.bank_ref,
+        },
+        "payment_id",
+    )
+    tx.execute(
+        "UPDATE request SET status='FULFILLED',updated_at=now(),closed_at=now() WHERE request_id=?",
+        request_id,
+    )
+    audit(tx, user, "reimbursement_payment", payment_id, "INSERT", new={"amount_try": amount})
+    notify(tx, req["requester_id"], request_id, "Masraf ödemeniz kaydedildi.")
+    return {"payment_id": payment_id, "amount_try": amount}
+
+
+def reassign(tx, user, request_id):
+    """Recover a stale assignment using current rules; ADMIN cannot pick itself arbitrarily."""
+    req = request_row(tx, request_id, True)
+    user = load_user(tx, user.employee_id)
+    require(user, "organization.manage")
+    if req["status"] != "PENDING":
+        raise HTTPException(409, "Yalnızca bekleyen talebin aktif adımı yeniden atanabilir.")
+    step = needed(
+        tx.one("SELECT * FROM approval_step WHERE request_id=? AND status='PENDING' FOR UPDATE", request_id)
+    )
+    rule = needed(
+        tx.one(
+            "SELECT approver_kind FROM approval_rule WHERE request_type=? AND step_no=?",
+            req["request_type"],
+            step["step_no"],
+        ),
+        "Onay kuralı bulunamadı.",
+    )
+    person, role = None, None
+    if rule["approver_kind"] in {"PROJECT_LEAD", "DEPT_HEAD"}:
+        previous = tx.all(
+            "SELECT approver_id FROM approval_step WHERE request_id=? AND step_no<?",
+            request_id,
+            step["step_no"],
+        )
+        person = resolve_person(tx, req, rule["approver_kind"], [r["approver_id"] for r in previous])
+    else:
+        person, role = role_target(tx, rule["approver_kind"], req["requester_id"])
+    if person is None and role is None:
+        person, role = role_target(tx, "ADMIN", req["requester_id"])
+    tx.execute(
+        "UPDATE approval_step SET approver_id=?,approver_role_id=?,activated_at=now() "
+        "WHERE request_id=? AND step_no=?",
+        person,
+        role,
+        request_id,
+        step["step_no"],
+    )
+    recipients = [{"employee_id": person}] if person else role_members(tx, role, req["requester_id"])
+    for recipient in recipients:
+        notify(
+            tx,
+            recipient["employee_id"],
+            request_id,
+            "Bekleyen onay adımı güncel kurallarla size yönlendirildi.",
+        )
+    audit(
+        tx,
+        user,
+        "approval_step",
+        f"{request_id}/{step['step_no']}",
+        "UPDATE",
+        {"approver_id": step["approver_id"], "approver_role_id": step["approver_role_id"]},
+        {"approver_id": person, "approver_role_id": role},
+    )
+    return {
+        "request_id": request_id,
+        "step_no": step["step_no"],
+        "approver_id": person,
+        "approver_role_id": role,
+    }

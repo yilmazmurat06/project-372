@@ -1,0 +1,36 @@
+BEM Software Technology — Onay, Vekâlet ve Asistan Politikası (DEMO)
+Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: Ortak
+Bu metin yalnızca WorkDesk demosu için hazırlanmıştır.
+
+1. Kişisel onay ve rol onayı
+Kişiye atanan onay adımında atanan kişinin güncel aktifliği ve organizasyon
+yetkisi aranır. Role atanan adımda güncel rol üyeliği aranır. Bir kişinin
+PROJECT_LEAD veya ADMIN olması onu bütün taleplerin onaylayıcısı yapmaz.
+Talep sahibi hiçbir koşulda kendi talebini onaylayamaz.
+
+2. Vekâlet
+Onaylayıcı belirli tarih aralığı için aktif bir çalışanı vekil seçebilir.
+İstenirse vekâlet tek bir talep türüyle sınırlandırılır; tür boşsa bütün
+kişisel onay türlerini kapsar. Başlangıç ve bitiş günü dahildir. Aynı asıl
+onaylayıcının farklı türler dahil tarihleri çakışan iki vekâleti bulunamaz.
+Vekâlet yalnızca kişisel onay atamalarında kullanılır; finans ödeme, İK
+yönetimi veya role atanan IT onayı gibi izinleri vekile kazandırmaz.
+
+3. Kararın izlenmesi
+Vekil karar verdiğinde approver_id asıl onaylayıcı olarak kalır. Gerçek
+karar veren decided_by_id alanına, kullanılan vekâlet delegation_id alanına
+yazılır. Süresi biten vekâletle yeni karar verilemez. Atanan kişi pasif
+olursa adım geçerli bir yeniden atama olmadan ilerleyemez.
+
+4. BEM Asistan
+Asistan günlük menü için ortak menü view'ını, mevzuat için aktif ve yürürlükte
+olan doküman parçalarını kullanır. Şirket politikası yanıtlarında kaynak
+dokümanı ve sürümü gösterir. Kaynak bulunamıyorsa bilgi uydurmak yerine
+yanıtlayamadığını söyler. Asistan talep onaylayamaz, ödeme yapamaz, SQL
+çalıştıramaz ve kullanıcıya başka çalışanın sohbetini gösteremez.
+
+5. Sistem yöneticisi
+ADMIN organizasyon, rol ve ortak yapılandırmayı yönetir. ADMIN olmak
+veritabanı süper kullanıcısı olmak değildir. Finans ödeme yetkisi yalnızca
+FINANCE rolünden gelir. İK çalışan ve izin bilgilerini yönetebilir ancak
+uygulama rolü atayamaz. Yetki kaldırılması sonraki API isteğinde etkili olur.
