@@ -7,6 +7,7 @@ from workdesk.db import Database
 
 class Cursor:
     description = [("name",), ("rolsuper",), ("rolbypassrls",)]
+    rowcount = 0
 
     def __init__(self, connection):
         self.connection = connection
@@ -108,3 +109,25 @@ def test_odbc_preserves_timezone_offsets():
 
     value = datetime.fromisoformat("2026-10-30T09:00:00+03:00")
     assert Session.parameters((value, 1)) == ("2026-10-30T09:00:00+03:00", 1)
+
+
+def test_connection_uses_real_booleans_and_server_side_statement_timeout():
+    seen = []
+    conn = Connection()
+
+    def connect(dsn, **kwargs):
+        seen.append(dsn)
+        return conn
+
+    from workdesk.db import Pool
+
+    pool = Pool("DRIVER={x};UID=workdesk_app", 1, 0.1, "app", connect)
+    pool.release(pool.acquire())
+    # psqlODBC BoolsAsChar=1 would return '0' (truthy) for rolsuper and break API booleans.
+    assert seen == ["DRIVER={x};UID=workdesk_app;BoolsAsChar=0"]
+    assert any("statement_timeout" in sql for sql, _ in conn.calls)
+    assert not hasattr(conn, "timeout")  # psqlODBC rejects SQL_ATTR_CONNECTION_TIMEOUT (HY092)
+    # An explicit operator choice is respected.
+    pool = Pool("DRIVER={x};BoolsAsChar=0", 1, 0.1, "app", connect)
+    pool.release(pool.acquire())
+    assert seen[-1] == "DRIVER={x};BoolsAsChar=0"

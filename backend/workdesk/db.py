@@ -45,6 +45,10 @@ class Session:
 
 class Pool:
     def __init__(self, dsn, size, timeout, role, connect=None):
+        # psqlODBC varsayılanı BoolsAsChar=1: boolean kolonlar '0'/'1' metni döner ('0' truthy olur; rolsuper kontrolü ve
+        # API yanıtları bozulur). Gerçek bool için BoolsAsChar=0 zorunlu.
+        if dsn and "boolsaschar" not in dsn.lower():
+            dsn = dsn.rstrip(";") + ";BoolsAsChar=0"
         self.dsn, self.timeout, self.role = dsn, timeout, role
         self.idle = LifoQueue(maxsize=size)
         self.slots = BoundedSemaphore(size)
@@ -67,7 +71,6 @@ class Pool:
                     connect = pyodbc.connect
                 connection = connect(self.dsn, autocommit=False, timeout=10)
                 try:
-                    connection.timeout = 30
                     identity = Session(connection).one(
                         "SELECT current_user AS name, rolsuper, rolbypassrls "
                         "FROM pg_roles WHERE rolname = current_user"
@@ -81,7 +84,13 @@ class Pool:
                         raise HTTPException(
                             503, "ODBC bağlantısı beklenen sınırlı servis rolünü kullanmıyor."
                         )
+                    # psqlODBC SQL_ATTR_CONNECTION_TIMEOUT'u desteklemez (HY092); sorgu süresi sunucu tarafında sınırlanır.
                     connection.rollback()
+                    connection.autocommit = (
+                        True  # oturum ayarı transaction dışında yapılır; sonraki rollback geri almaz
+                    )
+                    Session(connection).execute("SET statement_timeout = 30000")
+                    connection.autocommit = False
                     return connection
                 except BaseException:
                     connection.close()
