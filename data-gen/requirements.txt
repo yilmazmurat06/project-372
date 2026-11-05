@@ -1,0 +1,2 @@
+faker>=30
+psycopg[binary]>=3.2
