@@ -1,0 +1,87 @@
+export type RequestType = "LEAVE" | "EXPENSE" | "VEHICLE" | "SOFTWARE";
+export type Status = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "FULFILLED";
+
+export interface Me {
+  employee_id: number;
+  dept_id: number;
+  roles: string[];
+}
+
+export interface RequestRow {
+  request_id: number;
+  requester_id: number;
+  project_id: number | null;
+  request_type: RequestType;
+  title: string;
+  description: string | null;
+  priority: "LOW" | "NORMAL" | "HIGH";
+  status: Status;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+export interface Step {
+  step_no: number;
+  status: "WAITING" | "PENDING" | "APPROVED" | "REJECTED" | "SKIPPED";
+  approver_id: number | null;
+  approver_role_id: number | null;
+  decided_by_id: number | null;
+  delegation_id: number | null;
+  decided_at: string | null;
+  comment: string | null;
+}
+
+export interface ExpenseItem {
+  item_no: number;
+  category_id: number;
+  spent_on: string;
+  merchant: string | null;
+  amount: number;
+  currency_code: string;
+  description: string | null;
+}
+
+export interface RequestDetail extends RequestRow {
+  detail: Record<string, string | number | boolean | null>;
+  steps: Step[];
+  items?: ExpenseItem[];
+  receipts?: { file_id: number; item_no: number; mime_type: string; size_bytes: number }[];
+}
+
+export interface Balance {
+  leave_type_id: number;
+  year: number;
+  name: string;
+  entitled_days: number;
+  used_days: number;
+  remaining_days: number;
+}
+
+export interface MenuRow {
+  menu_id: number;
+  menu_date: string;
+  meal_period: "LUNCH" | "DINNER";
+  cafeteria_name: string;
+  dish_id: number;
+  name: string;
+  category: string | null;
+  calories: number | null;
+  is_vegetarian: boolean;
+  allergens: string | null;
+  rating: number | null;
+}
+
+export interface Dashboard {
+  requests_by_status: Partial<Record<Status, number>>;
+  unread_notifications: number;
+  leave_balances: Balance[];
+  pending_approvals: { items: RequestRow[]; next_after: number | null };
+  today_menu: MenuRow[];
+}
+
+export interface LeaveType { leave_type_id: number; name: string; annual_quota: number; is_paid: boolean }
+export interface Category { category_id: number; name: string; max_per_item: number | null }
+export interface Currency { currency_code: string; name: string; symbol: string | null }
+export interface Product { product_id: number; vendor: string; name: string; monthly_cost: number }
+export interface VehicleRow { vehicle_id: number; plate: string; brand: string | null; model: string | null; status: string }
