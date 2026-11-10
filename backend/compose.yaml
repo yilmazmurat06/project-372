@@ -36,13 +36,23 @@ services:
     volumes:
       - receipts:/app/storage
     depends_on:
-      - ollama
+      ollama:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+        required: false
   ollama:
     image: ollama/ollama:0.6.8
     environment:
       OLLAMA_NO_CLOUD: "1"
     volumes:
       - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "ls"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
 volumes:
   database:
   receipts:

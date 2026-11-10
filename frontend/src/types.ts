@@ -43,6 +43,7 @@ export interface ExpenseItem {
 }
 
 export interface RequestDetail extends RequestRow {
+  can_decide: boolean;
   detail: Record<string, string | number | boolean | null>;
   steps: Step[];
   items?: ExpenseItem[];
@@ -85,3 +86,34 @@ export interface Category { category_id: number; name: string; max_per_item: num
 export interface Currency { currency_code: string; name: string; symbol: string | null }
 export interface Product { product_id: number; vendor: string; name: string; monthly_cost: number }
 export interface VehicleRow { vehicle_id: number; plate: string; brand: string | null; model: string | null; status: string }
+
+export interface ChatSession {
+  session_id: number;
+  employee_id: number;
+  started_at: string;
+  last_message_at: string | null;
+}
+
+export interface ChatSource {
+  doc_id: number;
+  chunk_no: number;
+  title?: string;
+  version?: string;
+}
+
+export interface ChatMessage {
+  message_id: number;
+  session_id?: number;
+  sender: "USER" | "ASSISTANT";
+  content: string;
+  intent: "MENU" | "POLICY" | "LEAVE_BALANCE" | "OTHER" | null;
+  latency_ms: number | null;
+  created_at?: string;
+  sources: ChatSource[];
+}
+
+export interface PolicyChunk extends ChatSource {
+  title: string;
+  version: string;
+  content: string;
+}

@@ -1,15 +1,21 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import { ROLE_LABEL } from "../format";
+import { useFetch } from "../hooks";
+import type { RequestRow } from "../types";
 
 export default function Layout() {
-  const { me, logout } = useAuth();
+  const { me, logout, canApprove } = useAuth();
+  const pending = useFetch(() => api.get<{ items: RequestRow[] }>("/approvals", { limit: 1 }));
   const links: [string, string][] = [
     ["/", "Ana sayfa"],
     ["/talepler", "Taleplerim"],
     ["/talepler/yeni", "Yeni talep"],
-    ["/onaylar", "Onay kutusu"],
+    ["/yemekhane", "Yemek takvimi"],
+    ["/asistan", "BEM Asistan"],
   ];
+  if (canApprove || pending.data?.items.length) links.splice(3, 0, ["/onaylar", "Onay kutusu"]);
   return (
     <div className="shell">
       <aside className="side">

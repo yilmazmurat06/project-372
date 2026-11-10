@@ -8,6 +8,8 @@
 
 > **Düzeltildi (aynı değişiklik kümesinde):** bulgular 1, 2, 3, 4, 5 ve ruff hataları giderildi; her biri için regresyon testi eklendi (87 geçti / 9 atlandı). Düzeltmeler olmadan 6 yeni test düşüyor.
 
+> **10 Kasım 2026 çalışma zamanı doğrulaması:** Bu incelemede çalıştırılamayan dokuz canlı ODBC testi artık geçiyor. API Docker imajı kuruldu; Compose ağındaki PostgreSQL ve Ollama ile servis bağlantısı, sekiz havuz ve giriş akışı doğrulandı. Güncel kurulum adımları `backend/README.md` içindedir.
+
 Etiketler: **[DB]** = gerçek PostgreSQL'de doğrulandı, **[Kod]** = kod okunarak tespit edildi.
 
 ## Genel değerlendirme

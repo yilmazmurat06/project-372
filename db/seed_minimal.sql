@@ -102,7 +102,7 @@ INSERT INTO approval_rule (rule_id, request_type, step_no, approver_kind, min_am
     (6, 'SOFTWARE', 1, 'PROJECT_LEAD', NULL), (7, 'SOFTWARE', 2, 'ADMIN', NULL), (8, 'SOFTWARE', 3, 'DEPT_HEAD', 1000.00),
     (9, 'VEHICLE', 1, 'PROJECT_LEAD', NULL), (10, 'VEHICLE', 2, 'ADMIN', NULL);
 
--- Yemekhane (menü tarihi bugün: v_today_menu / v_chatbot_menu dolu görünür)
+-- Yemekhane (bugünden itibaren yedi günlük demo takvimi)
 INSERT INTO cafeteria (cafeteria_id, name, location) VALUES
     (1, 'Merkez Yemekhane', 'Ankara, Kat -1'), (2, 'Teknopark Yemekhane', 'ODTÜ Teknokent');
 INSERT INTO dish (dish_id, name, category, calories, is_vegetarian) VALUES
@@ -110,9 +110,13 @@ INSERT INTO dish (dish_id, name, category, calories, is_vegetarian) VALUES
     (3, 'Sebzeli Bulgur Pilavı', 'Yardımcı', 310, TRUE), (4, 'Sütlaç', 'Tatlı', 260, TRUE);
 INSERT INTO allergen (allergen_id, name) VALUES (1, 'Gluten'), (2, 'Süt'), (3, 'Yumurta');
 INSERT INTO dish_allergen (dish_id, allergen_id) VALUES (2, 1), (2, 3), (4, 2);
-INSERT INTO daily_menu (menu_id, cafeteria_id, menu_date, meal_period) VALUES
-    (7001, 1, CURRENT_DATE, 'LUNCH'), (7002, 1, CURRENT_DATE, 'DINNER');
-INSERT INTO menu_item (menu_id, dish_id) VALUES (7001, 1), (7001, 2), (7001, 3), (7001, 4), (7002, 1), (7002, 3);
+INSERT INTO daily_menu (menu_id, cafeteria_id, menu_date, meal_period)
+SELECT 7000 + day_offset * 2 + meal_no, 1, CURRENT_DATE + day_offset, meal_period
+FROM generate_series(0, 6) AS day_offset
+CROSS JOIN (VALUES (1, 'LUNCH'), (2, 'DINNER')) AS meals(meal_no, meal_period);
+INSERT INTO menu_item (menu_id, dish_id)
+SELECT menu_id, unnest(CASE WHEN meal_period = 'LUNCH' THEN ARRAY[1, 2, 3, 4] ELSE ARRAY[1, 3] END)
+FROM daily_menu WHERE menu_id BETWEEN 7001 AND 7014;
 
 -- Sequence'ları açık kimliklerin ötesine taşı
 DO $$

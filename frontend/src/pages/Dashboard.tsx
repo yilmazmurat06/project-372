@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { Empty, ErrorBox, Loading, Page } from "../components/ui";
 import { STATUS_LABEL } from "../format";
 import { useFetch } from "../hooks";
@@ -8,6 +9,7 @@ import type { Dashboard as Data, Status } from "../types";
 const ORDER: Status[] = ["DRAFT", "PENDING", "APPROVED", "REJECTED", "FULFILLED", "CANCELLED"];
 
 export default function Dashboard() {
+  const { canApprove } = useAuth();
   const { data, error, loading, reload } = useFetch(() => api.get<Data>("/dashboard"));
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? "Veri alınamadı."} retry={reload} />;
@@ -31,12 +33,20 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="card">
-          <h2>Onay bekleyen</h2>
-          <p className="big">{waiting}{data.pending_approvals.next_after ? "+" : ""}</p>
-          <Link to="/onaylar">Onay kutusuna git →</Link>
-          <p className="muted">Okunmamış bildirim: {data.unread_notifications}</p>
-        </div>
+        {canApprove || waiting > 0 ? (
+          <div className="card">
+            <h2>Onay bekleyen</h2>
+            <p className="big">{waiting}{data.pending_approvals.next_after ? "+" : ""}</p>
+            <Link to="/onaylar">Onay kutusuna git →</Link>
+            <p className="muted">Okunmamış bildirim: {data.unread_notifications}</p>
+          </div>
+        ) : (
+          <div className="card">
+            <h2>Bildirimlerim</h2>
+            <p className="big">{data.unread_notifications}</p>
+            <p className="muted">Okunmamış bildirim</p>
+          </div>
+        )}
 
         <div className="card">
           <h2>İzin bakiyem</h2>
@@ -59,7 +69,10 @@ export default function Dashboard() {
         </div>
 
         <div className="card">
-          <h2>Bugünün menüsü</h2>
+          <div className="row spread">
+            <h2>Bugünün menüsü</h2>
+            <Link to="/yemekhane">Haftalık takvim →</Link>
+          </div>
           {data.today_menu.length === 0 ? (
             <Empty>Bugün için menü yok.</Empty>
           ) : (

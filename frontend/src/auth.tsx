@@ -8,6 +8,7 @@ interface Auth {
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
   has: (...roles: string[]) => boolean;
+  canApprove: boolean;
 }
 const Ctx = createContext<Auth | null>(null);
 
@@ -33,7 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const has = (...roles: string[]) => !!me && roles.some((r) => me.roles.includes(r));
-  return <Ctx.Provider value={{ me, ready, login, logout, has }}>{children}</Ctx.Provider>;
+  const canApprove = has("PROJECT_LEAD", "DEPT_HEAD", "HR", "FINANCE", "ADMIN");
+  return <Ctx.Provider value={{ me, ready, login, logout, has, canApprove }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): Auth {

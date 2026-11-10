@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import Approvals from "./pages/Approvals";
+import Assistant from "./pages/Assistant";
+import Cafeteria from "./pages/Cafeteria";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import NewRequest from "./pages/NewRequest";
@@ -27,6 +29,8 @@ export default function App() {
             <Route path="talepler/yeni" element={<NewRequest />} />
             <Route path="talepler/:id" element={<RequestDetail />} />
             <Route path="onaylar" element={<Approvals />} />
+            <Route path="yemekhane" element={<Cafeteria />} />
+            <Route path="asistan" element={<Assistant />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -150,7 +150,7 @@ def chat(db, ai, user, session_id, message):
             with db.transaction("chatbot") as tx:
                 sources = tx.all(
                     "SELECT doc_id,chunk_no,title,version,content FROM v_chatbot_policy "
-                    "ORDER BY embedding <=> CAST(? AS vector) LIMIT 5",
+                    "ORDER BY embedding <=> CAST(? AS vector) LIMIT 6",
                     json.dumps(vector),
                 )
             if sources:

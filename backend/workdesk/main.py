@@ -176,6 +176,14 @@ def create_app(settings=None, database=None, ai_client=None):
     def request_detail(request_id: int, user: User = Depends(current_user)):
         with database.transaction() as tx:
             req = workflow.visible_request(tx, user, request_id)
+            pending = tx.one(
+                "SELECT * FROM approval_step WHERE request_id=? AND status='PENDING'", request_id
+            )
+            req["can_decide"] = bool(
+                req["status"] == "PENDING"
+                and pending
+                and workflow.step_authority(tx, user, req, pending)[0]
+            )
             tables = {
                 "LEAVE": "leave_request",
                 "EXPENSE": "expense_request",

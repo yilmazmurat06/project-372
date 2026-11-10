@@ -13,65 +13,74 @@ ve kaynaklı mevzuat sohbeti uygulanmıştır.
 **Veritabanı nesneleri hazırdır:** roller, view'lar, kaynak etkisi fonksiyonu ve bütünlük
 kuralları `../db/` altındadır (kurulum: `../db/README.md`). Canlı DB, rol parolaları
 (`../db/set-role-passwords.sh`), kullanıcı/katalog verisi ve ODBC bağlantısı olmadan
-iş endpoint'leri kullanılamaz; uçtan uca canlı entegrasyon henüz çalıştırılmadı. Ollama yalnızca asistan/embedding
-için gereklidir; masraf akışı AI çağrısı yapmaz. Ayrıntılı arayüz
-ve kabul sınırları: [DB_CONTRACT.md](DB_CONTRACT.md).
+iş endpoint'leri kullanılamaz. Docker Compose üzerindeki PostgreSQL, API ve Ollama ağı ile
+canlı ODBC bağlantıları doğrulanmıştır. Ollama yalnızca asistan/embedding için gereklidir;
+masraf akışı AI çağrısı yapmaz. Ayrıntılı arayüz ve kabul sınırları: [DB_CONTRACT.md](DB_CONTRACT.md).
 
-## Yerel çalıştırma
+## Docker ile çalıştırma (önerilen)
 
-Python 3.12+ gerekir. Komutlar bu dizinde çalıştırılır:
+Docker Desktop ve Docker Compose gerekir. Komutlar bu dizinde çalıştırılır. İlk kurulumda
+`.env` ve `.db-password` hazırlanır; mevcut dosyaların üzerine yazılmamalıdır:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -e '.[test]'
 cp .env.example .env
 python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 # Üretilen değeri .env içinde WORKDESK_JWT_SECRET olarak yazın.
-.venv/bin/uvicorn workdesk.main:app --reload --host 127.0.0.1 --port 8000
+# .db-password içine yalnızca PostgreSQL kurulum parolasını yazın.
 ```
+
+Yerel `db` servisiyle sekiz ODBC bağlantısının her biri ayrı sınırlı runtime rolünü kullanmalı ve
+`SERVER=db;PORT=5432;DATABASE=workdesk` içermelidir. Parola/token/DSN git'e eklenmez. Compose,
+API için Ollama adresini `http://ollama:11434` olarak verir; host portu açmak gerekmez.
+
+```sh
+docker compose --profile local-db up --build -d
+docker compose exec ollama ollama pull qwen2.5:7b
+docker compose exec ollama ollama pull nomic-embed-text
+```
+
+API, sağlıklı DB ve Ollama servislerini bekler. Modeller ilk çalıştırmada indirilir ve `models`
+volume'unda saklanır; fişler `receipts`, veritabanı `database` volume'unda kalıcıdır.
 
 - Swagger: http://127.0.0.1:8000/docs
 - Süreç kontrolü: `GET /health/live` (DB olmadan 200)
 - DB hazırlık kontrolü: `GET /health/ready` (sekiz havuz + nesneler; eksikte 503)
 - OpenAPI: `GET /openapi.json`
+- Servis durumu/logları: `docker compose --profile local-db ps` ve `docker compose logs -f api ollama`
+- Durdurma: `docker compose --profile local-db down` (`-v` verileri siler; kullanmayın)
 
-macOS'ta canlı ODBC için `unixodbc` ve `psqlodbc` kurulmalı; driver adı
-`odbcinst -q -d` ile doğrulanıp bağlantı metnine yazılmalı. Linux Dockerfile
-bu sürücüleri kurar. `.env` içine her servis için ayrı sınırlı bağlantı
-metni yazılır. Parola/token/DSN git'e eklenmez. Veritabanı şeması, roller
-ve örnek hesaplar ilgili ekip üyeleri tarafından hazırlanmalıdır.
-
-## Backend + yerel AI konteynerleri
-
-Aşağıdaki komutlar ileride kurulum yapılacağı zaman içindir; bu güncellemede
-kurulum, model indirme veya servis başlatma yapılmadı.
+`local-db` profili `../db/` altındaki `schema`, `integrity`, `functions`, `views`,
+`indexes_analytics` ve `roles` SQL dosyalarını **yalnızca boş DB volume'unun ilk açılışında**
+sırayla çalıştırır. Mevcut DB'yi migrate etmez ve seed üretmez. Roller parolasız oluşur;
+`/health/ready` için `../db/set-role-passwords.sh` ile parolalar atanmalı ve `.env` içindeki
+sekiz bağlantı metni aynı parolalarla doldurulmalıdır. Küçük demo verisi yalnızca boş veritabanına
+bir kez şu şekilde yüklenebilir:
 
 ```sh
-docker compose up --build -d
-docker compose exec ollama ollama pull qwen2.5:7b
-docker compose exec ollama ollama pull nomic-embed-text
+docker compose cp ../db/seed_minimal.sql db:/tmp/seed_minimal.sql
+docker compose exec db psql -U postgres -d workdesk -X -v ON_ERROR_STOP=1 -f /tmp/seed_minimal.sql
 ```
 
-Varsayılan Compose API ve Ollama içerir; harici DB adresi `.env` ile belirlenir.
-İsteğe bağlı `local-db` profili PostgreSQL 16 + pgvector içerir. Kullanmak için
-önce `.db-password` dosyasına yalnızca DB kurulum parolası yazılmalıdır.
-Bu dosya git ve Docker build kapsamı dışındadır; secret yalnızca DB'ye bağlanır,
-API'ye aktarılmaz. Ardından `docker compose --profile local-db up --build -d`
-kullanılır. API'nin servis DSN'lerinde `SERVER=db` ve her havuzun ayrı runtime
-hesabı belirtilmelidir. Yerel imaj TLS yapılandırmaz; TLS zorunlu DSN kullanımı
-ayrıca sertifika yapılandırması gerektirir.
+Harici PostgreSQL kullanılıyorsa profil olmadan `docker compose up --build -d` çalıştırılır ve
+DSN'lerde `db` yerine harici sunucu/port ile gerekiyorsa TLS ayarları kullanılır. Yerel Compose DB
+imajı TLS yapılandırmaz. Ollama yalnızca BEM Asistan ve mevzuat embedding çağrılarını alır;
+cloud model etiketleri kullanılmamalıdır. Fişler JPEG, PNG veya PDF olarak saklanır ve yetkili
+insan onaylayıcı tarafından incelenir; fiş worker'ı veya görsel model gerekmez.
 
-Profil `../db/` altındaki `schema`, `integrity`, `functions`, `views`, `indexes_analytics` ve
-`roles` SQL dosyalarını salt okunur bağlar ve **yalnızca boş DB volume'unun ilk açılışında**
-sırayla çalıştırır. Mevcut DB'yi migrate etmez ve seed üretmez. Roller parolasız oluşur;
-`/health/ready` için `../db/set-role-passwords.sh` ile parolalar atanmalı ve `.env`
-içindeki sekiz bağlantı metni bu parolalarla doldurulmalıdır.
-Docker yapılandırması statik test edilir; canlı container kurulumu doğrulanmadı.
+## Host üzerinde backend geliştirme (opsiyonel)
 
-Fişler JPEG, PNG veya PDF olarak saklanır ve yetkili insan onaylayıcı tarafından
-incelenir. Fiş worker'ı veya görsel model gerekmiyor. Ollama yalnızca yerel
-BEM Asistan ve mevzuat embedding çağrılarını alır; model/URL sunucu ayarıdır.
-Cloud model etiketleri kullanılmamalıdır.
+Python 3.12+ ile test veya hot-reload için:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -e '.[test]'
+.venv/bin/uvicorn workdesk.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+macOS'ta `unixodbc` ve `psqlodbc` kurulmalıdır. `.env` Docker ağına göre dağıtıldığından hostta
+çalışan süreç için sekiz DSN'de `SERVER=localhost` kullanılmalıdır. Hostta çalışan Ollama için
+`WORKDESK_OLLAMA_URL=http://127.0.0.1:11434` gerekir; Docker Ollama'yı kullanmak yerine önerilen
+yöntem API'yi de Docker'da çalıştırmaktır.
 
 ## API kullanım sırası
 
@@ -142,7 +151,8 @@ transaction'da yazılır. Şema gereği embedding boyutu 768'dir.
 gerçek şirket politikası veya hukuki tavsiye değildir. Her dosya ayrı
 belge olarak yüklenebilir. `POST /chat/sessions`, ardından
 `POST /chat/sessions/{id}/messages` (`{"message":"Yurt dışı yemek limiti ne?"}`)
-ile sohbet edilir. Kaynaklarda doc_id/chunk_no/title/version döner;
+ile sohbet edilir. Vektör aramasında en yakın altı parça aday olarak kullanılır; yanıtta en fazla
+beş kaynak gösterilir. Kaynaklarda doc_id/chunk_no/title/version döner;
 `GET /policies/{doc_id}` kaynak metnini gösterir. Model SQL üretemez.
 Kişisel izin/masraf sorgulama asistan kapsamına eklenmemiştir.
 
@@ -170,15 +180,16 @@ commit/rollback/havuz temizliği ve AI hata davranışını kapsar. Canlı DB
 testleri ayrı işaretlidir; çalıştırılmadan PostgreSQL/GRANT/eşzamanlılık
 doğrulaması yapılmış sayılmaz.
 
-Geliştirme ortamında Python 3.14 üzerinde test edildi; dağıtım Dockerfile'ı
-planla uyumlu Python 3.12 kullanır. Docker daemon ve unixODBC bu makinede
-hazır olmadığından Docker build, gerçek ODBC ve model inference bu çalışmada
-doğrulanamamıştır. Canlı bağlantı bilgileri sağlanmamıştır.
+Geliştirme testleri Python 3.14, dağıtım imajı planla uyumlu Python 3.12 kullanır.
+Docker imajı unixODBC ve PostgreSQL ODBC sürücüsünü kurar.
 
-30 Ekim 2026 son doğrulaması: **79 test geçti, 9 canlı DB testi atlandı**;
-Ruff temiz. Bu tamamlamada paket/sürücü/model kurulumu veya servis başlatma
-yapılmadı; mevcut sanal ortam kullanıldı. TestClient bağımlılığında httpx
-kullanımı için bir deprecation uyarısı var; test başarısızlığı yok.
+10 Kasım 2026 doğrulaması: **88 birim testi ve 9 canlı PostgreSQL/ODBC entegrasyon
+testi geçti**; Ruff temiz. Docker Compose ile API, PostgreSQL ve Ollama başlatıldı;
+`/health/ready` üzerinden sekiz Docker ODBC havuzu ve gerekli DB nesneleri doğrulandı.
+API konteynerinden Ollama `nomic-embed-text` çağrısıyla gerçek, sıfır olmayan 768 boyutlu
+embedding ve `qwen2.5:7b` ile şema doğrulamalı gerçek model yanıtı da doğrulandı. TestClient
+bağımlılığında httpx kullanımı için bir deprecation uyarısı var; test
+başarısızlığı yok.
 
 `tests/sqlite_support.py` yalnızca testlerde standart kütüphanenin bellek içi
 SQLite'ını kullanır; uygulamaya SQLite modu eklemez. Mevcut şema dosyasını
@@ -198,11 +209,11 @@ yazma/rollback senaryolarını çalıştırır. Emre'nin kaynak dosyasını değ
 | ADMIN araç/yazılım yetkisi ve onay kuralı | Assets havuzu, ADMIN adımı; IT kuralı ve finans ödeme reddedilir |
 | İzin hakkı ve avans | Kesirli/sınır dışı giriş reddedilir; −5 kalan bakiye sunulur, bu sınırı bozan hak azaltımı geri alınır |
 
-Ollama, pgvector sıralaması, servis view'ları ve kaynak etkisi fonksiyonu
-bu senaryolarda test dublörleriyle temsil edilir. Gerçek izin bakiyesi
-değişimi, araç çakışması, lisans oluşturma, PostgreSQL satır kilitleri,
-ODBC ve GRANT sınırları doğrulanmış **değildir**. Bu sınırlar yalnızca
-canlı PostgreSQL entegrasyonu tamamlandığında doğrulanabilir.
+Birim testlerinde Ollama, pgvector sıralaması, servis view'ları ve kaynak etkisi
+fonksiyonu test dublörleriyle temsil edilir. Canlı ODBC bağlantısı, rol kimliği ve
+bazı GRANT sınırları ayrı işaretli dokuz entegrasyon testiyle doğrulanır. Gerçek izin
+bakiyesi değişimi, araç çakışması, lisans oluşturma ve PostgreSQL satır kilitlerinin
+kapsamı için `../db/README.md` altındaki veritabanı testleri esas alınmalıdır.
 
 Uygulama referansları: [FastAPI JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/),
 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md).

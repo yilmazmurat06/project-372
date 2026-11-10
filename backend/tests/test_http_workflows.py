@@ -105,6 +105,8 @@ def test_expense_http_lifecycle_without_ai_dependency(system):
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "PENDING"
     assert client.get("/approvals", headers=tokens[20]).json()["items"][0]["request_id"] == key
+    assert client.get(f"/requests/{key}", headers=tokens[10]).json()["can_decide"] is False
+    assert client.get(f"/requests/{key}", headers=tokens[20]).json()["can_decide"] is True
     assert (
         client.post(
             f"/requests/{key}/decision", headers=tokens[10], json={"decision": "APPROVED"}

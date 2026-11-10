@@ -115,7 +115,7 @@ export default function RequestDetail() {
         )}
       </div>
 
-      {params.get("karar") && !mine && data.status === "PENDING" && pendingStep && (
+      {params.get("karar") && data.can_decide && !mine && data.status === "PENDING" && pendingStep && (
         <div className="card">
           <h2>Karar ver</h2>
           {data.request_type === "VEHICLE" && (

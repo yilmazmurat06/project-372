@@ -1,8 +1,7 @@
 """Bağlantı ve üretim ayarları.
 
-Varsayılanlar Ata'nın yerel kurulumuna göredir: Docker'daki PostgreSQL,
-Windows tarafında 127.0.0.1:15432 portundan açılır (backend/compose.override.yaml).
-Hepsi ortam değişkenleriyle değiştirilebilir.
+Varsayılanlar Docker Compose'daki PostgreSQL'in host tarafında açılan
+127.0.0.1:5432 adresine göredir. Hepsi ortam değişkenleriyle değiştirilebilir.
 """
 
 import os
@@ -26,7 +25,7 @@ def _read_password() -> str:
 @dataclass(frozen=True)
 class Settings:
     host: str = field(default_factory=lambda: os.environ.get("PGHOST", "127.0.0.1"))
-    port: int = field(default_factory=lambda: int(os.environ.get("PGPORT", "15432")))
+    port: int = field(default_factory=lambda: int(os.environ.get("PGPORT", "5432")))
     dbname: str = field(default_factory=lambda: os.environ.get("PGDATABASE", "workdesk"))
     user: str = field(default_factory=lambda: os.environ.get("PGUSER", "postgres"))
 

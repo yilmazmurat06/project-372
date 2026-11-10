@@ -15,7 +15,7 @@ pip install -r requirements.txt
 ## Çalıştırma
 
 Veritabanı: `backend/compose.yaml` içindeki `db` servisi (seed **yüklenmemiş**, boş). Bağlantı varsayılanları:
-`127.0.0.1:15432`, `workdesk`, `postgres`, parola `backend/.db-password`. Değiştirmek için `PGHOST`, `PGPORT`,
+`127.0.0.1:5432`, `workdesk`, `postgres`, parola `backend/.db-password`. Değiştirmek için `PGHOST`, `PGPORT`,
 `PGDATABASE`, `PGUSER`, `PGPASSWORD` ortam değişkenleri kullanılır.
 
 ```powershell
