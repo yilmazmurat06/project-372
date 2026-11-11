@@ -3,6 +3,9 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { errorText } from "../hooks";
 import { ErrorBox, Field } from "../components/ui";
+import ShinyText from "../components/bits/ShinyText";
+import SoftAurora from "../components/bits/SoftAurora";
+import { ThemeToggle, useTheme } from "../theme";
 
 const DEMO = [
   ["ayse.demir", "Departman başkanı"],
@@ -16,6 +19,7 @@ const DEMO = [
 
 export default function Login() {
   const { me, login } = useAuth();
+  const { resolved, palette } = useTheme();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +41,13 @@ export default function Login() {
 
   return (
     <div className="login">
-      <form className="card" onSubmit={submit}>
-        <h1>WorkDesk</h1>
+      <div className="login-bg" aria-hidden="true">
+        <SoftAurora key={resolved} lightMode={resolved === "light"} color1={palette.aurora[0]} color2={palette.aurora[1]} speed={0.4} brightness={resolved === "light" ? 0.9 : 1} />
+      </div>
+      <form className="card glass" onSubmit={submit}>
+        <h1 className="logo">
+          <ShinyText text="WorkDesk" color={palette.text} shineColor={palette.accent} speed={3} />
+        </h1>
         <p className="muted">Şirket içi talep ve onay platformu</p>
         <Field label="Kullanıcı adı">
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" required />
@@ -64,6 +73,7 @@ export default function Login() {
             ))}
           </ul>
         </details>
+        <ThemeToggle />
       </form>
     </div>
   );

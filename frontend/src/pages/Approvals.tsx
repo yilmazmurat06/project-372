@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { Empty, ErrorBox, Loading, Page, TypeTag } from "../components/ui";
+import { Card, Empty, ErrorBox, Loading, Page, TypeTag } from "../components/ui";
 import { PRIORITY_LABEL, STEP_LABEL, fmtDateTime } from "../format";
 import { useFetch } from "../hooks";
 import type { RequestRow } from "../types";
@@ -17,8 +17,8 @@ export default function Approvals() {
       {inbox.error ? <ErrorBox message={inbox.error} retry={inbox.reload} /> : inbox.loading && !inbox.data ? <Loading /> : inbox.data!.items.length === 0 ? (
         <Empty>Onayını bekleyen talep yok.</Empty>
       ) : (
-        <div className="card flush">
-          <table className="hover">
+        <Card className="flush">
+          <div className="scroll"><table className="hover">
             <thead><tr><th>No</th><th>Başlık</th><th>Tür</th><th>Öncelik</th><th>Adım</th><th>Tarih</th><th /></tr></thead>
             <tbody>
               {inbox.data!.items.map((r) => (
@@ -29,8 +29,8 @@ export default function Approvals() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </table></div>
+        </Card>
       )}
       {inbox.data?.next_after && <p className="muted">İlk 100 talep gösteriliyor.</p>}
 
@@ -38,8 +38,8 @@ export default function Approvals() {
       {history.error ? <ErrorBox message={history.error} retry={history.reload} /> : history.loading && !history.data ? <Loading /> : history.data!.length === 0 ? (
         <Empty>Henüz karar vermedin.</Empty>
       ) : (
-        <div className="card flush">
-          <table>
+        <Card className="flush">
+          <div className="scroll"><table>
             <thead><tr><th>No</th><th>Başlık</th><th>Tür</th><th>Karar</th><th>Not</th><th>Tarih</th></tr></thead>
             <tbody>
               {history.data!.map((h) => (
@@ -51,8 +51,8 @@ export default function Approvals() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </table></div>
+        </Card>
       )}
     </Page>
   );

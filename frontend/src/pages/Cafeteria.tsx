@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { Empty, ErrorBox, Loading, Page } from "../components/ui";
+import { Card, Empty, ErrorBox, Loading, Page } from "../components/ui";
 import { fmtDate } from "../format";
 import { useFetch } from "../hooks";
 import type { MenuRow } from "../types";
@@ -38,7 +38,7 @@ export default function Cafeteria() {
           {days.map((day) => {
             const rows = data?.filter((row) => row.menu_date === day) ?? [];
             return (
-              <article className="card menu-day" key={day}>
+              <Card className="menu-day" key={day}>
                 <h2>{fmtDate(day)}</h2>
                 {rows.length === 0 ? <Empty>Menü girilmemiş.</Empty> : (
                   <>
@@ -46,7 +46,7 @@ export default function Cafeteria() {
                     <Meal title="Akşam" rows={rows.filter((row) => row.meal_period === "DINNER")} />
                   </>
                 )}
-              </article>
+              </Card>
             );
           })}
         </div>

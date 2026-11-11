@@ -1,7 +1,8 @@
 import { Fragment, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { ErrorBox, Field, Loading, Page, StatusBadge, TypeTag } from "../components/ui";
+import { Card, ErrorBox, Field, HoldToConfirm, Loading, Page, StatusBadge, TypeTag } from "../components/ui";
+import { useToast } from "../toast";
 import { useAuth } from "../auth";
 import { PRIORITY_LABEL, STEP_LABEL, fmtBytes, fmtDate, fmtDateTime, fmtMoney } from "../format";
 import { errorText, useFetch } from "../hooks";
@@ -20,6 +21,7 @@ export default function RequestDetail() {
   const id = Number(useParams().id);
   const [params] = useSearchParams();
   const { me } = useAuth();
+  const toast = useToast();
   const { data, error, loading, reload } = useFetch(() => api.get<Detail>(`/requests/${id}`), [id]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -31,20 +33,25 @@ export default function RequestDetail() {
   if (error || !data) return <ErrorBox message={error ?? "Talep alınamadı."} retry={reload} />;
 
   const mine = data.requester_id === me?.employee_id;
-  const act = async (fn: () => Promise<unknown>) => {
+  const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
     setProblem(null);
     try {
       await fn();
+      toast.success(done);
       reload();
     } catch (e) {
       setProblem(errorText(e));
+      toast.error("İşlem tamamlanamadı", errorText(e));
     } finally {
       setBusy(false);
     }
   };
   const decide = (decision: "APPROVED" | "REJECTED") =>
-    act(() => api.post(`/requests/${id}/decision`, { decision, comment: comment.trim() || null, vehicle_id: vehicleId ? Number(vehicleId) : null }));
+    act(
+      () => api.post(`/requests/${id}/decision`, { decision, comment: comment.trim() || null, vehicle_id: vehicleId ? Number(vehicleId) : null }),
+      decision === "APPROVED" ? "Talep onaylandı" : "Talep reddedildi",
+    );
 
   const openReceipt = async (fileId: number) => {
     try {
@@ -58,13 +65,13 @@ export default function RequestDetail() {
   return (
     <Page title={`#${data.request_id} · ${data.title}`} actions={<Link to="/talepler">← Taleplerim</Link>}>
       {problem && <ErrorBox message={problem} />}
-      <div className="card">
+      <Card>
         <div className="row spread">
           <div className="row"><TypeTag type={data.request_type} /><StatusBadge status={data.status} /><span className="muted">Öncelik: {PRIORITY_LABEL[data.priority]}</span></div>
           <div className="row">
-            {mine && data.status === "DRAFT" && <button className="primary" disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/submit`))}>Onaya gönder</button>}
+            {mine && data.status === "DRAFT" && <button className="primary" disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/submit`), "Talep onaya gönderildi")}>Onaya gönder</button>}
             {mine && (data.status === "DRAFT" || data.status === "PENDING") && (
-              <button disabled={busy} onClick={() => confirm("Talep iptal edilsin mi?") && act(() => api.post(`/requests/${id}/cancel`))}>İptal et</button>
+              <HoldToConfirm disabled={busy} onConfirm={() => act(() => api.post(`/requests/${id}/cancel`), "Talep iptal edildi")}>İptal için basılı tut</HoldToConfirm>
             )}
           </div>
         </div>
@@ -76,12 +83,12 @@ export default function RequestDetail() {
             <Fragment key={k}><dt>{LABELS[k] ?? k}</dt><dd>{show(k, v)}</dd></Fragment>
           ))}
         </dl>
-      </div>
+      </Card>
 
       {data.items && (
-        <div className="card flush">
+        <Card className="flush">
           <h2 className="pad">Masraf kalemleri</h2>
-          <table>
+          <div className="scroll"><table>
             <thead><tr><th>#</th><th>Tarih</th><th>İşyeri</th><th>Açıklama</th><th className="num">Tutar</th><th>Fiş</th></tr></thead>
             <tbody>
               {data.items.map((i) => {
@@ -95,11 +102,11 @@ export default function RequestDetail() {
                 );
               })}
             </tbody>
-          </table>
-        </div>
+          </table></div>
+        </Card>
       )}
 
-      <div className="card">
+      <Card>
         <h2>Onay adımları</h2>
         {data.steps.length === 0 ? <p className="muted">Talep henüz onaya gönderilmedi.</p> : (
           <ol className="steps">
@@ -113,10 +120,10 @@ export default function RequestDetail() {
             ))}
           </ol>
         )}
-      </div>
+      </Card>
 
       {params.get("karar") && data.can_decide && !mine && data.status === "PENDING" && pendingStep && (
-        <div className="card">
+        <Card>
           <h2>Karar ver</h2>
           {data.request_type === "VEHICLE" && (
             <Field label="Araç ataması" hint="Araç adımında son onaylayıcı boşta bir araç seçer.">
@@ -129,9 +136,9 @@ export default function RequestDetail() {
           <Field label="Yorum (isteğe bağlı)"><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
           <div className="row">
             <button className="primary" disabled={busy} onClick={() => decide("APPROVED")}>Onayla</button>
-            <button className="danger" disabled={busy} onClick={() => decide("REJECTED")}>Reddet</button>
+            <HoldToConfirm disabled={busy} onConfirm={() => decide("REJECTED")}>Reddetmek için basılı tut</HoldToConfirm>
           </div>
-        </div>
+        </Card>
       )}
     </Page>
   );

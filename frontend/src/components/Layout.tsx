@@ -1,8 +1,9 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { ROLE_LABEL } from "../format";
 import { useFetch } from "../hooks";
+import { ThemeToggle } from "../theme";
 import type { RequestRow } from "../types";
 
 export default function Layout() {
@@ -19,7 +20,7 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand">WorkDesk</div>
+        <Link to="/" className="brand" aria-label="WorkDesk ana sayfa">WorkDesk</Link>
         <nav>
           {links.map(([to, label]) => (
             <NavLink key={to} to={to} end={to === "/" || to === "/talepler"}>
@@ -30,6 +31,7 @@ export default function Layout() {
         <div className="who">
           <div>Çalışan #{me?.employee_id}</div>
           <small className="muted">{me?.roles.map((r) => ROLE_LABEL[r] ?? r).join(" · ")}</small>
+          <ThemeToggle />
           <button className="link" onClick={logout}>
             Çıkış yap
           </button>

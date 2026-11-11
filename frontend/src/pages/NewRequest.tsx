@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { ErrorBox, Field, Loading, Page } from "../components/ui";
+import RubberSegment from "../components/bits/RubberSegment";
+import { Card, ErrorBox, Field, Loading, Page } from "../components/ui";
+import { useToast } from "../toast";
 import { TYPE_LABEL, fmtBytes, inclusiveDays } from "../format";
 import { errorText, useFetch } from "../hooks";
 import type { Category, Currency, LeaveType, Product, RequestRow, RequestType } from "../types";
@@ -12,6 +14,7 @@ const blankItem = (): Item => ({ category_id: "", spent_on: "", merchant: "", am
 
 export default function NewRequest() {
   const nav = useNavigate();
+  const toast = useToast();
   const catalogs = useFetch(async () => {
     const [leave, category, currency, product] = await Promise.all([
       api.get<LeaveType[]>("/catalogs/leave_type"), api.get<Category[]>("/catalogs/expense_category"),
@@ -20,7 +23,9 @@ export default function NewRequest() {
     return { leave, category, currency, product };
   });
 
-  const [type, setType] = useState<RequestType>("LEAVE");
+  const [params] = useSearchParams();
+  const initial = params.get("tur");
+  const [type, setType] = useState<RequestType>(initial && initial in TYPE_LABEL ? (initial as RequestType) : "LEAVE");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("NORMAL");
@@ -58,6 +63,9 @@ export default function NewRequest() {
   const save = async (e: FormEvent, submit: boolean) => {
     e.preventDefault();
     setError(null);
+    // "Taslak olarak kaydet" submit düğmesi değil; tarayıcının zorunlu alan uyarısını elle tetikliyoruz.
+    const form = (e.currentTarget as HTMLElement).closest("form");
+    if (form && !form.reportValidity()) return;
     for (const it of type === "EXPENSE" ? items : []) {
       if (it.file && it.file.size > MAX_RECEIPT) return setError(`"${it.file.name}" ${fmtBytes(it.file.size)}; fiş en fazla 10 MiB olabilir.`);
     }
@@ -76,6 +84,7 @@ export default function NewRequest() {
         }
       }
       if (submit) await api.post(`/requests/${created.request_id}/submit`);
+      toast.success(submit ? "Talep onaya gönderildi" : "Taslak kaydedildi", `#${created.request_id} · ${title}`);
       nav(`/talepler/${created.request_id}`);
     } catch (err) {
       // Taslak oluştuysa kullanıcı onu Taleplerim'den açıp tamamlayabilir; yinelenen taslak açmamak için bilgi veriyoruz.
@@ -87,11 +96,20 @@ export default function NewRequest() {
 
   return (
     <Page title="Yeni talep">
-      <form className="card form" onSubmit={(e) => save(e, true)}>
-        <div className="seg" role="tablist">
-          {(Object.keys(TYPE_LABEL) as RequestType[]).map((t) => (
-            <button type="button" key={t} role="tab" aria-selected={type === t} className={type === t ? "on" : ""} onClick={() => setType(t)}>{TYPE_LABEL[t]}</button>
-          ))}
+      <Card className="form">
+      <form onSubmit={(e) => save(e, true)}>
+        <div className="seg-wrap">
+          <RubberSegment
+            aria-label="Talep türü"
+            items={(Object.keys(TYPE_LABEL) as RequestType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+            value={type}
+            onChange={(v) => setType(v as RequestType)}
+            trackColor="var(--surface-2)"
+            thumbColor="var(--accent)"
+            textColor="var(--muted)"
+            activeTextColor="var(--accent-text)"
+            radius={10}
+          />
         </div>
 
         <Field label="Başlık"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150} required /></Field>
@@ -184,6 +202,7 @@ export default function NewRequest() {
           <button type="button" disabled={busy} onClick={(e) => save(e, false)}>Taslak olarak kaydet</button>
         </div>
       </form>
+      </Card>
     </Page>
   );
 }

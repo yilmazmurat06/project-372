@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
-import { Empty, ErrorBox, Loading, Page } from "../components/ui";
+import { Card, Empty, ErrorBox, Loading, Page } from "../components/ui";
 import { fmtDateTime } from "../format";
 import { errorText, useFetch } from "../hooks";
 import type { ChatMessage, ChatSession, PolicyChunk } from "../types";
@@ -75,7 +75,7 @@ export default function Assistant() {
       <p className="muted">Yemek menüsünü ve kaynaklı şirket mevzuatını sorabilirsin. Yanıtlar demo verilerine dayanır.</p>
       {problem && <ErrorBox message={problem} />}
       <div className="chat-layout">
-        <aside className="card chat-sessions">
+        <Card className="chat-sessions" role="complementary" aria-label="Sohbetlerim">
           <h2>Sohbetlerim</h2>
           {sessions.error ? <ErrorBox message={sessions.error} retry={sessions.reload} /> : sessions.loading && !sessions.data ? <Loading /> : sessions.data?.length === 0 ? (
             <Empty>Henüz sohbet yok.</Empty>
@@ -93,9 +93,9 @@ export default function Assistant() {
               ))}
             </div>
           )}
-        </aside>
+        </Card>
 
-        <div className="card chat-panel">
+        <Card className="chat-panel">
           <div className="chat-messages" aria-live="polite">
             {history.error ? <ErrorBox message={history.error} retry={history.reload} /> : history.loading && !history.data?.length ? <Loading /> : history.data?.length === 0 ? (
               <Empty>İlk sorunu yazarak sohbeti başlat.</Empty>
@@ -134,17 +134,17 @@ export default function Assistant() {
             />
             <button className="primary" disabled={busy || !message.trim()}>{busy ? "Gönderiliyor…" : "Gönder"}</button>
           </form>
-        </div>
+        </Card>
       </div>
 
       {policy && (
-        <div className="card policy-source">
+        <Card className="policy-source">
           <div className="row spread">
             <h2>{policy[0]?.title} · v{policy[0]?.version}</h2>
             <button className="link" onClick={() => setPolicy(null)}>Kapat</button>
           </div>
           {policy.map((chunk) => <p key={chunk.chunk_no}>{chunk.content}</p>)}
-        </div>
+        </Card>
       )}
     </Page>
   );

@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { Empty, ErrorBox, Loading, Page, StatusBadge, TypeTag } from "../components/ui";
+import { Card, Empty, ErrorBox, Loading, Page, StatusBadge, TypeTag } from "../components/ui";
 import { PRIORITY_LABEL, STATUS_LABEL, TYPE_LABEL, fmtDateTime } from "../format";
 import { useFetch } from "../hooks";
 import type { RequestRow } from "../types";
@@ -41,8 +41,8 @@ export default function Requests() {
       {error ? <ErrorBox message={error} retry={reload} /> : loading && !data ? <Loading /> : rows.length === 0 ? (
         <Empty>Bu filtreyle talep yok.</Empty>
       ) : (
-        <div className="card flush">
-          <table className="hover">
+        <Card className="flush">
+          <div className="scroll"><table className="hover">
             <thead><tr><th>No</th><th>Başlık</th><th>Tür</th><th>Öncelik</th><th>Durum</th><th>Oluşturma</th></tr></thead>
             <tbody>
               {rows.map((r) => (
@@ -56,8 +56,8 @@ export default function Requests() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </table></div>
+        </Card>
       )}
       <div className="row pager">
         <button disabled={page === 0} onClick={() => set("sayfa", String(page - 1))}>← Önceki</button>

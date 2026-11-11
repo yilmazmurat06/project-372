@@ -38,3 +38,13 @@ Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host po
 | `/asistan` | BEM Asistan: sohbetler, menü soruları, kaynaklı mevzuat yanıtları ve kaynak metin görüntüleme |
 
 Sıradaki: izinlerim, araç takvimi, lisanslar, vekâlet, raporlar, finans/yönetim.
+
+## Arayüz bileşenleri ve tema
+
+- `src/components/bits/`: [React Bits](https://reactbits.dev) bileşenleri (MIT + Commons Clause, telif satırı dosyalarda).
+  TS + düz CSS varyantı kopyalandı; Tailwind/shadcn gerekmez. MagicBento'nun demo görselleri ve `@hugeicons` bağımlılığı çıkarıldı.
+  - `MagicBento` → ana sayfa (`components/Bento.tsx` sarmalayıcısıyla), `CountUp` → sayılar, `SoftAurora` + `ShinyText` → giriş ekranı.
+  - `SpotlightCard` → bütün sayfalardaki ortak kart (`Card`, `components/ui.tsx`), `LatticeLoader` → yükleniyor göstergesi,
+    `RubberSegment` → talep türü seçici, `HoldButton` → iptal/ret için basılı tutarak onay, `SwipeToast` → başarı/hata bildirimi (`toast.tsx`).
+- Tema: `src/theme.tsx` + `styles.css` jetonları. Açık ve koyu tema aynı yapıyı ve vurgu tonunu paylaşır; menüdeki
+  "Tema" düğmesi sistem → açık → koyu arasında geçiş yapar. Hareket azaltma (`prefers-reduced-motion`) ayarına uyulur.
