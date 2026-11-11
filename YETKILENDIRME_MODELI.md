@@ -86,6 +86,8 @@ FastAPI tarafında sorumluluklar:
 |---|---|
 | Talep görüntüleme / fiş indirme | Sahibi, atanmış onaylayıcı/geçerli vekil veya ilgili işlem için yetkili servis kullanıcısı olması |
 | Talep düzenleme | Sahibi olması ve ilk sürümde DRAFT durumunda bulunması |
+| Onaylı izin iptali | Talep sahibi yalnızca başlangıç gününden önce iptal eder; tarih DB `CURRENT_DATE` ile karşılaştırılır |
+| İK izin düzeltmesi | Ayrı yönetim ucu, güncel HR rolü, başka çalışana ait APPROVED izin ve zorunlu gerekçe; gerçek aktör audit'e, bildirim talep sahibine yazılır |
 | Onay verme | Adımın PENDING olması; atanmış kişi, atanmış rolün güncel üyesi veya kişisel atama için geçerli vekil olması; kendi talebi olmaması |
 | Departman raporu | DEPT_HEAD için `department.head_employee_id` ile doğrulanan departman filtresi; istemcinin serbest departman seçimine güvenilmez |
 | Ödeme | FINANCE izni; EXPENSE türü, APPROVED durum, henüz ödeme bulunmaması |

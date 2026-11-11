@@ -1,7 +1,8 @@
 # BIL372 Veritabanı Projesi: Şirket İçi Talep ve Onay Paneli
 
 > Çalışma adı: **WorkDesk**. İsim sonra değişebilir.
-> Belgenin durumu: taslak (14 Ekim 2026). Kararlar netleştikçe güncellenecek.
+> Tasarım başlangıcı: 14 Ekim 2026. Uygulama durumu 11 Kasım 2026 tarihinde kod ve testlerle karşılaştırıldı.
+> Güncel Murat kapsamı ve doğrulama sınırları: [Teknik katkı raporu](backend/REPORT.md). İşaretli uygulama maddeleri kodun mevcut olduğunu gösterir; teslim veya bu oturumda canlı doğrulama anlamına gelmez.
 
 **Grup üyeleri ve sorumluluk alanları**
 
@@ -512,45 +513,48 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [x] Ek özellikler: döviz, vekâlet, BEM Asistan
 - [x] Kapsam: v1'de dört talep türü (izin, masraf, araç, yazılım), her biri tek bir alt tür tablosuyla
 - [ ] Hocaya sorulacak: miniworld çerçevesi (B2E ürün)
-- [ ] Repo yapısı: `/docs`, `/db`, `/backend`, `/frontend`, `/data-gen`
+- [x] Repo yapısı: `/docs`, `/db`, `/backend`, `/frontend`, `/data-gen`
 
 ### Faz 1: Kavramsal ve Mantıksal Tasarım → **ARA RAPOR** (15–20 Ekim) · Ortak (madde başına sorumlu belirtilmiştir)
-- [ ] Gereksinim analizi metni (§2, §3) · **Murat** (yazım), Ata (ekran/menü gereksinimleri), Emre (gözden geçirme)
+- [x] Gereksinim analizi metni (§2, §3) · **Murat** (yazım), Ata (ekran/menü gereksinimleri), Emre (gözden geçirme)
 - [x] EER diyagramı (`docs/eer.png`, `docs/diagram/build_eer.py`): superclass/subclass, weak entity, recursive ve ternary ilişkiler · **Emre**
 - [ ] EER'den ilişkisel şemaya geçiş ve şema diyagramı · **Emre**
 - [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre** (tablo bazında), Murat (gözden geçirme)
 - [ ] Tablo, anahtar ve kısıt listesi (§5) · **Emre**
-- [ ] Menü ve fonksiyon listesi (§8.2) · **Ata** (menü/ekranlar), Murat (API fonksiyonları)
+- [ ] Menü ve fonksiyon listesi (§8.2) (Murat API listesi: `backend/README.md`, `backend/REPORT.md` ve `/openapi.json` hazır; ortak ekran listesinin son okuması bekliyor) · **Ata** (menü/ekranlar), Murat (API fonksiyonları)
 - [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (30 Ekim'de PostgreSQL 16 + pgvector üzerinde çalıştırılıp doğrulandı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir · **Emre**
+- [x] Ara rapor PDF derlemesi: `output/pdf/ARA_RAPOR.pdf` (teslim teyidi değildir)
 - [ ] **Ara rapor PDF teslimi: 20 Ekim 23:59** · derleme ve teslim: **Murat**, son okuma: hepsi
 
 ### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata, Docker ortamı: Murat)
 - [x] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint · `integrity.sql` ile tablolar arası kurallar (`db/README.md`)
-- [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 242 SQL + 10 eşzamanlılık kontrolü
+- [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 254 SQL + 10 eşzamanlılık kontrolü
 - [x] `views.sql` (10 view)
 - [ ] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları) · **Ata** (Emre veri dağılımlarını ve kısıt kurallarını verir)
-- [ ] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum · **Murat**
+- [x] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum · **Murat**
 
 ### Faz 3: Backend (REST API) (27 Ekim – 14 Kasım) · Sorumlu: Murat
-- [ ] FastAPI iskeleti, `db` modülü (pyodbc bağlantı havuzu ve transaction yardımcısı), kimlik doğrulama (JWT)
-- [ ] Talep oluşturma ve onay akışı servisleri (transaction'lar, §8.3)
-- [ ] İzin, araç, lisans, masraf, yemekhane ve rapor endpoint'leri
-- [ ] Merkezi izin/policy katmanı ve servis bazlı bağlantı havuzları
-- [ ] Transaction/rollback, sahiplik, vekâlet, rol iptali ve DB erişim sınırları için entegrasyon testleri
+- [x] FastAPI iskeleti, `db` modülü (pyodbc bağlantı havuzu ve transaction yardımcısı), kimlik doğrulama (JWT)
+- [x] Talep oluşturma ve onay akışı servisleri (transaction'lar, §8.3)
+- [x] İzin, araç, lisans, masraf, yemekhane ve rapor endpoint'leri
+- [x] Merkezi izin/policy katmanı ve servis bazlı bağlantı havuzları
+- [x] Transaction/rollback, sahiplik, vekâlet, rol iptali ve DB erişim sınırları için entegrasyon testleri
+
+> 11 Kasım canlı kontrolü: Docker başlatıldı; 126 backend testi (9 canlı ODBC dahil), 254 SQL, 10 eşzamanlılık ve 37 canlı HTTP kontrolü geçti. Ruff temiz. Yeni izin/İK kuralı, gerçek aktör denetim kaydı ve bakiye iadesi doğrulandı. Tam Compose kurulum betiği ve gerçek Ollama çağrısı bu takip çalışmasında yeniden sınanmadı.
 
 ### Faz 4: Frontend (5 – 24 Kasım) · Sorumlu: Ata
-- [ ] Giriş ve rol bazlı menü
-- [ ] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu
+- [x] Giriş ve rol bazlı menü
+- [x] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu
 - [ ] İzin, Araç, Lisans, Yemekhane, Vekâlet ekranları
-- [ ] BEM Asistan sohbet ekranı
+- [x] BEM Asistan sohbet ekranı
 - [ ] Raporlar ekranı (grafiklerle) · **Ata** (Emre sorgu/view çıktılarını sağlar)
 - [ ] Yönetim (CRUD) ekranları
 
 ### Faz 4b: AI Özellikleri (10 – 26 Kasım) · Sorumlu: Murat
-- [ ] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, embedding)
-- [ ] Mevzuat dokümanı yükleme: parçalara ayırma, embedding üretme, `policy_chunk`'a yazma
-- [ ] BEM Asistan: soru türünü belirleme (yemek / mevzuat / diğer), view'lardan veya mevzuattan cevap, kaynak gösterme
-- [ ] Örnek şirket için 5–10 sayfalık sahte mevzuat dokümanları (izin, masraf, araç, yazılım politikaları)
+- [x] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, embedding)
+- [x] Mevzuat dokümanı yükleme: parçalara ayırma, embedding üretme, `policy_chunk`'a yazma
+- [x] BEM Asistan: soru türünü belirleme (yemek / mevzuat / diğer), view'lardan veya mevzuattan cevap, kaynak gösterme
+- [x] Örnek şirket için 5–10 sayfalık sahte mevzuat dokümanları (izin, masraf, araç, yazılım politikaları): `output/pdf/DEMO_MEVZUAT.pdf`, 5 sayfa
 
 > AI kısmı en riskli faz. Zaman yetmezse öncelik sırası: **mevzuat soruları > yemek soruları**. Yemek soruları basit bir view sorgusuyla da cevaplanabilir.
 
@@ -560,8 +564,9 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [ ] Sonuçların ekran görüntüsü ve tablo olarak rapora aktarılması (tablolar `db/perf/RESULTS.md` içinde hazır)
 
 ### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık) · Ortak (madde başına sorumlu belirtilmiştir)
+- [x] Murat’ın mimari/backend/AI teknik katkı raporu (`backend/REPORT.md`); ortak son rapora birleştirilecek
 - [ ] Son rapor (yönergedeki 8 başlık eksiksiz) · veritabanı tasarımı, kısıt, indeks ve sorgu bölümleri **Emre**; mimari, backend ve AI bölümleri **Murat**; arayüz ve veri üretimi bölümleri **Ata**
-- [ ] Ortam bilgileri (donanım, yazılım, VTYS sürümü) · **Murat**
+- [ ] Ortam bilgileri (donanım, yazılım, VTYS sürümü) · **Murat** — gözlenen yazılım/OS bilgisi `backend/REPORT.md` içinde; final demo donanımı ve çalışan VTYS sürümü canlı ortamda eklenecek
 - [ ] Uygulama tanıtımı ve örnek kullanım ekran görüntüleri · **Ata**
 - [ ] Demo senaryosu provası (§11) · hepsi. Senaryo adımları: 1–5 ve 8 Murat/Ata (uygulama akışı), 9–11 Emre (DB kısıtları, roller, `EXPLAIN ANALYZE`), 6–7 Murat/Ata
 - [ ] **Son rapor ve kod teslimi: 3 Aralık 23:59**

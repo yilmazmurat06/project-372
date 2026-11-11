@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from unittest.mock import Mock
 
@@ -198,7 +198,8 @@ def test_bad_subtype_rolls_back_parent_request(system):
 RESOURCE_PAYLOADS = [
     (
         "LEAVE",
-        {"leave": {"leave_type_id": 1, "start_date": "2026-11-01", "end_date": "2026-11-02", "day_count": 2}},
+        {"leave": {"leave_type_id": 1, "start_date": str(date.today() + timedelta(days=1)),
+                   "end_date": str(date.today() + timedelta(days=2)), "day_count": 2}},
         "APPROVED",
     ),
     ("SOFTWARE", {"software": {"product_id": 1, "seat_count": 2, "duration_months": 12}}, "FULFILLED"),
@@ -346,6 +347,107 @@ def test_policy_chunk_failure_rolls_back_document_and_earlier_chunks(system, mon
     with db.transaction() as tx:
         assert tx.one("SELECT COUNT(*) AS n FROM policy_document")["n"] == 0
         assert tx.one("SELECT COUNT(*) AS n FROM policy_chunk")["n"] == 0
+
+
+def test_out_of_scope_chat_is_stored_without_model_or_policy_access(system):
+    client, db, tokens, _ = system
+    provider = client.app.state.ai
+    provider.embed, provider.generate = Mock(), Mock()
+    session_id = client.post("/chat/sessions", headers=tokens[10]).json()["session_id"]
+    path = f"/chat/sessions/{session_id}/messages"
+    response = client.post(path, headers=tokens[10], json={"message": "Merhaba"})
+    assert response.status_code == 200, response.text
+    assert response.json()["intent"] == "OTHER"
+    assert response.json()["sources"] == []
+    history = client.get(path, headers=tokens[10]).json()
+    assert [row["sender"] for row in history] == ["USER", "ASSISTANT"]
+    assert history[1]["intent"] == "OTHER"
+    provider.embed.assert_not_called()
+    provider.generate.assert_not_called()
+
+
+def test_login_throttle_blocks_before_database_and_ignores_forwarded_header(system):
+    client, db, _, settings = system
+    settings.login_max_attempts = 2
+    app = create_app(settings, db)
+    limited = TestClient(app)
+    for name in ("unknown", "user10"):
+        assert limited.post("/auth/token", data={"username": name, "password": "wrong"}).status_code == 401
+    transactions = len(db.pools_used)
+    result = limited.post(
+        "/auth/token", data={"username": "user10", "password": "test-password-123"},
+        headers={"X-Forwarded-For": "203.0.113.1"},
+    )
+    assert result.status_code == 429
+    assert int(result.headers["Retry-After"]) > 0
+    assert len(db.pools_used) == transactions
+
+
+def approved_leave(db, start, owner=10):
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE) "
+                   "ON CONFLICT(leave_type_id) DO NOTHING")
+        key = tx.one("INSERT INTO request(requester_id,request_type,title,status) "
+                     "VALUES(?,'LEAVE','Leave correction','APPROVED') RETURNING request_id", owner)["request_id"]
+        tx.execute("INSERT INTO leave_request(request_id,leave_type_id,start_date,end_date,day_count,balance_applied) "
+                   "VALUES(?,1,?,?,1,TRUE)", key, start, start)
+        return key
+
+
+@pytest.mark.parametrize("days,status", [(-1, 409), (0, 409), (1, 200)])
+def test_employee_cancels_approved_leave_only_before_start(system, monkeypatch, days, status):
+    client, db, tokens, _ = system
+    effect = Mock(return_value="CANCELLED")
+    monkeypatch.setattr("workdesk.workflow.source_effect", effect)
+    key = approved_leave(db, date.today() + timedelta(days=days))
+    response = client.post(f"/requests/{key}/cancel", headers=tokens[10])
+    assert response.status_code == status, response.text
+    with db.transaction() as tx:
+        assert tx.one("SELECT status FROM request WHERE request_id=?", key)["status"] == (
+            "CANCELLED" if days > 0 else "APPROVED"
+        )
+        if days <= 0:
+            assert tx.one("SELECT COUNT(*) AS n FROM audit_log")["n"] == 0
+    assert effect.call_count == (days > 0)
+
+
+def test_hr_leave_correction_requires_reason_current_role_and_records_actual_actor(system, monkeypatch):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(4,'HR')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(40,4)")
+    key = approved_leave(db, date.today())
+    path = f"/manage/leave-requests/{key}/cancel"
+    data = {"reason": "İzin kullanılmadı; İK doğruladı."}
+    assert client.post(path, headers=tokens[10], json=data).status_code == 403
+    assert client.post(path, headers=tokens[40], json={"reason": " "}).status_code == 422
+    with db.transaction() as tx:
+        tx.execute("DELETE FROM employee_role WHERE employee_id=40 AND role_id=4")
+    assert client.post(path, headers=tokens[40], json=data).status_code == 403
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(40,4)")
+    effect = Mock(side_effect=HTTPException(503, "DB unavailable"))
+    monkeypatch.setattr("workdesk.workflow.source_effect", effect)
+    assert client.post(path, headers=tokens[40], json=data).status_code == 503
+    with db.transaction() as tx:
+        assert tx.one("SELECT status FROM request WHERE request_id=?", key)["status"] == "APPROVED"
+        assert tx.one("SELECT COUNT(*) AS n FROM audit_log")["n"] == 0
+    effect.side_effect = None
+    effect.return_value = "CANCELLED"
+    response = client.post(path, headers=tokens[40], json=data)
+    assert response.status_code == 200, response.text
+    assert effect.call_args.args[2].employee_id == 40
+    assert effect.call_args.kwargs["cancel"] is True
+    with db.transaction() as tx:
+        row = tx.one("SELECT actor_id,new_value FROM audit_log WHERE entity_name='leave_request'")
+        assert row["actor_id"] == 40 and data["reason"] in row["new_value"]
+        assert tx.one("SELECT recipient_id FROM notification WHERE request_id=?", key)["recipient_id"] == 10
+    assert client.post(path, headers=tokens[40], json=data).status_code == 409
+    own = approved_leave(db, date.today(), owner=40)
+    assert client.post(f"/manage/leave-requests/{own}/cancel", headers=tokens[40], json=data).status_code == 403
+    assert client.post(f"/requests/{own}/cancel", headers=tokens[40]).status_code == 409
+    expense = draft(client, tokens[10])
+    assert client.post(f"/manage/leave-requests/{expense}/cancel", headers=tokens[40], json=data).status_code == 409
 
 
 def enable_admin(db, employee_id=40):

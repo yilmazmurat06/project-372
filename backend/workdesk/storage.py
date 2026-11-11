@@ -5,6 +5,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from PIL import Image, UnidentifiedImageError
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 MAX_FILE = 10 * 1024 * 1024
 
@@ -26,6 +28,17 @@ class Storage:
         if not content or len(content) > MAX_FILE:
             raise HTTPException(422, "Fiş dosyası 1 bayt–10 MB aralığında olmalı.")
         if content.startswith(b"%PDF-"):
+            try:
+                reader = PdfReader(BytesIO(content), strict=True)
+                if reader.is_encrypted or not reader.pages:
+                    raise ValueError()
+                page = reader.pages[0]
+                _ = page.mediabox
+                stream = page.get_contents()
+                if stream is not None:
+                    stream.get_data()
+            except (PyPdfError, ValueError, TypeError, KeyError, OSError):
+                raise HTTPException(422, "Okunabilir, şifresiz ve en az bir sayfalı PDF fişi yükleyin.") from None
             mime, suffix = "application/pdf", ".pdf"
         else:
             try:

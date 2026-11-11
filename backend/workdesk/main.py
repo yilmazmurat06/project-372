@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from io import BytesIO
 from typing import Literal
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -16,10 +16,11 @@ from . import ai, workflow
 from .admin import router as admin_router
 from .config import Settings
 from .db import Database
-from .models import Chat, Decision, Delegation, ExpenseItem, Payment, Rating, RequestInput
+from .models import Chat, Decision, Delegation, ExpenseItem, LeaveCorrection, Payment, Rating, RequestInput
 from .repository import audit, insert, needed, owned_draft
 from .security import User, current_user, issue_token, load_user, require, verify_password
 from .storage import MAX_FILE, Storage
+from .throttle import LoginThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,7 @@ def create_app(settings=None, database=None, ai_client=None):
     app = FastAPI(title="WorkDesk", version="0.1.0", lifespan=lifespan)
     app.state.settings, app.state.db = settings, database
     app.state.ai, app.state.storage = ai_client or ai.Ollama(settings), Storage(settings.storage_dir)
+    login_throttle = LoginThrottle(settings.login_max_attempts, settings.login_window_seconds)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -117,8 +119,9 @@ def create_app(settings=None, database=None, ai_client=None):
         return {"status": "ready"}
 
     @app.post("/auth/token", tags=["auth"])
-    def login(form: OAuth2PasswordRequestForm = Depends()):
+    def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
         settings.secret()
+        login_throttle.check(request.client.host if request.client else "unknown")
         with database.transaction() as tx:
             account = tx.one(
                 "SELECT u.employee_id,u.password_hash FROM user_account u "
@@ -342,6 +345,12 @@ def create_app(settings=None, database=None, ai_client=None):
     def cancel(request_id: int, user: User = Depends(current_user)):
         with database.transaction() as tx:
             return workflow.cancel(tx, user, request_id)
+
+    @app.post("/manage/leave-requests/{request_id}/cancel", tags=["management"])
+    def correct_leave(request_id: int, data: LeaveCorrection, user: User = Depends(current_user)):
+        require(user, "leave.manage")
+        with database.transaction() as tx:
+            return workflow.cancel(tx, user, request_id, hr_reason=data.reason)
 
     @app.get("/approvals", tags=["approvals"])
     def approvals(

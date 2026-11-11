@@ -74,10 +74,10 @@ SELECT pg_temp.expect_value('reddedilen izinde balance_applied FALSE', $$SELECT 
 
 \echo '--- Onaylı izin iptali: günler iade edilir'
 UPDATE request SET status = 'APPROVED' WHERE request_id = 910001;   -- backend bunu PENDING -> APPROVED yazar
-SELECT pg_temp.expect_error('iptali talep sahibi dışında kimse yapamaz',
+SELECT pg_temp.expect_error('İK olmayan başka çalışan iptal edemez',
     $$SELECT public.workdesk_apply_request_effect(910001, 101, NULL, TRUE)$$, 'P0001', 'workdesk_app');
-SELECT pg_temp.expect_value('sahibi iptal eder -> CANCELLED',
-    $$SELECT public.workdesk_apply_request_effect(910001, 1042, NULL, TRUE)$$, 'CANCELLED', 'workdesk_app');
+SELECT pg_temp.expect_value('İK iptal eder -> CANCELLED',
+    $$SELECT public.workdesk_apply_request_effect(910001, 150, NULL, TRUE)$$, 'CANCELLED', 'workdesk_app');
 SELECT pg_temp.expect_value('günler iade edildi 14 -> 9', $$SELECT used_days::text FROM leave_balance WHERE employee_id = 1042 AND leave_type_id = 1$$, '9');
 SELECT pg_temp.expect_value('balance_applied FALSE', $$SELECT balance_applied::text FROM leave_request WHERE request_id = 910001$$, 'false');
 SELECT pg_temp.expect_error('ikinci iade yapılamaz',

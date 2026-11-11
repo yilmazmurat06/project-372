@@ -340,14 +340,23 @@ def decide(tx, user, request_id, data):
     return {"request_id": request_id, "status": status}
 
 
-def cancel(tx, user, request_id):
+def cancel(tx, user, request_id, hr_reason=None):
     req = request_row(tx, request_id, True)
     user = load_user(tx, user.employee_id)
-    if req["requester_id"] != user.employee_id:
+    if hr_reason is not None:
+        require(user, "leave.manage")
+        if req["request_type"] != "LEAVE" or req["status"] != "APPROVED":
+            raise HTTPException(409, "İK düzeltmesi yalnızca onaylı izin için yapılabilir.")
+        if req["requester_id"] == user.employee_id:
+            raise HTTPException(403, "Kendi izninizin düzeltmesini başka bir İK çalışanı yapmalı.")
+    elif req["requester_id"] != user.employee_id:
         raise HTTPException(404, "Talep bulunamadı.")
     if req["status"] not in {"DRAFT", "PENDING", "APPROVED"}:
         raise HTTPException(409, "Talep bu durumda iptal edilemez.")
     if req["status"] == "APPROVED" and req["request_type"] == "LEAVE":
+        leave = tx.one("SELECT start_date,CURRENT_DATE AS today FROM leave_request WHERE request_id=?", request_id)
+        if hr_reason is None and leave["start_date"] <= leave["today"]:
+            raise HTTPException(409, "Başlamış izin iptal edilemez; düzeltme için İK'ya başvurun.")
         source_effect(tx, req, user, cancel=True)
     if req["request_type"] == "VEHICLE":
         tx.execute("UPDATE vehicle_request SET is_active=FALSE WHERE request_id=?", request_id)
@@ -360,7 +369,9 @@ def cancel(tx, user, request_id):
         request_id,
     )
     audit(tx, user, "request", request_id, "UPDATE", req["status"], "CANCELLED")
-    notify(tx, user.employee_id, request_id, "Talep iptal edildi.")
+    if hr_reason is not None:
+        audit(tx, user, "leave_request", request_id, "UPDATE", new={"reason": hr_reason, "status": "CANCELLED"})
+    notify(tx, req["requester_id"], request_id, "Talep İK düzeltmesiyle iptal edildi." if hr_reason else "Talep iptal edildi.")
     return {"request_id": request_id, "status": "CANCELLED"}
 
 

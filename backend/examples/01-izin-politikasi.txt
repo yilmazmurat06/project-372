@@ -1,5 +1,5 @@
 BEM Software Technology — İzin Politikası (DEMO)
-Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: İK
+Sürüm: 1.1 | Yürürlük: 2026-11-11 | Kategori: İK
 Bu belge tamamen kurgusaldır ve yalnızca WorkDesk gösterimi için hazırlanmıştır.
 
 1. Amaç ve kapsam
@@ -27,7 +27,10 @@ Taslak veya bekleyen talep bakiyeyi azaltmaz. Son onay sırasında bakiye
 kontrol edilir. Gün değerleri tam sayıdır. Kalan bakiye en fazla 5 gün eksiye
 düşebilir (avans izin); −5’in altına inecekse onay ve kaynak değişiklikleri geri
 alınır. Aynı onay ikinci kez gün düşemez. Onaylanmış izin iptal edilince daha
-önce düşülen günler aynı yıl/tür bakiyesine iade edilir. İptal geçmişi korunur.
+önce düşülen günler aynı yıl/tür bakiyesine iade edilir. Çalışan yalnızca izin
+başlamadan önce iptal edebilir; başlangıç günü ve sonrası için İK'ya başvurur.
+İK başka çalışanın onaylı iznini gerekçe kaydederek düzeltebilir; kendi başlamış
+iznini düzeltemez. İptal geçmişi ve işlemi yapan kişinin kimliği korunur.
 
 5. Yetki ve mahremiyet
 Çalışan kendi bakiyesini ve taleplerini görebilir. İK hak tanımlarını yönetir.

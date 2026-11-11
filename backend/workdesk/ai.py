@@ -2,6 +2,8 @@
 
 import json
 import math
+import re
+import unicodedata
 from time import monotonic
 from urllib.parse import urlparse
 
@@ -115,20 +117,35 @@ def owned_session(tx, session_id, user):
     )
 
 
+def classify_intent(message):
+    # Turkish case/diacritic normalization also accepts common ASCII keyboard input.
+    text = unicodedata.normalize("NFKD", message.casefold().replace("ı", "i"))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    words = re.findall(r"[a-z]+", text)
+    policy_terms = (
+        "izin", "masraf", "limit", "politika", "yonetmelik", "mevzuat", "arac", "yazilim",
+        "lisans", "abonelik", "onay", "vekalet", "harcama", "fis", "iade", "kural",
+    )
+    if any(word.startswith(policy_terms) for word in words):
+        return "POLICY"
+    if any(word.startswith(("yemek", "yemekhan", "menu", "alerjen")) for word in words):
+        return "MENU"
+    return "OTHER"
+
+
 def chat(db, ai, user, session_id, message):
     start = monotonic()
     with db.transaction() as tx:
         owned_session(tx, session_id, user)
-    lowered = message.casefold()
-    intent = (
-        "MENU"
-        if any(word in lowered for word in ("yemek", "menü", "menu"))
-        and not any(word in lowered for word in ("masraf", "limit", "politika", "yönetmelik"))
-        else "POLICY"
-    )
+    intent = classify_intent(message)
     sources = []
     try:
-        if intent == "MENU":
+        if intent == "OTHER":
+            answer = (
+                "BEM Asistan bugünün yemek menüsü ve şirket mevzuatı hakkında yardımcı olur. "
+                "İzin, masraf, araç, yazılım veya onay politikaları hakkında soru sorabilirsiniz."
+            )
+        elif intent == "MENU":
             with db.transaction("chatbot") as tx:
                 rows = tx.all(
                     "SELECT cafeteria_name,menu_date,meal_period,dish_name,allergens "

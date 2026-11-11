@@ -1,7 +1,7 @@
 # WorkDesk backend — Murat Yılmaz
 
-Bu dizin `PROJE_PLANI.md` Faz 3, Faz 4b ve Murat’a atanmış Docker ortamı kapsamındadır. Mevcut tasarım
-belgeleri, `db/`, frontend, diyagramlar ve sentetik veri üretimi değiştirilmedi.
+Bu dizin `PROJE_PLANI.md` Faz 3, Faz 4b ve Murat’a atanmış Docker ortamı kapsamındadır.
+11 Kasım izin iptali kuralı backend, `db/functions.sql` ve yetkilendirme belgesinde birlikte uygulanmıştır.
 
 ## Durum
 
@@ -18,6 +18,24 @@ canlı ODBC bağlantıları doğrulanmıştır. Ollama yalnızca asistan/embeddi
 masraf akışı AI çağrısı yapmaz. Ayrıntılı arayüz ve kabul sınırları: [DB_CONTRACT.md](DB_CONTRACT.md).
 
 ## Docker ile çalıştırma (önerilen)
+
+Yeni yerel demo için Python 3.12+ ve çalışan Docker ile tek komut:
+
+```sh
+python3 setup_local.py --with-models
+```
+
+Bu komut `workdesk-local` Compose projesini kullanır; JWT ve dokuz rol için ayrı
+rastgele parolalar üretir, gizli dosyaları 0600 izinleriyle yazar, PostgreSQL'i
+başlatır, rol parolalarını stdin üzerinden atar ve yalnızca boş DB'ye küçük demo
+verisini yükler. API/ODBC hazırlığını kontrol eder ve iki Ollama modelini indirir.
+Model indirmek istenmiyorsa `--with-models` çıkarılabilir. Ürettiği ayarlarla tekrar
+çalıştırıldığında parolaları korur ve seed'i tekrar yüklemez. Kullanıcı tarafından
+oluşturulmuş `.env` dosyası veya ayarsız kalmış eski volume varsa durur; veri silmez.
+İlk kurulum sırasında kesinti olmuş ve gizli dosyalar eksik kalmışsa manuel adımlar
+izlenmelidir. Üst seviye/migration parolaları API konteynerine aktarılmaz.
+
+### Manuel kurulum veya mevcut ortam
 
 Docker Desktop ve Docker Compose gerekir. Komutlar bu dizinde çalıştırılır. İlk kurulumda
 `.env` ve `.db-password` hazırlanır; mevcut dosyaların üzerine yazılmamalıdır:
@@ -61,6 +79,14 @@ docker compose cp ../db/seed_minimal.sql db:/tmp/seed_minimal.sql
 docker compose exec db psql -U postgres -d workdesk -X -v ON_ERROR_STOP=1 -f /tmp/seed_minimal.sql
 ```
 
+11 Kasım değişikliğinden önce oluşturulmuş veritabanında izin iptali fonksiyonunu
+DB sahibiyle güncelleyin. Bu işlem mevcut kayıtları silmez ve mevcut fonksiyon
+sahipliği/EXECUTE yetkilerini korur:
+
+```sh
+docker compose exec -T db psql -U postgres -d workdesk -X -v ON_ERROR_STOP=1 < ../db/functions.sql
+```
+
 Harici PostgreSQL kullanılıyorsa profil olmadan `docker compose up --build -d` çalıştırılır ve
 DSN'lerde `db` yerine harici sunucu/port ile gerekiyorsa TLS ayarları kullanılır. Yerel Compose DB
 imajı TLS yapılandırmaz. Ollama yalnızca BEM Asistan ve mevzuat embedding çağrılarını alır;
@@ -97,6 +123,13 @@ yöntem API'yi de Docker'da çalıştırmaktır.
 6. Finans: `POST /requests/{id}/payment`, `{"bank_ref":"DEMO-001"}`.
    Ödeme tutarı istemciden alınmaz, tarihsel kurla backend'de hesaplanır.
 
+Giriş ucu IP başına 60 saniyede 20 denemeye izin verir; başarılı girişler de sayılır.
+Sınırda DB/bcrypt çağrısı yapılmadan 429 ve `Retry-After` döner. Ayarlar:
+`WORKDESK_LOGIN_MAX_ATTEMPTS`, `WORKDESK_LOGIN_WINDOW_SECONDS`. Sayaç tek API
+sürecinin belleğindedir ve yeniden başlatılınca sıfırlanır; birden fazla worker/replica
+kurulumunda ortak gateway sınırı gerekir. Proxy başlıkları uygulamada doğrudan okunmaz;
+sunucunun güvenilir proxy yapılandırması istemci IP'si açısından belirleyicidir.
+
 Yazılım taslağı örneği:
 
 ```json
@@ -116,6 +149,8 @@ mevcut fişini aynı file_id ile değiştirir. Eski dosya yalnızca başarılı 
 sonrası temizlenir; yinelenen SHA veya DB hatasında eski fiş korunur.
 Disk ile DB arasında dağıtık transaction
 yoktur; işlem ortasında süreç ölürse yetim dosya kalabilir.
+PDF fişleri şifresiz, en az bir sayfalı ve okunabilir olmalıdır; yalnızca `%PDF-`
+başlığı bulunan veya kesilmiş dosyalar fiziksel dosya yazılmadan 422 ile reddedilir.
 
 İzin gün sayısı formdan alınır, tarih aralığından büyük olamaz; tatil/iş
 günü takvimi belgelerde tanımlanmadığı için otomatik tatil hesabı yapılmaz.
@@ -124,6 +159,16 @@ girilir (0–32767); kalan bakiye en düşük −5 olabilir. Bu alt sınırı so
 uygulamak Emre’nin DB fonksiyonunun sorumluluğudur. ADMIN araç/lisans yönetimi
 yapar ve kendisine atanmış adımda karar verir; finans ödeme veya başka
 onay adımlarını aşma yetkisi kazanmaz. Ayrı IT uygulama rolü yoktur.
+
+Onaylı izin başlangıç gününden itibaren çalışan tarafından iptal edilemez.
+Karşılaştırma DB'nin `CURRENT_DATE` değerini kullanır (yerel Compose: Europe/Istanbul).
+İK, başka bir çalışanın onaylı iznini
+`POST /manage/leave-requests/{id}/cancel`, `{"reason":"İzin kullanılmadı; İK doğruladı."}`
+ile düzeltebilir. Gerekçe zorunludur; gerçek İK aktörü kaydedilir, bildirim talep
+sahibine gider ve günler aynı transaction'da iade edilir. HR kendi başlamış iznini
+düzeltemez; başka bir İK çalışanı gerekir. Bu işlem genel talep görüntüleme yetkisini
+genişletmez; talep sahibi ilgili talep numarasını İK'ya iletir. Henüz ayrı frontend
+İK ekranı yoktur; uç Swagger/API üzerinden kullanılabilir.
 
 `/manage/*` typed OpenAPI modelleri ile organizasyon, çalışan, hesap,
 rol ataması, izin hakkı, araç/yazılım, yemek/alerjen/menü, kur ve onay
@@ -156,12 +201,31 @@ beş kaynak gösterilir. Kaynaklarda doc_id/chunk_no/title/version döner;
 `GET /policies/{doc_id}` kaynak metnini gösterir. Model SQL üretemez.
 Kişisel izin/masraf sorgulama asistan kapsamına eklenmemiştir.
 
+Soru yönlendirmesi Türkçe/ASCII anahtar sözcüklerle MENU, POLICY ve OTHER olarak
+yapılır. Masraf/iade gibi politika sözcükleri yemek sözcüğünden önce değerlendirilir.
+Kapsam dışı soruya açıklayıcı sabit yanıt verilir; model/vektör araması çağrılmaz.
+Bu yönlendirme semantik bir sınıflandırıcı değildir; dolaylı ifadeler OTHER'a düşebilir.
+
 Raporlama şu anda belgelerde adı tanımlı `v_department_monthly_spend`
 üzerinden çalışır. DEPT_HEAD yalnızca gerçekten başkanı olduğu departmanı
 görür; alt departmanlar otomatik dahil edilmez. Diğer analitik raporların
 sorgu/view uygulaması Emre'nin kapsamındadır.
 
 ## Doğrulama
+
+11 Kasım 2026 canlı doğrulaması: **126 backend testi geçti; atlanan test yok**
+(117 birim/HTTP testi + 9 gerçek PostgreSQL/ODBC testi). Docker içinde Python 3.12.16,
+pyodbc 5.5.0 ve PostgreSQL Unicode sürücüsü kullanıldı. PostgreSQL 16.15 / pgvector
+0.8.7 üzerinde **254 SQL kontrolü ve 10 eşzamanlılık kontrolü** başarılı.
+`tests/live_e2e.py` ayrıca gerçek ODBC ile **37 HTTP kontrolünü** geçti; sekiz havuz,
+izin/iade, masraf/ödeme, lisans, araç çakışması ve yeni gerekçeli İK düzeltmesi dahil.
+İK düzeltmesinin audit aktörü ve bakiye iadesi DB'den ayrıca doğrulandı. Ruff temiz;
+frontend üretim derlemesi önceki kontrolde başarılıydı. Testler geçici, izole
+veritabanlarında yürütüldü; mevcut proje verilerine dokunulmadı. Host macOS'ta
+unixODBC eksik olduğundan ODBC testleri dağıtım imajında çalıştırıldı.
+Ollama model çağrıları ve `setup_local.py` ile tam Compose kurulumu bu takip
+çalışmasında yeniden sınanmadı; aşağıdaki 10 Kasım AI sonuçları tarihsel kayıttır.
+Mimari, ortam bilgisi ve teslim sınırları: [REPORT.md](REPORT.md).
 
 ```sh
 .venv/bin/pytest -q
@@ -170,7 +234,8 @@ sorgu/view uygulaması Emre'nin kapsamındadır.
 WORKDESK_INTEGRATION=1 .venv/bin/pytest -m integration -q
 ```
 
-Testte kullanılan paket sürümleri `requirements-tested.txt` içindedir.
+Host birim testlerinde kullanılan paket sürümleri `requirements-tested.txt` içindedir.
+Canlı Docker kontrolü `pyproject.toml` sürüm aralıklarıyla yeni oluşturulan imajda yapıldı.
 Aynı sürümler için önce `pip install -r requirements-tested.txt`, ardından
 `pip install --no-deps -e .` kullanılabilir.
 
@@ -217,3 +282,20 @@ kapsamı için `../db/README.md` altındaki veritabanı testleri esas alınmalı
 
 Uygulama referansları: [FastAPI JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/),
 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md).
+
+
+## Raporları yeniden derleme
+
+Repo kökünden (Google Chrome kurulu macOS ortamı):
+
+```sh
+backend/.venv/bin/pip install -r docs/diagram/requirements.txt
+backend/.venv/bin/python docs/diagram/build_report_pdf.py ARA_RAPOR.md --output output/pdf/ARA_RAPOR.pdf
+backend/.venv/bin/python docs/diagram/build_report_pdf.py backend/REPORT.md --output output/pdf/MURAT_TEKNIK_RAPOR.pdf
+backend/.venv/bin/python docs/diagram/build_report_pdf.py backend/examples --output output/pdf/DEMO_MEVZUAT.pdf
+```
+
+Demo mevzuatı PDF'i beş sayfadır. Kaynak `.txt` dosyaları ayrı ayrı veya birleşik PDF
+olarak `/policies` üzerinden yüklenebilir. Ara rapor PDF'i mevcut ara rapor metninin
+derlemesidir; içinde referans verilen `TABLOLAR.md` bu checkout'ta bulunmuyor.
+PDF üretilmesi teslimin veya ortak son okumanın tamamlandığı anlamına gelmez.

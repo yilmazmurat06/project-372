@@ -13,6 +13,10 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class LeaveCorrection(Input):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
 class Leave(Input):
     leave_type_id: ID
     start_date: date

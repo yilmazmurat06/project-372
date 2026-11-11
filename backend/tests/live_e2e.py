@@ -48,6 +48,7 @@ with TestClient(app, raise_server_exceptions=False) as c:
         "can.ozkan",
         "deniz.arslan",
         "burak.yildiz",
+        "zeynep.koc",
     ]:
         login(u)
     m = tok["mert.kaya"]
@@ -99,6 +100,38 @@ with TestClient(app, raise_server_exceptions=False) as c:
     ok("onaylı izin iptali", r.status_code == 200 and r.json()["status"] == "CANCELLED", r.text[:100])
     back = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
     ok("günler iade edildi", back == before, f"{back}")
+
+    # --- Başlamış izin: çalışan iptal edemez; gerekçeli İK düzeltmesi bir kez iade eder.
+    r = c.post(
+        "/requests", headers=m,
+        json={
+            "request_type": "LEAVE", "title": "İK düzeltmesi", "project_id": 11,
+            "leave": {"leave_type_id": 1, "start_date": str(today), "end_date": str(today), "day_count": 1},
+        },
+    )
+    assert r.status_code == 201, r.text
+    correction_id = r.json()["request_id"]
+    assert c.post(f"/requests/{correction_id}/submit", headers=m).status_code == 200
+    for approver in ("kerem.aydin", "ayse.demir"):
+        r = c.post(f"/requests/{correction_id}/decision", headers=tok[approver], json={"decision": "APPROVED"})
+        assert r.status_code == 200, r.text
+    r = c.post(f"/requests/{correction_id}/cancel", headers=m)
+    ok("başlangıç günü çalışan iptali reddedilir", r.status_code == 409, r.text[:100])
+    used = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
+    ok("reddedilen iptal gün iade etmez", used == before + 1)
+    correction_path = f"/manage/leave-requests/{correction_id}/cancel"
+    reason = {"reason": "İzin kullanılmadı; İK doğruladı."}
+    ok("ADMIN İK düzeltmesi yapamaz", c.post(correction_path, headers=tok["can.ozkan"], json=reason).status_code == 403)
+    ok("İK gerekçesi zorunlu", c.post(correction_path, headers=tok["zeynep.koc"], json={"reason": " "}).status_code == 422)
+    r = c.post(correction_path, headers=tok["zeynep.koc"], json=reason)
+    ok("İK başlayan izni iptal eder", r.status_code == 200 and r.json().get("status") == "CANCELLED", r.text[:100])
+    restored = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
+    ok("İK düzeltmesi günleri iade eder", restored == before)
+    ok("İK ikinci kez iade edemez", c.post(correction_path, headers=tok["zeynep.koc"], json=reason).status_code == 409)
+    notifications = c.get("/notifications", headers=m).json()
+    ok("İK düzeltmesi talep sahibine bildirilir", any(
+        n["request_id"] == correction_id and "İK düzeltmesi" in n["message"] for n in notifications
+    ))
 
     # --- Bakiye -5 altı: deniz (14 hak, 12 kullanılan) 8 günlük izin -> son onayda DB mesajı kullanıcıya
     dz = tok["deniz.arslan"]
@@ -249,7 +282,8 @@ with TestClient(app, raise_server_exceptions=False) as c:
     ok("çakışan araç 409 (exclusion)", r.status_code == 409, r.text[:120])
     r = c.get(
         "/vehicles/1/calendar",
-        params={"start": str(today), "end": str(today + dt.timedelta(days=10))},
+        params={"start": str(today + dt.timedelta(days=OFFSET - 1)),
+                "end": str(today + dt.timedelta(days=OFFSET + 2))},
         headers=m,
     )
     ok("araç takvimi", r.status_code == 200 and len(r.json()) >= 1, r.text[:80])

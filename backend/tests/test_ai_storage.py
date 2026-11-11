@@ -5,8 +5,9 @@ import httpx
 import pytest
 from fastapi import HTTPException
 from PIL import Image
+from pypdf import PdfWriter
 
-from workdesk.ai import Answer, Ollama, upload_policy
+from workdesk.ai import Answer, Ollama, classify_intent, upload_policy
 from workdesk.config import Settings
 from workdesk.security import User
 from workdesk.storage import Storage
@@ -72,3 +73,48 @@ def test_failed_embedding_never_opens_write_transaction():
         upload_policy(db, ai, User(10, frozenset({"HR"}), 2), {"title": "x"}, "policy text")
     assert error.value.status_code == 503
     db.transaction.assert_not_called()
+
+
+@pytest.mark.parametrize("kind", ["header_only", "truncated", "empty", "encrypted"])
+def test_invalid_pdf_receipts_leave_no_file(tmp_path, kind):
+    writer = PdfWriter()
+    if kind != "empty":
+        writer.add_blank_page(width=100, height=100)
+    if kind == "encrypted":
+        writer.encrypt("secret")
+    buffer = BytesIO()
+    writer.write(buffer)
+    content = buffer.getvalue()
+    if kind == "header_only":
+        content = b"%PDF-1.7\nnot a receipt"
+    elif kind == "truncated":
+        content = content[:len(content) // 2]
+    with pytest.raises(HTTPException) as error:
+        Storage(tmp_path).save_receipt(content)
+    assert error.value.status_code == 422
+    assert not list(tmp_path.iterdir())
+
+
+def test_readable_pdf_receipt_is_saved(tmp_path):
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    buffer = BytesIO()
+    writer.write(buffer)
+    storage = Storage(tmp_path)
+    result = storage.save_receipt(buffer.getvalue())
+    assert result["mime_type"] == "application/pdf"
+    assert storage.read(result["storage_path"]) == buffer.getvalue()
+
+
+@pytest.mark.parametrize("question,intent", [
+    ("Bugün yemekte ne var?", "MENU"),
+    ("MENÜDE hangi alerjenler var?", "MENU"),
+    ("Yemek masrafının üst limiti ne?", "POLICY"),
+    ("Yemek iadesi için fiş gerekli mi?", "POLICY"),
+    ("İZİN HAKKI KAÇ GÜN?", "POLICY"),
+    ("Arac onayi nasil alinir?", "POLICY"),
+    ("Merhaba", "OTHER"),
+    ("Python kodu yazar mısın?", "OTHER"),
+])
+def test_assistant_intents(question, intent):
+    assert classify_intent(question) == intent

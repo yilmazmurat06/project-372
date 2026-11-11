@@ -45,7 +45,10 @@ KEEP=1 db/tests/run.sh # container'ı silmeden bırak
 | `tests/02_workflow_function.sql` | `workdesk_apply_request_effect`: bakiye −5 sınırı, tekrar çağrı, iade, araç çakışması (ROLLBACK), lisans, ön koşullar, EXECUTE yetkisi | 46 |
 | `tests/03_role_grants.sql` | Backend'in her havuzda çalıştırdığı gerçek SQL'ler çalışır; yetkisiz işlemler `permission denied` | 114 |
 | `tests/04_backend_flows.sql` | Backend'in `submit`/`decide`/`cancel`/`pay` SQL dizileri (masraf, izin+vekâlet+iade, yazılım+lisans, red, iptal, yeniden atama) tetikleyiciler açıkken baştan sona | 26 |
+| `tests/05_leave_cancellation.sql` | Başlangıç günü/geçmiş izin iptali, güncel İK yetkisi, rol iptali/pasif hesap, kendi iznini düzeltme yasağı, tekrar iade ve gerçek aktör | 12 |
 | `tests/concurrency.sh` | İki oturumda eşzamanlı izin onayı: ikinci işlem kilitte bekler ve −5 sınırından reddedilir; aynı onay iki kez uygulanamaz | 10 |
+
+11 Kasım 2026: PostgreSQL 16.15 / pgvector 0.8.7 üzerinde **254 SQL + 10 eşzamanlılık kontrolü geçti**.
 
 Demo senaryosu (PROJE_PLANI §11) eşlemesi: adım 5 (aynı fiş) → `01` "Fiş dosyası"; adım 8 (−5) → `02` ve `concurrency.sh`;
 adım 9 (araç çakışması) → `01` "Araç çakışması" ve `02` "Araç ataması"; adım 10 (`permission denied`) → `03` reporting/chatbot bölümleri;

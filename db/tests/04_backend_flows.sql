@@ -90,8 +90,8 @@ SELECT pg_temp.expect_ok('B3 son karar vekil (233, vekâlet 8001) tarafından; a
   UPDATE request SET status = 'APPROVED', updated_at = now(), closed_at = now() WHERE request_id = %1$s$$, current_setting('wd.b')), 'workdesk_app');
 SELECT pg_temp.expect_value('B4 bakiye 0 -> 3 gün düştü', $$SELECT used_days::text FROM leave_balance WHERE employee_id = 1043 AND leave_type_id = 1 AND year = EXTRACT(YEAR FROM CURRENT_DATE)::int$$, '3');
 SELECT pg_temp.expect_value('B5 karar vereni vekil, atanan asıl onaylayıcı korunur', format($$SELECT approver_id || '/' || decided_by_id || '/' || delegation_id FROM approval_step WHERE request_id = %s AND step_no = 2$$, current_setting('wd.b')), '101/233/8001');
-SELECT pg_temp.expect_ok('B6 onaylı izin iptali: fonksiyon iade eder, adımlar SKIPPED (zaten tamam), talep CANCELLED', format($$
-  SELECT public.workdesk_apply_request_effect(CAST(%1$s AS bigint), CAST(1043 AS integer), CAST(NULL AS integer), CAST(TRUE AS boolean));
+SELECT pg_temp.expect_ok('B6 İK onaylı izni iptal eder: fonksiyon iade eder, adımlar SKIPPED (zaten tamam), talep CANCELLED', format($$
+  SELECT public.workdesk_apply_request_effect(CAST(%1$s AS bigint), CAST(150 AS integer), CAST(NULL AS integer), CAST(TRUE AS boolean));
   UPDATE approval_step SET status = 'SKIPPED' WHERE request_id = %1$s AND status IN ('WAITING', 'PENDING');
   UPDATE request SET status = 'CANCELLED', updated_at = now(), closed_at = now() WHERE request_id = %1$s$$, current_setting('wd.b')), 'workdesk_app');
 SELECT pg_temp.expect_value('B7 iade: 3 -> 0', $$SELECT used_days::text FROM leave_balance WHERE employee_id = 1043 AND leave_type_id = 1 AND year = EXTRACT(YEAR FROM CURRENT_DATE)::int$$, '0');

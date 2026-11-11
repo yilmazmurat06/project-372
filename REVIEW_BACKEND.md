@@ -12,6 +12,8 @@
 
 Etiketler: **[DB]** = gerçek PostgreSQL'de doğrulandı, **[Kod]** = kod okunarak tespit edildi.
 
+> **11 Kasım 2026 güncellemesi:** 6 (giriş denemesi sınırı), 7 (PDF fiş yapısı) ve 8 (başlangıç gününden itibaren çalışan iptalinin engellenmesi, gerekçeli İK düzeltmesi) uygulandı. Kurulum için `backend/setup_local.py`, kapsam dışı sohbet için OTHER yanıtı eklendi. Docker başlatıldıktan sonra 126 test (9 canlı ODBC dahil), 254 SQL kontrolü, 10 eşzamanlılık kontrolü ve 37 gerçek ODBC/HTTP kontrolü geçti. Yeni İK düzeltmesinin aktörü ve bakiye iadesi DB üzerinde doğrulandı; uygulama hatası bulunmadı. Ruff ve önceki frontend üretim derlemesi başarılı. Tarihsel bulgular aşağıda korunmuştur.
+
 ## Genel değerlendirme
 
 Mimari tasarım belgeleriyle uyumlu ve sağlam: ham SQL tamamen parametreli, her istekte kullanıcı/rol veritabanından yeniden okunuyor, havuzlar kimlikle

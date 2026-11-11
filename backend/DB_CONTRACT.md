@@ -75,8 +75,12 @@ COMMIT/ROLLBACK yapmaz; çağıran transaction'ın parçasıdır. Beklenen kontr
    `entitled_days - (used_days + day_count) >= -5` ve `balance_applied=FALSE`
    şartıyla used_days artırılır. Gün değerleri tam sayıdır (SMALLINT);
    balance_applied TRUE olur. Yıl aşan izin başlangıç yılından düşer.
-3. İzin iptali: talep sahibi, APPROVED durumu ve balance_applied TRUE kontrol
-   edilir; aynı bakiye satırı kilitlenir, günler iade edilir, işaret FALSE olur.
+3. İzin iptali: APPROVED durumu ve balance_applied TRUE kontrol edilir.
+   Talep sahibi yalnızca `start_date > CURRENT_DATE` iken iptal edebilir.
+   Başka bir çalışan yalnızca güncel HR rolüyle düzeltme yapabilir; HR kendi
+   başlamış iznini iptal edemez. Aynı bakiye satırı kilitlenir, günler iade edilir,
+   işaret FALSE olur. API'deki ayrı İK ucu gerekçe ve gerçek aktörü audit'e yazar;
+   aynı app havuzunda çalışır, HR DB rolüne yeni EXECUTE yetkisi verilmez.
 4. Araç: NULL olmayan, AVAILABLE durumundaki araç kilitlenerek atanır.
    Exclusion constraint zaman çakışmasını reddeder; geçmiş atama korunur.
 5. Yazılım: `seat_count` kadar lisans, talep sahibi/ürünü/süresiyle açılır;

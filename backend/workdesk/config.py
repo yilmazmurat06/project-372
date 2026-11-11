@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     jwt_issuer: str = "workdesk"
     jwt_audience: str = "workdesk-web"
     token_minutes: int = Field(default=30, ge=1, le=120)
+    login_max_attempts: int = Field(default=20, ge=1, le=1000)
+    login_window_seconds: int = Field(default=60, ge=1, le=3600)
     # Separate credentials, never a migration/superuser connection.
     odbc_app: SecretStr = SecretStr("")
     odbc_hr: SecretStr = SecretStr("")

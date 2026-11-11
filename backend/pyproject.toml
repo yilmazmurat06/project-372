@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10", "ruff>=0.9,<1"]
+test = ["pytest>=8,<10", "ruff>=0.9,<1", "PyYAML>=6,<7"]
 
 [tool.setuptools.packages.find]
 include = ["workdesk*"]
@@ -29,3 +29,6 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["workdesk"]

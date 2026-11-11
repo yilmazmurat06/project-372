@@ -54,8 +54,11 @@ BEGIN
         IF v_req.request_type <> 'LEAVE' THEN
             RAISE EXCEPTION 'yalnızca izin talebi için iade yapılabilir';
         END IF;
-        IF v_req.requester_id <> p_actor_id THEN
-            RAISE EXCEPTION 'izin iptalini yalnızca talep sahibi yapabilir';
+        IF v_req.requester_id <> p_actor_id AND NOT EXISTS (
+            SELECT 1 FROM public.employee_role er JOIN public.app_role r USING (role_id)
+            WHERE er.employee_id = p_actor_id AND r.code = 'HR'
+        ) THEN
+            RAISE EXCEPTION 'izin iptalini yalnızca talep sahibi veya İK yapabilir';
         END IF;
         IF v_req.status <> 'APPROVED' THEN
             RAISE EXCEPTION 'yalnızca APPROVED izin iade edilebilir (durum=%)', v_req.status;
@@ -64,6 +67,10 @@ BEGIN
         SELECT * INTO v_leave FROM public.leave_request WHERE request_id = p_request_id FOR UPDATE;
         IF NOT FOUND OR NOT v_leave.balance_applied THEN
             RAISE EXCEPTION 'bu izin için bakiye düşülmemiş; iade edilecek gün yok';
+        END IF;
+
+        IF v_req.requester_id = p_actor_id AND v_leave.start_date <= CURRENT_DATE THEN
+            RAISE EXCEPTION 'başlamış izin iptal edilemez; düzeltme için İK gerekli';
         END IF;
 
         v_year := EXTRACT(YEAR FROM v_leave.start_date)::smallint;
