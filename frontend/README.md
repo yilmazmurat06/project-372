@@ -36,8 +36,16 @@ Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host po
 | `/onaylar` | Onay kutusu ve son kararlar; yalnızca onay rolü veya bekleyen vekâlet ataması olan kullanıcıların menüsünde gösterilir |
 | `/yemekhane` | Seçilen haftanın öğle/akşam yemek takvimi |
 | `/asistan` | BEM Asistan: sohbetler, menü soruları, kaynaklı mevzuat yanıtları ve kaynak metin görüntüleme |
+| `/izinler` | İzin bakiyeleri (bu yıl ve geçmiş yıllar), son izin talepleri |
+| `/lisanslar` | Üzerime atanmış yazılım lisansları, aktif lisansların aylık maliyeti |
+| `/araclar` | Araç seçimi ve haftalık doluluk takvimi (07:00–21:00) |
+| `/bildirimler` | Bildirim listesi, okundu işaretleme |
+| `/odemeler` | Finans: ödeme bekleyen masraflar ve ödeme kaydı (talep detayında da var) |
+| `/raporlar` | Yönetici/finans/departman başkanı: aylık masraf grafiği ve departman karşılaştırması |
 
-Sıradaki: izinlerim, araç takvimi, lisanslar, vekâlet, raporlar, finans/yönetim.
+Yemek takviminde geçmiş ve bugünkü yemekler 1–5 arası puanlanabilir.
+
+Sıradaki: vekâlet ve yönetim ekranları (backend'de çalışan/proje listeleme uç noktası bekleniyor).
 
 ## Arayüz bileşenleri ve tema
 

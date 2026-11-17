@@ -60,11 +60,12 @@ export default function Dashboard() {
         }]
       : []),
     {
-      id: "notifications", colSpan: canApprove || waiting > 0 ? 1 : 2,
+      id: "notifications", colSpan: canApprove || waiting > 0 ? 1 : 2, title: "Bildirimler", onClick: () => nav("/bildirimler"),
       content: (
         <div className="tile">
           <span className="tile-label">Okunmamış bildirim</span>
           <b className="big"><Num v={data.unread_notifications} /></b>
+          <span className="muted">Bildirimlere git →</span>
         </div>
       ),
     },

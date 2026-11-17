@@ -117,3 +117,38 @@ export interface PolicyChunk extends ChatSource {
   version: string;
   content: string;
 }
+
+export interface License {
+  license_id: number;
+  product_id: number;
+  employee_id: number;
+  request_id: number | null;
+  start_date: string;
+  end_date: string | null;
+  unit_monthly_cost: number | string;
+  vendor: string;
+  name: string;
+}
+
+export interface Notification {
+  notification_id: number;
+  recipient_id: number;
+  request_id: number | null;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PendingPayment { request_id: number; requester_id: number; title: string; created_at: string }
+
+export interface SpendRow {
+  dept_id: number;
+  dept_name: string;
+  month: string;
+  request_count: number;
+  item_count: number;
+  missing_rate_items: number;
+  total_try: number | string | null;
+}
+
+export interface Booking { start_at: string; end_at: string }

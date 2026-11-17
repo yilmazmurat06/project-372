@@ -46,3 +46,28 @@ export function inclusiveDays(start: string, end: string): number {
   const ms = new Date(end + "T00:00Z").getTime() - new Date(start + "T00:00Z").getTime();
   return ms < 0 ? 0 : Math.round(ms / 86400000) + 1;
 }
+
+// Yerel takvim günü (YYYY-MM-DD); toISOString UTC'ye çevirdiği için gece yarısına yakın saatlerde bir gün kayardı.
+export function isoDay(d: Date = new Date()): string {
+  const local = new Date(d);
+  local.setMinutes(local.getMinutes() - local.getTimezoneOffset());
+  return local.toISOString().slice(0, 10);
+}
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+// Pazartesi başlangıçlı hafta.
+export function weekStart(day: string): string {
+  const wd = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return addDays(day, -((wd + 6) % 7));
+}
+const monthFmt = new Intl.DateTimeFormat("tr-TR", { month: "short", year: "2-digit" });
+export const fmtMonth = (v: string) => monthFmt.format(new Date(v.slice(0, 10) + "T00:00"));
+const weekdayFmt = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "2-digit", month: "short" });
+export const fmtWeekday = (v: string) => weekdayFmt.format(new Date(v + "T00:00"));
+const timeFmt = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
+export const fmtTime = (v: string | Date) => timeFmt.format(typeof v === "string" ? new Date(v) : v);
+export const fmtCompactTry = (v: number) =>
+  new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 }).format(v) + " ₺";

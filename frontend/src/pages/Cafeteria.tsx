@@ -1,4 +1,5 @@
 import { useState } from "react";
+import StarRating from "../components/StarRating";
 import { api } from "../api";
 import { Card, Empty, ErrorBox, Loading, Page } from "../components/ui";
 import { fmtDate } from "../format";
@@ -42,8 +43,8 @@ export default function Cafeteria() {
                 <h2>{fmtDate(day)}</h2>
                 {rows.length === 0 ? <Empty>Menü girilmemiş.</Empty> : (
                   <>
-                    <Meal title="Öğle" rows={rows.filter((row) => row.meal_period === "LUNCH")} />
-                    <Meal title="Akşam" rows={rows.filter((row) => row.meal_period === "DINNER")} />
+                    <Meal title="Öğle" rows={rows.filter((row) => row.meal_period === "LUNCH")} canRate={day <= today()} />
+                    <Meal title="Akşam" rows={rows.filter((row) => row.meal_period === "DINNER")} canRate={day <= today()} />
                   </>
                 )}
               </Card>
@@ -55,7 +56,7 @@ export default function Cafeteria() {
   );
 }
 
-function Meal({ title, rows }: { title: string; rows: MenuRow[] }) {
+function Meal({ title, rows, canRate }: { title: string; rows: MenuRow[]; canRate: boolean }) {
   if (!rows.length) return null;
   return (
     <section>
@@ -70,8 +71,9 @@ function Meal({ title, rows }: { title: string; rows: MenuRow[] }) {
               {row.cafeteria_name}
               {row.calories != null && ` · ${row.calories} kcal`}
               {row.allergens && ` · Alerjen: ${row.allergens}`}
-              {row.rating != null && ` · Puan: ${Number(row.rating).toFixed(1)}`}
+              {row.rating != null && ` · Ortalama: ${Number(row.rating).toFixed(1)}`}
             </small>
+            {canRate && <StarRating menuId={row.menu_id} dishId={row.dish_id} dish={row.name} />}
           </li>
         ))}
       </ul>

@@ -530,7 +530,7 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [x] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint · `integrity.sql` ile tablolar arası kurallar (`db/README.md`)
 - [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 254 SQL + 10 eşzamanlılık kontrolü
 - [x] `views.sql` (10 view)
-- [ ] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları) · **Ata** (Emre veri dağılımlarını ve kısıt kurallarını verir)
+- [x] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları) · **Ata** (Emre veri dağılımlarını ve kısıt kurallarını verir) — ≈4,75M satır, `db/checks.sql` 0 ihlal
 - [x] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum · **Murat**
 
 ### Faz 3: Backend (REST API) (27 Ekim – 14 Kasım) · Sorumlu: Murat
@@ -545,10 +545,12 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 ### Faz 4: Frontend (5 – 24 Kasım) · Sorumlu: Ata
 - [x] Giriş ve rol bazlı menü
 - [x] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu
-- [ ] İzin, Araç, Lisans, Yemekhane, Vekâlet ekranları
+- [x] İzin, Araç takvimi, Lisans, Yemekhane (puanlama dahil), Bildirimler ekranları
+- [ ] Vekâlet ekranı (çalışan listeleme uç noktası bekleniyor)
 - [x] BEM Asistan sohbet ekranı
-- [ ] Raporlar ekranı (grafiklerle) · **Ata** (Emre sorgu/view çıktılarını sağlar)
-- [ ] Yönetim (CRUD) ekranları
+- [x] Raporlar ekranı (grafiklerle) · **Ata** (Emre sorgu/view çıktılarını sağlar)
+- [x] Finans ödeme ekranı
+- [ ] Yönetim (CRUD) ekranları (çalışan/proje listeleme uç noktası bekleniyor)
 
 ### Faz 4b: AI Özellikleri (10 – 26 Kasım) · Sorumlu: Murat
 - [x] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, embedding)

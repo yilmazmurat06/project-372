@@ -160,7 +160,17 @@ export default function NewRequest() {
                 <div className="three">
                   <Field label="Tutar"><input type="number" step="0.01" min="0.01" value={it.amount} onChange={(e) => setItem(i, { amount: e.target.value })} required /></Field>
                   <Field label="Para birimi"><select value={it.currency_code} onChange={(e) => setItem(i, { currency_code: e.target.value })}>{c.currency.map((k) => <option key={k.currency_code} value={k.currency_code}>{k.currency_code}</option>)}</select></Field>
-                  <Field label="Fiş (JPEG/PNG/PDF, en çok 10 MiB)"><input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setItem(i, { file: e.target.files?.[0] ?? null })} /></Field>
+                  <Field label="Fiş (JPEG/PNG/PDF, en çok 10 MiB)">
+                    {it.file ? (
+                      <div className="file-chip">
+                        <span className="grow" title={it.file.name}>{it.file.name}</span>
+                        <small className="muted">{fmtBytes(it.file.size)}</small>
+                        <button type="button" className="icon-btn" aria-label={`${it.file.name} dosyasını kaldır`} title="Dosyayı kaldır" onClick={() => setItem(i, { file: null })}>×</button>
+                      </div>
+                    ) : (
+                      <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setItem(i, { file: e.target.files?.[0] ?? null })} />
+                    )}
+                  </Field>
                 </div>
                 <Field label="Açıklama (isteğe bağlı)"><input value={it.description} maxLength={255} onChange={(e) => setItem(i, { description: e.target.value })} /></Field>
                 {items.length > 1 && <button type="button" className="link" onClick={() => setItems(items.filter((_, k) => k !== i))}>Kalemi sil</button>}

@@ -7,16 +7,23 @@ import { ThemeToggle } from "../theme";
 import type { RequestRow } from "../types";
 
 export default function Layout() {
-  const { me, logout, canApprove } = useAuth();
+  const { me, logout, canApprove, has } = useAuth();
   const pending = useFetch(() => api.get<{ items: RequestRow[] }>("/approvals", { limit: 1 }));
   const links: [string, string][] = [
     ["/", "Ana sayfa"],
     ["/talepler", "Taleplerim"],
     ["/talepler/yeni", "Yeni talep"],
+    ["/izinler", "İzinlerim"],
+    ["/lisanslar", "Lisanslarım"],
+    ["/araclar", "Araç takvimi"],
     ["/yemekhane", "Yemek takvimi"],
     ["/asistan", "BEM Asistan"],
+    ["/bildirimler", "Bildirimler"],
   ];
   if (canApprove || pending.data?.items.length) links.splice(3, 0, ["/onaylar", "Onay kutusu"]);
+  const manage: [string, string][] = [];
+  if (has("FINANCE")) manage.push(["/odemeler", "Ödemeler"]);
+  if (has("ADMIN", "FINANCE", "DEPT_HEAD")) manage.push(["/raporlar", "Raporlar"]);
   return (
     <div className="shell">
       <aside className="side">
@@ -27,6 +34,8 @@ export default function Layout() {
               {label}
             </NavLink>
           ))}
+          {manage.length > 0 && <span className="nav-group">Yönetim</span>}
+          {manage.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
         </nav>
         <div className="who">
           <div>Çalışan #{me?.employee_id}</div>

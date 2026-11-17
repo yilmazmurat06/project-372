@@ -4,6 +4,7 @@ import { api } from "../api";
 import { Card, ErrorBox, Field, HoldToConfirm, Loading, Page, StatusBadge, TypeTag } from "../components/ui";
 import { useToast } from "../toast";
 import { useAuth } from "../auth";
+import PayForm from "../components/PayForm";
 import { PRIORITY_LABEL, STEP_LABEL, fmtBytes, fmtDate, fmtDateTime, fmtMoney } from "../format";
 import { errorText, useFetch } from "../hooks";
 import type { RequestDetail as Detail, VehicleRow } from "../types";
@@ -20,7 +21,7 @@ const show = (k: string, v: unknown) =>
 export default function RequestDetail() {
   const id = Number(useParams().id);
   const [params] = useSearchParams();
-  const { me } = useAuth();
+  const { me, has } = useAuth();
   const toast = useToast();
   const { data, error, loading, reload } = useFetch(() => api.get<Detail>(`/requests/${id}`), [id]);
   const [busy, setBusy] = useState(false);
@@ -138,6 +139,13 @@ export default function RequestDetail() {
             <button className="primary" disabled={busy} onClick={() => decide("APPROVED")}>Onayla</button>
             <HoldToConfirm disabled={busy} onConfirm={() => decide("REJECTED")}>Reddetmek için basılı tut</HoldToConfirm>
           </div>
+        </Card>
+      )}
+      {has("FINANCE") && data.request_type === "EXPENSE" && data.status === "APPROVED" && (
+        <Card>
+          <h2>Ödeme</h2>
+          <p className="muted">Talep bütün onaylardan geçti. Tutar kalemlerin harcama günündeki kurla TL karşılığı olarak hesaplanır.</p>
+          <PayForm requestId={data.request_id} onPaid={reload} />
         </Card>
       )}
     </Page>

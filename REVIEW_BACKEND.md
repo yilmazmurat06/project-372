@@ -78,3 +78,31 @@ Aşağıdaki backend ifadeleri gerçek PostgreSQL'de ilgili rolle **hatasız ça
 masraf kalemi upsert, fiş ekleme/değiştirme/CASCADE silme, onay adımı oluşturma/aktivasyon/karar, red sonrası araç serbest bırakma, vekâlet, onay kutusu sorgusu,
 menü + puan upsert, sohbet kaydı, finans ödeme transaction'ı, assets/cafeteria/management yönetim ifadeleri, reporting ve chatbot view sorguları (pgvector `<=>` dahil).
 Durum geçişleri (`submit`, `decide`, `cancel`, `pay`) ve yeniden atama dizileri bütünlük tetikleyicileri açıkken baştan sona yeniden oynatıldı (`db/tests/04_backend_flows.sql`) ve çalışıyor.
+
+## Frontend'den istekler (Ata, 17 Kasım 2026)
+
+Frontend'de iki ekran kaldı: **Vekâlet** ve **Yönetim**. İkisinin de yazma uçları hazır (`POST /delegations`, `admin.py` içindeki `PUT`/`DELETE` uçları), ama kayıtları **okuyan/listeleyen** uç yok. Bu yüzden kullanıcı vekili veya üzerinde işlem yapacağı çalışanı ancak numarasını elle yazarak seçebiliyor. Aşağıdakiler eklenirse iki ekran da tamamlanır. Öncelik sırasıyla:
+
+### 11. [Yüksek] Çalışan arama: `GET /employees?q=&limit=`
+- **Kim kullanır:** vekâlet ekranında vekil seçimi (`delegation.manage` olan herkes), yönetim ekranında çalışan seçimi.
+- **Dönüş:** `employee_id`, `first_name`, `last_name`, `dept_id`, departman adı, unvan, `is_active`. Yalnızca bu alanlar yeterli (e-posta/telefon gerekmez).
+- **Davranış:** `q` ad, soyad veya kullanıcı adında arama (ILIKE), varsayılan yalnızca aktif çalışanlar, `limit` en çok 50.
+
+### 12. [Yüksek] `/me` yanıtına ad soyad
+- Şu an `{employee_id, dept_id, roles}` dönüyor; menüde ve başlıkta "Çalışan #121" yazıyor. `first_name`, `last_name` (varsa departman adı) eklenmesi yeterli.
+
+### 13. [Orta] Kullanıcının projeleri: `GET /me/projects`
+- **Kim kullanır:** Yeni talep formundaki "Proje" alanı (şu an elle sayı giriliyor). `validate_project` ile aynı kural: bugün üyesi olunan ve kapanmamış projeler.
+- **Dönüş:** `project_id`, `code`, `name`, `role_in_project`.
+
+### 14. [Orta] Yönetim ekranı için okuma uçları
+- `GET /employees/{id}`: çalışan bilgisi + hesabı var mı / kullanıcı adı / `last_login_at` + mevcut rolleri (`role_id`, `code`). Rol ver/al ve hesap aç/kapat ekranı mevcut durumu göstermek için buna ihtiyaç duyuyor.
+- `GET /employees/{id}/leave-balances`: İK'nın bakiye düzeltmesinden önce mevcut bakiyeyi görmesi için (`PUT /leave-balances/...` var, okuma yok).
+- `GET /projects` ve `GET /projects/{id}/members`: proje üyeliği ekleme ekranı için.
+- Bu uçlar `admin.py`'deki mevcut izin kontrolleriyle (`employee.manage`, `role.assign`, `organization.manage`) korunabilir.
+
+### 15. [Düşük] Kullanıcının kendi yemek puanı
+- `GET /menus` yanıtına kullanıcının kendi puanı (`my_rating`) eklenirse yemek takviminde verilen yıldızlar sayfa yenilenince de görünür. Şu an yalnızca ortalama dönüyor.
+
+> Not: Döviz kuru yönetimi ekranı için ek uca gerek yok (`/catalogs/currency` + `PUT /currencies/...` yeterli); frontend tarafında yapılacak.
+
