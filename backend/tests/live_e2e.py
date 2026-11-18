@@ -59,6 +59,57 @@ with TestClient(app, raise_server_exceptions=False) as c:
     ok("bugünün menüsü geldi", len(d.json()["today_menu"]) > 0)
     ok("bool gerçek bool", isinstance(c.get("/catalogs/leave_type", headers=m).json()[0]["is_paid"], bool))
 
+    # Arayüzün kullandığı okuma uçları gerçek servis rolleri ve psqlODBC ile çalışmalı.
+    lead, hr, admin = tok["kerem.aydin"], tok["zeynep.koc"], tok["can.ozkan"]
+    ok(
+        "profil adı ve departmanı",
+        me["first_name"] == "Mert" and me["last_name"] == "Kaya" and me["department_name"],
+    )
+    result = c.get("/employees", params={"q": "MERT.KAYA"}, headers=lead).json()
+    ok(
+        "vekâlet için çalışan araması",
+        len(result) == 1 and result[0]["employee_id"] == 1042 and "email" not in result[0],
+    )
+    for label, token in (("İK", hr), ("ADMIN", admin)):
+        detail = c.get("/employees/1042", headers=token).json()
+        ok(
+            f"{label} hesap ve rolleri okur",
+            detail["has_account"]
+            and detail["last_login_at"]
+            and detail["username"] == "mert.kaya"
+            and {"role_id": 1, "code": "EMPLOYEE"} in detail["roles"],
+        )
+    own_balances = c.get("/leave-balances", headers=m).json()
+    ok(
+        "İK çalışan bakiyesini görür",
+        own_balances and c.get("/employees/1042/leave-balances", headers=hr).json() == own_balances,
+    )
+    ok("seçilebilir proje", any(p["project_id"] == 11 for p in c.get("/me/projects", headers=m).json()))
+    ok("yönetim proje listesi", any(p["project_id"] == 11 for p in c.get("/projects", headers=admin).json()))
+    ok(
+        "yönetim proje üyeleri",
+        any(p["employee_id"] == 1042 for p in c.get("/projects/11/members", headers=admin).json()),
+    )
+
+    def first_menu_row(token):
+        response = c.get("/menus", headers=token)
+        response.raise_for_status()
+        return response.json()[0]
+
+    dish = first_menu_row(m)
+    rating_path = f"/menus/{dish['menu_id']}/dishes/{dish['dish_id']}/rating"
+    for token, value in ((m, 2), (lead, 5), (m, 4)):
+        assert c.put(rating_path, headers=token, json={"rating": value}).status_code == 200
+    ok(
+        "yeniden okumada kişisel yemek puanı",
+        first_menu_row(m)["my_rating"] == 4 and first_menu_row(lead)["my_rating"] == 5,
+    )
+    other = first_menu_row(hr)
+    ok(
+        "oy vermeyen kullanıcı yalnızca ortalamayı görür",
+        other["my_rating"] is None and other["rating"] is not None,
+    )
+
     # --- İzin: gönder, iki onay (kerem, ayse), bakiye düşer, iptalde iade
     before = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
     r = c.post(

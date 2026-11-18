@@ -9,6 +9,14 @@ def needed(row, detail="Kayıt bulunamadı."):
     return row
 
 
+def leave_balances(tx, employee_id):
+    return tx.all(
+        "SELECT b.*,t.name,b.entitled_days-b.used_days AS remaining_days FROM leave_balance b "
+        "JOIN leave_type t USING(leave_type_id) WHERE b.employee_id=? ORDER BY year DESC,b.leave_type_id",
+        employee_id,
+    )
+
+
 def audit(tx, user, entity, key, action, old=None, new=None):
     tx.execute(
         "INSERT INTO audit_log(actor_id,entity_name,entity_id,action,old_value,new_value) "

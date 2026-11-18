@@ -36,6 +36,10 @@ Yetki matrisi için ana kaynak `../YETKILENDIRME_MODELI.md` dosyasıdır. Ek ola
   ve kilitleme için `chat_session(session_id,employee_id)` SELECT,
   `last_message_at` UPDATE; chat_message ve chat_message_source INSERT ve
   dönen message_id için dar SELECT gerekir. Ham çalışan/masraf erişimi yoktur.
+- Çalışan dizini için app havuzu `job_title(job_title_id,name)` okur. İK ve management
+  hesap özetinde yalnız `employee_id,username,last_login_at` okuyabilir. Management,
+  rol atama ve üyelik ekranları için çalışanın adını, soyadını ve unvan numarasını da okur.
+  İletişim bilgileri ve izin bakiyesi yönetim okumalarında İK havuzuna aittir.
 - INSERT ... RETURNING kullanılan anahtarlar için ilgili kolon SELECT izni,
   SERIAL/BIGSERIAL alanlarda gereken sequence USAGE izinleri gerekir.
 - App fiş/kalem taslak silme, meal_rating upsert, notification okundu işareti
@@ -102,9 +106,9 @@ Fonksiyon eksikse son onay **503** ile geri alınır; sahte başarı dönmez.
 | v_chatbot_menu | cafeteria_name, menu_date, meal_period, dish_name, allergens; yalnızca ortak menü verisi |
 | v_chatbot_policy | doc_id, chunk_no, title, version, content, embedding VECTOR(768); yalnızca is_active ve yürürlük tarihi gelmiş dokümanlar |
 
-Bu view'lar eksikse ilgili endpoint 503 döner. Diğer analitik raporlar için
-Emre'nin sorgu/view çıktıları henüz repoda yoktur; backend bunları uydurmaz.
-Mevcut rapor endpoint'i yalnızca departman harcaması içindir.
+Bu view'lar eksikse ilgili endpoint 503 döner. Rapor API'si departman
+harcamasını sunar. Emre'nin sekiz bağımsız [analitik SQL sorgusu](../db/queries)
+ve [ölçüm sonuçları](../db/perf/RESULTS.md) DB demosu ve son rapor için hazırdır.
 
 ## Entegrasyon kabulü
 

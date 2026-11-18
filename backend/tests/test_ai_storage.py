@@ -57,7 +57,16 @@ def test_malformed_embeddings_fail_as_validation_errors(payload):
 
 
 @pytest.mark.parametrize(
-    "payload", [None, [], {}, {"response": None}, {"response": []}, {"response": "bad json"}]
+    "payload",
+    [
+        None,
+        [],
+        {},
+        {"response": None},
+        {"response": []},
+        {"response": "bad json"},
+        {"response": '{"answer":"Kaynak alanı eksik."}'},
+    ],
 )
 def test_malformed_chat_response_fails_as_validation_error(payload):
     ai = Ollama(Settings(_env_file=None))

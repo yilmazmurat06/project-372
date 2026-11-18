@@ -35,6 +35,10 @@ oluşturulmuş `.env` dosyası veya ayarsız kalmış eski volume varsa durur; v
 İlk kurulum sırasında kesinti olmuş ve gizli dosyalar eksik kalmışsa manuel adımlar
 izlenmelidir. Üst seviye/migration parolaları API konteynerine aktarılmaz.
 
+Docker'da CPU ile çalışan dil modelinin ilk mevzuat yanıtı 90 saniyeyi aşabilir.
+Compose, yerel model çağrısına varsayılan 300 saniye tanır. Süreyi değiştirmek
+için `.env` içinde `WORKDESK_AI_TIMEOUT` değerini saniye olarak ayarlayın.
+
 ### Manuel kurulum veya mevcut ortam
 
 Docker Desktop ve Docker Compose gerekir. Komutlar bu dizinde çalıştırılır. İlk kurulumda
@@ -85,6 +89,13 @@ sahipliği/EXECUTE yetkilerini korur:
 
 ```sh
 docker compose exec -T db psql -U postgres -d workdesk -X -v ON_ERROR_STOP=1 < ../db/functions.sql
+```
+
+18 Kasım öncesi oluşturulmuş yerel veritabanında çalışan araması ve yönetim okumaları için
+güncel sütun izinlerini uygulayın. `backend/` içinden, mevcut veriler ve rol parolalarıyla çalışır.
+
+```sh
+docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -1 -v ON_ERROR_STOP=1 -f - < ../db/roles.sql
 ```
 
 Harici PostgreSQL kullanılıyorsa profil olmadan `docker compose up --build -d` çalıştırılır ve
@@ -185,6 +196,21 @@ ile devam edilir; sayfa uzunluğu toplam bekleyen onay sayısı değildir.
 `GET /approvals/history` yalnızca giriş yapan kişinin verdiği kararları
 limit/offset sayfalamasıyla döndürür.
 
+## Arayüz için okuma uçları
+
+| GET yolu | Yetki ve dönen veri |
+|---|---|
+| `/me` | Oturum sahibinin `employee_id`, `dept_id`, `roles`, `first_name`, `last_name` ve `department_name` alanları. |
+| `/me/projects` | Yeni talepte seçilebilen projelerin `project_id`, `code`, `name` ve `role_in_project` alanları. Proje ACTIVE olmalı ve üyelik bugün geçerli olmalı. Ayrılma günü kapsam dışıdır. |
+| `/employees?q=...&limit=20` | Ad, soyad, tam ad veya kullanıcı adının parçasıyla arar. En çok 50 sonuç döner. Vekâlet yetkilisi kendisi dışındaki aktif hesapları görür. İK ve ADMIN hesapsız çalışanları da bulabilir ve `include_inactive=true` ile pasifleri dahil edebilir. Alanlar `employee_id`, `first_name`, `last_name`, `dept_id`, `department_name`, `job_title`, `is_active`. |
+| `/employees/{id}` | İK veya rol atama yetkisi gerekir. Çalışan özetine `job_title_id`, `has_account`, `username`, `last_login_at` ve `roles` (rol numarası ve kodu) eklenir. Hesapsız çalışanda iki hesap alanı `null` döner. İletişim ve istihdam ayrıntılarını yalnız İK alır. |
+| `/employees/{id}/leave-balances` | İK, seçtiği çalışanın yıllara ve izin türlerine göre bakiyelerini kendi bakiye ekranıyla aynı alanlarda alır. |
+| `/projects`, `/projects/{id}/members` | Organizasyon yönetimi yetkisi gerekir. İlk uç departman ve lider adlarıyla tüm proje durumlarını listeler. İkincisi üyelerin adlarını, rollerini, katılma ve ayrılma tarihlerini getirir. Her ikisi de `limit` (1–200, varsayılan 100) ve `offset` kabul eder. |
+| `/menus` | Her menü/yemek satırında ortalama `rating` ve oturum sahibinin verdiği `my_rating` (1–5) bulunur. Kullanıcı henüz oy vermediyse `my_rating` değeri `null` olur. |
+
+Liste uçları bir JSON dizisi döndürür. Var olan çalışan veya projede ilişkili kayıt yoksa dizi boştur.
+Çalışan detayı, çalışan bakiyesi veya proje üyeleri sorgusunda üst kayıt bulunamazsa yanıt 404 olur.
+
 ## Mevzuat ve sohbet
 
 `POST /policies`: HR/ADMIN için multipart `file` (UTF-8 metin veya metin
@@ -212,6 +238,11 @@ görür; alt departmanlar otomatik dahil edilmez. Diğer analitik raporların
 sorgu/view uygulaması Emre'nin kapsamındadır.
 
 ## Doğrulama
+
+18 Kasım 2026 tarihinde 120 yerel test, 9 canlı ODBC testi ve 47 canlı HTTP
+kontrolü geçti. Beş mevzuat belgesiyle gerçek Ollama üzerinden “60 EUR” yanıtı,
+atıf yapılan masraf politikası parçası ve sohbet geçmişi doğrulandı.
+Diğer akışlar ve donanım ölçümleri [teknik raporda](REPORT.md) bulunuyor.
 
 11 Kasım 2026 canlı doğrulaması: **126 backend testi geçti; atlanan test yok**
 (117 birim/HTTP testi + 9 gerçek PostgreSQL/ODBC testi). Docker içinde Python 3.12.16,
@@ -296,6 +327,5 @@ backend/.venv/bin/python docs/diagram/build_report_pdf.py backend/examples --out
 ```
 
 Demo mevzuatı PDF'i beş sayfadır. Kaynak `.txt` dosyaları ayrı ayrı veya birleşik PDF
-olarak `/policies` üzerinden yüklenebilir. Ara rapor PDF'i mevcut ara rapor metninin
-derlemesidir; içinde referans verilen `TABLOLAR.md` bu checkout'ta bulunmuyor.
+olarak `/policies` üzerinden yüklenebilir. Ara raporun başvurduğu [tablo kataloğu](../TABLOLAR.md) repodadır.
 PDF üretilmesi teslimin veya ortak son okumanın tamamlandığı anlamına gelmez.

@@ -16,8 +16,9 @@ from . import ai, workflow
 from .admin import router as admin_router
 from .config import Settings
 from .db import Database
+from .directory import router as directory_router
 from .models import Chat, Decision, Delegation, ExpenseItem, LeaveCorrection, Payment, Rating, RequestInput
-from .repository import audit, insert, needed, owned_draft
+from .repository import audit, insert, leave_balances, needed, owned_draft
 from .security import User, current_user, issue_token, load_user, require, verify_password
 from .storage import MAX_FILE, Storage
 from .throttle import LoginThrottle
@@ -62,6 +63,7 @@ def create_app(settings=None, database=None, ai_client=None):
         allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(admin_router)
+    app.include_router(directory_router)
 
     @app.exception_handler(Exception)
     async def database_error(request, exc):
@@ -140,7 +142,25 @@ def create_app(settings=None, database=None, ai_client=None):
 
     @app.get("/me", tags=["auth"])
     def me(user: User = Depends(current_user)):
-        return {"employee_id": user.employee_id, "dept_id": user.dept_id, "roles": sorted(user.roles)}
+        with database.transaction() as tx:
+            profile = needed(
+                tx.one(
+                    "SELECT e.employee_id,e.dept_id,e.first_name,e.last_name,d.name AS department_name "
+                    "FROM employee e JOIN department d USING(dept_id) WHERE e.employee_id=?",
+                    user.employee_id,
+                )
+            )
+        return {**profile, "roles": sorted(user.roles)}
+
+    @app.get("/me/projects", tags=["requests"])
+    def my_projects(user: User = Depends(current_user)):
+        with database.transaction() as tx:
+            return tx.all(
+                "SELECT p.project_id,p.code,p.name,pm.role_in_project"
+                + workflow.CURRENT_PROJECT_MEMBERSHIP
+                + " ORDER BY p.code",
+                user.employee_id,
+            )
 
     @app.post("/requests", status_code=201, tags=["requests"])
     def create_request(data: RequestInput, user: User = Depends(current_user)):
@@ -460,11 +480,7 @@ def create_app(settings=None, database=None, ai_client=None):
     @app.get("/leave-balances", tags=["catalogs"])
     def balances(user: User = Depends(current_user)):
         with database.transaction() as tx:
-            return tx.all(
-                "SELECT b.*,t.name,b.entitled_days-b.used_days AS remaining_days FROM leave_balance b "
-                "JOIN leave_type t USING(leave_type_id) WHERE b.employee_id=? ORDER BY year DESC",
-                user.employee_id,
-            )
+            return leave_balances(tx, user.employee_id)
 
     @app.get("/licenses", tags=["catalogs"])
     def licenses(user: User = Depends(current_user)):
@@ -524,9 +540,13 @@ def create_app(settings=None, database=None, ai_client=None):
                 "SELECT m.menu_id,m.menu_date,m.meal_period,c.name AS cafeteria_name,d.*,"
                 "(SELECT string_agg(a.name,', ' ORDER BY a.name) FROM dish_allergen da "
                 "JOIN allergen a USING(allergen_id) WHERE da.dish_id=d.dish_id) AS allergens,"
-                "(SELECT AVG(rating) FROM meal_rating r WHERE r.menu_id=m.menu_id AND r.dish_id=d.dish_id) AS rating "
+                "(SELECT AVG(rating) FROM meal_rating r WHERE r.menu_id=m.menu_id AND r.dish_id=d.dish_id) AS rating, "
+                "mine.rating AS my_rating "
                 "FROM daily_menu m JOIN cafeteria c USING(cafeteria_id) JOIN menu_item mi USING(menu_id) "
-                "JOIN dish d USING(dish_id) WHERE m.menu_date BETWEEN ? AND ? ORDER BY m.menu_date,m.menu_id,d.dish_id",
+                "JOIN dish d USING(dish_id) LEFT JOIN meal_rating mine "
+                "ON mine.menu_id=m.menu_id AND mine.dish_id=d.dish_id AND mine.employee_id=? "
+                "WHERE m.menu_date BETWEEN ? AND ? ORDER BY m.menu_date,m.menu_id,d.dish_id",
+                user.employee_id,
                 start,
                 start + timedelta(days=6),
             )

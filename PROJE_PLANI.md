@@ -1,7 +1,7 @@
 # BIL372 Veritabanı Projesi: Şirket İçi Talep ve Onay Paneli
 
 > Çalışma adı: **WorkDesk**. İsim sonra değişebilir.
-> Tasarım başlangıcı: 14 Ekim 2026. Uygulama durumu 11 Kasım 2026 tarihinde kod ve testlerle karşılaştırıldı.
+> Tasarım başlangıcı: 14 Ekim 2026. 18 Kasım 2026 kontrolünde açık işler [ekip görev durumuna](EKIP_GOREV_DURUMU.md) işlendi.
 > Güncel Murat kapsamı ve doğrulama sınırları: [Teknik katkı raporu](backend/REPORT.md). İşaretli uygulama maddeleri kodun mevcut olduğunu gösterir; teslim veya bu oturumda canlı doğrulama anlamına gelmez.
 
 **Grup üyeleri ve sorumluluk alanları**
@@ -441,7 +441,7 @@ Not: Sentetik fişler için gerçek görsel üretilmez. `receipt_file` satırlar
 | Frontend | **React + Vite + TypeScript** | Dashboard tipi arayüz için hızlı geliştirme |
 | AI | **Ollama** üzerinde açık ağırlıklı modeller (dil ve embedding). Model seçimi Faz 4'te yapılacak | Şirket içinde çalışır, internet veya ücretli API gerektirmez. Backend, AI'ya tek bir `ai` modülü üzerinden erişir; böylece model veya sağlayıcı sonradan değiştirilebilir |
 | Vektör arama | **pgvector** (PostgreSQL eklentisi) | Mevzuat parçaları ayrı bir veritabanında değil, aynı PostgreSQL'de tutulur. Ders kapsamında indeks konusuna da örnek olur |
-| Yerel ortam | **Docker Compose** (db + api + web) | Tüm ekip aynı ortamda çalışır. ODBC sürücüsü API imajına kurulur, böylece kimse kendi makinesinde uğraşmaz |
+| Yerel ortam | **Docker Compose** (PostgreSQL, API, Ollama) ve host üzerinde Vite | ODBC sürücüsü API imajında bulunur. React arayüzü yerel Vite sunucusundan API'ye bağlanır. |
 
 > **ODBC notu:** Veritabanı erişimi tek bir `db` modülünün arkasında tutulacak (bağlantı havuzu, `transaction()` yardımcısı, parametreli sorgu). `pyodbc` varsayılan olarak autocommit kapalı çalışır. Bu sayede BEGIN / COMMIT / ROLLBACK açıkça kodda görünür ve rapora örnek olarak konabilir. Toplu veri yükleme ise (§7.4) performans için ODBC yerine doğrudan `COPY` ile yapılır.
 
@@ -503,7 +503,7 @@ Her sorgu için şu adımlar izlenecek:
 
 ## 10. Faz Planı
 
-Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 sıkıştırılmış durumda.
+Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösterir.
 
 ### Faz 0: Kapsam ve Kararlar (14–15 Ekim)
 - [x] Grup üyeleri: Emre İnci, Bekir Ata Yıldırım, Murat Yılmaz
@@ -518,9 +518,9 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 ### Faz 1: Kavramsal ve Mantıksal Tasarım → **ARA RAPOR** (15–20 Ekim) · Ortak (madde başına sorumlu belirtilmiştir)
 - [x] Gereksinim analizi metni (§2, §3) · **Murat** (yazım), Ata (ekran/menü gereksinimleri), Emre (gözden geçirme)
 - [x] EER diyagramı (`docs/eer.png`, `docs/diagram/build_eer.py`): superclass/subclass, weak entity, recursive ve ternary ilişkiler · **Emre**
-- [ ] EER'den ilişkisel şemaya geçiş ve şema diyagramı · **Emre**
+- [x] EER'den ilişkisel şemaya geçiş ve şema diyagramı (`ARA_RAPOR.md` §4 ve `docs/sema.png`) · **Emre**
 - [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre** (tablo bazında), Murat (gözden geçirme)
-- [ ] Tablo, anahtar ve kısıt listesi (§5) · **Emre**
+- [x] Tablo, anahtar ve kısıt listesi (§5, `TABLOLAR.md`, `db/schema.sql`) · **Emre**
 - [ ] Menü ve fonksiyon listesi (§8.2) (Murat API listesi: `backend/README.md`, `backend/REPORT.md` ve `/openapi.json` hazır; ortak ekran listesinin son okuması bekliyor) · **Ata** (menü/ekranlar), Murat (API fonksiyonları)
 - [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (30 Ekim'de PostgreSQL 16 + pgvector üzerinde çalıştırılıp doğrulandı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir · **Emre**
 - [x] Ara rapor PDF derlemesi: `output/pdf/ARA_RAPOR.pdf` (teslim teyidi değildir)
@@ -539,6 +539,7 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [x] İzin, araç, lisans, masraf, yemekhane ve rapor endpoint'leri
 - [x] Merkezi izin/policy katmanı ve servis bazlı bağlantı havuzları
 - [x] Transaction/rollback, sahiplik, vekâlet, rol iptali ve DB erişim sınırları için entegrasyon testleri
+- [x] Ata'nın 17 Kasım talepleri (11–15). Çalışan araması, profil ve proje seçimi, yönetim okumaları ve kişisel yemek puanı. Alanlar ve yetkiler [backend kılavuzunda](backend/README.md#arayüz-için-okuma-uçları).
 
 > 11 Kasım canlı kontrolü: Docker başlatıldı; 126 backend testi (9 canlı ODBC dahil), 254 SQL, 10 eşzamanlılık ve 37 canlı HTTP kontrolü geçti. Ruff temiz. Yeni izin/İK kuralı, gerçek aktör denetim kaydı ve bakiye iadesi doğrulandı. Tam Compose kurulum betiği ve gerçek Ollama çağrısı bu takip çalışmasında yeniden sınanmadı.
 
@@ -546,11 +547,11 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 - [x] Giriş ve rol bazlı menü
 - [x] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu
 - [x] İzin, Araç takvimi, Lisans, Yemekhane (puanlama dahil), Bildirimler ekranları
-- [ ] Vekâlet ekranı (çalışan listeleme uç noktası bekleniyor)
+- [ ] Vekâlet ekranı · **Ata**. Çalışan arama ve vekâlet API'leri bu dalda hazır.
 - [x] BEM Asistan sohbet ekranı
 - [x] Raporlar ekranı (grafiklerle) · **Ata** (Emre sorgu/view çıktılarını sağlar)
 - [x] Finans ödeme ekranı
-- [ ] Yönetim (CRUD) ekranları (çalışan/proje listeleme uç noktası bekleniyor)
+- [ ] Yönetim (CRUD) ekranları · **Ata**. Çalışan, bakiye, proje ve üyelik okuma uçları bu dalda hazır.
 
 ### Faz 4b: AI Özellikleri (10 – 26 Kasım) · Sorumlu: Murat
 - [x] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, embedding)
@@ -568,7 +569,7 @@ Bugün: **17 Ekim 2026**. Ara rapora **3 gün** var. Bu yüzden Faz 0 ve Faz 1 s
 ### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık) · Ortak (madde başına sorumlu belirtilmiştir)
 - [x] Murat’ın mimari/backend/AI teknik katkı raporu (`backend/REPORT.md`); ortak son rapora birleştirilecek
 - [ ] Son rapor (yönergedeki 8 başlık eksiksiz) · veritabanı tasarımı, kısıt, indeks ve sorgu bölümleri **Emre**; mimari, backend ve AI bölümleri **Murat**; arayüz ve veri üretimi bölümleri **Ata**
-- [ ] Ortam bilgileri (donanım, yazılım, VTYS sürümü) · **Murat** — gözlenen yazılım/OS bilgisi `backend/REPORT.md` içinde; final demo donanımı ve çalışan VTYS sürümü canlı ortamda eklenecek
+- [x] Çalışan yerel demo ortamının donanımı, yazılımı ve VTYS sürümü · **Murat**. Ölçümler [teknik raporda](backend/REPORT.md). Ekip farklı bir sunum makinesi seçerse değerleri orada güncelleyecek.
 - [ ] Uygulama tanıtımı ve örnek kullanım ekran görüntüleri · **Ata**
 - [ ] Demo senaryosu provası (§11) · hepsi. Senaryo adımları: 1–5 ve 8 Murat/Ata (uygulama akışı), 9–11 Emre (DB kısıtları, roller, `EXPLAIN ANALYZE`), 6–7 Murat/Ata
 - [ ] **Son rapor ve kod teslimi: 3 Aralık 23:59**
