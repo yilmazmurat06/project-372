@@ -67,6 +67,13 @@ SELECT pg_temp.expect_error('app: talep silemez', $$DELETE FROM request WHERE re
 SELECT pg_temp.expect_error('app: talep sahibini değiştiremez', $$UPDATE request SET requester_id = 1043 WHERE request_id = 920001$$, '42501', :'R');
 SELECT pg_temp.expect_error('app: kullanıcı adı/parola değiştiremez', $$UPDATE user_account SET password_hash = 'x' WHERE employee_id = 1042$$, '42501', :'R');
 SELECT pg_temp.expect_error('app: DDL (CREATE TABLE)', $$CREATE TABLE public.hack (x int)$$, '42501', :'R');
+-- Arayüz okuma uçları (backend/workdesk/main.py /me, /me/projects, /menus; directory.py /employees)
+SELECT pg_temp.expect_ok('app: /me profil (ad, soyad, departman)', $$SELECT e.employee_id, e.dept_id, e.first_name, e.last_name, d.name AS department_name FROM employee e JOIN department d USING (dept_id) WHERE e.employee_id = 1042$$, :'R');
+SELECT pg_temp.expect_ok('app: /me/projects güncel aktif üyelikler', $$SELECT p.project_id, p.code, p.name, pm.role_in_project FROM project_member pm JOIN project p USING (project_id) WHERE pm.employee_id = 1042 AND pm.joined_at <= CURRENT_DATE AND (pm.left_at IS NULL OR pm.left_at > CURRENT_DATE) AND p.status = 'ACTIVE' ORDER BY p.code$$, :'R');
+SELECT pg_temp.expect_ok('app: çalışan arama (vekil seçimi, unvan adıyla)', $$SELECT e.employee_id, e.first_name, e.last_name, e.dept_id, d.name AS department_name, j.name AS job_title, e.is_active FROM employee e JOIN department d USING (dept_id) JOIN job_title j USING (job_title_id) LEFT JOIN user_account u USING (employee_id) WHERE u.employee_id IS NOT NULL AND e.employee_id <> 205 AND e.is_active = TRUE AND ((e.first_name || ' ' || e.last_name) ILIKE '%mert%' ESCAPE '!' OR u.username ILIKE '%mert%' ESCAPE '!') ORDER BY e.last_name, e.first_name, e.employee_id LIMIT 20$$, :'R');
+SELECT pg_temp.expect_ok('app: /menus ortalama + kişisel puan (my_rating)', $$SELECT m.menu_id, m.menu_date, m.meal_period, c.name AS cafeteria_name, d.*, (SELECT string_agg(a.name, ', ' ORDER BY a.name) FROM dish_allergen da JOIN allergen a USING (allergen_id) WHERE da.dish_id = d.dish_id) AS allergens, (SELECT AVG(rating) FROM meal_rating r WHERE r.menu_id = m.menu_id AND r.dish_id = d.dish_id) AS rating, mine.rating AS my_rating FROM daily_menu m JOIN cafeteria c USING (cafeteria_id) JOIN menu_item mi USING (menu_id) JOIN dish d USING (dish_id) LEFT JOIN meal_rating mine ON mine.menu_id = m.menu_id AND mine.dish_id = d.dish_id AND mine.employee_id = 1042 WHERE m.menu_date BETWEEN CURRENT_DATE - 6 AND CURRENT_DATE ORDER BY m.menu_date, m.menu_id, d.dish_id$$, :'R');
+SELECT pg_temp.expect_error('app: unvan tablosunda yalnız numara/ad okunur (level kapalı)', $$SELECT level FROM job_title$$, '42501', :'R');
+SELECT pg_temp.expect_error('app: hesap özetinde son giriş zamanı kapalı', $$SELECT last_login_at FROM user_account$$, '42501', :'R');
 
 -- ===========================================================================
 \echo '--- workdesk_hr'
@@ -90,6 +97,10 @@ SELECT pg_temp.expect_error('hr: used_days doğrudan değiştiremez', $$UPDATE l
 SELECT pg_temp.expect_error('hr: masraf ödeyemez', $$INSERT INTO reimbursement_payment (request_id, amount_try, paid_by) VALUES (920002, 80, 150)$$, '42501', :'R');
 SELECT pg_temp.expect_error('hr: talep okuyamaz', $$SELECT * FROM request$$, '42501', :'R');
 SELECT pg_temp.expect_error('hr: çalışan silemez', $$DELETE FROM employee WHERE employee_id = 1043$$, '42501', :'R');
+-- Yönetim ekranı okumaları (backend/workdesk/directory.py, İK havuzu)
+SELECT pg_temp.expect_ok('hr: çalışan detayı (iletişim + hesap özeti + roller)', $$SELECT e.employee_id, e.first_name, e.last_name, e.dept_id, d.name AS department_name, j.name AS job_title, e.is_active, e.job_title_id, u.employee_id IS NOT NULL AS has_account, u.username, u.last_login_at, e.email, e.phone, e.hire_date, e.manager_id, e.employment_type FROM employee e JOIN department d USING (dept_id) JOIN job_title j USING (job_title_id) LEFT JOIN user_account u USING (employee_id) WHERE e.employee_id = 1042; SELECT r.role_id, r.code FROM employee_role er JOIN app_role r USING (role_id) WHERE er.employee_id = 1042 ORDER BY r.code$$, :'R');
+SELECT pg_temp.expect_ok('hr: başka çalışanın izin bakiyeleri', $$SELECT employee_id FROM employee WHERE employee_id = 1042; SELECT b.*, t.name, b.entitled_days - b.used_days AS remaining_days FROM leave_balance b JOIN leave_type t USING (leave_type_id) WHERE b.employee_id = 1042 ORDER BY year DESC, b.leave_type_id$$, :'R');
+SELECT pg_temp.expect_error('hr: hesabın tüm kolonları okunamaz (SELECT *)', $$SELECT * FROM user_account$$, '42501', :'R');
 
 -- ===========================================================================
 \echo '--- workdesk_finance'
@@ -129,6 +140,15 @@ SELECT pg_temp.expect_error('management: ödeme yapamaz (ADMIN finans yetkisi ka
 SELECT pg_temp.expect_error('management: çalışan kaydı değiştiremez (HR işi)', $$UPDATE employee SET is_active = FALSE WHERE employee_id = 1042$$, '42501', 'workdesk_management');
 SELECT pg_temp.expect_error('management: izin bakiyesi', $$UPDATE leave_balance SET entitled_days = 99$$, '42501', 'workdesk_management');
 SELECT pg_temp.expect_error('management: parola özeti', $$SELECT password_hash FROM user_account$$, '42501', 'workdesk_management');
+-- Yönetim ekranı okumaları (backend/workdesk/directory.py, management havuzu)
+SELECT pg_temp.expect_ok('management: çalışan detayı (rol atama: ad, unvan, hesap özeti, roller)', $$SELECT e.employee_id, e.first_name, e.last_name, e.dept_id, d.name AS department_name, j.name AS job_title, e.is_active, e.job_title_id, u.employee_id IS NOT NULL AS has_account, u.username, u.last_login_at FROM employee e JOIN department d USING (dept_id) JOIN job_title j USING (job_title_id) LEFT JOIN user_account u USING (employee_id) WHERE e.employee_id = 1042; SELECT r.role_id, r.code FROM employee_role er JOIN app_role r USING (role_id) WHERE er.employee_id = 1042 ORDER BY r.code$$, 'workdesk_management');
+SELECT pg_temp.expect_ok('management: proje listesi (departman + lider adı)', $$SELECT p.*, d.name AS department_name, e.first_name AS lead_first_name, e.last_name AS lead_last_name FROM project p JOIN department d USING (dept_id) JOIN employee e ON e.employee_id = p.lead_employee_id ORDER BY p.code LIMIT 100 OFFSET 0$$, 'workdesk_management');
+SELECT pg_temp.expect_ok('management: proje üyeleri', $$SELECT project_id FROM project WHERE project_id = 11; SELECT pm.employee_id, e.first_name, e.last_name, pm.joined_at, pm.left_at, pm.role_in_project FROM project_member pm JOIN employee e USING (employee_id) WHERE pm.project_id = 11 ORDER BY e.last_name, e.first_name, pm.employee_id, pm.joined_at DESC LIMIT 100 OFFSET 0$$, 'workdesk_management');
+SELECT pg_temp.expect_error('management: çalışan e-postası (İK verisi)', $$SELECT email FROM employee$$, '42501', 'workdesk_management');
+SELECT pg_temp.expect_error('management: telefon/işe giriş/yönetici/istihdam türü (İK verisi)', $$SELECT phone, hire_date, manager_id, employment_type FROM employee$$, '42501', 'workdesk_management');
+SELECT pg_temp.expect_error('management: çalışanın tüm kolonları okunamaz (SELECT *)', $$SELECT * FROM employee$$, '42501', 'workdesk_management');
+SELECT pg_temp.expect_error('management: izin bakiyesi okuyamaz (İK verisi)', $$SELECT * FROM leave_balance$$, '42501', 'workdesk_management');
+SELECT pg_temp.expect_error('management: hesabın tüm kolonları okunamaz (SELECT *)', $$SELECT * FROM user_account$$, '42501', 'workdesk_management');
 
 -- ===========================================================================
 \echo '--- workdesk_reporting (demo adım 10)'

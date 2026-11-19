@@ -2,7 +2,9 @@
 
 **Karar tarihi:** 19 Ekim 2026
 
-**Durum:** 9 DB rolü ve GRANT matrisi `db/roles.sql` içinde uygulandı; iş akışı fonksiyonu `db/functions.sql`, bütünlük kuralları `db/integrity.sql` içindedir. Rol sınırları PostgreSQL 16 üzerinde `db/tests/` ile doğrulandı (§9'daki DB düzeyi maddeler). Backend'in canlı ODBC ile uçtan uca entegrasyon testleri henüz yapılmadı.
+**Durum:** 9 DB rolü ve GRANT matrisi `db/roles.sql` içinde uygulandı; iş akışı fonksiyonu `db/functions.sql`, bütünlük kuralları `db/integrity.sql` içindedir. Rol sınırları PostgreSQL 16 üzerinde `db/tests/` ile doğrulandı (§9'daki DB düzeyi maddeler). Backend'in canlı ODBC entegrasyon testleri 10 Kasım 2026'dan beri geçiyor (`backend/tests`, `WORKDESK_INTEGRATION=1`; ayrıca `backend/tests/live_e2e.py`).
+
+**19 Kasım 2026 güncellemesi:** Vekâlet ve yönetim ekranlarının okuma uçları (`GET /employees`, `/employees/{id}`, `/employees/{id}/leave-balances`, `/projects`, `/projects/{id}/members`, `/me`, `/me/projects`) için sütun düzeyindeki ek izinler §3, §5 ve §9'a işlendi. `db/tests/03_role_grants.sql` bu okumaları ilgili rollerle çalıştırır ve İK verisinin yönetim rolüne kapalı kaldığını doğrular.
 
 Bu belge uygulama rolleri, PostgreSQL rolleri ve backend kontrolleri için esas kaynaktır. [Proje planı](PROJE_PLANI.md), [ara rapor](ARA_RAPOR.md) ve [tablo kataloğu](TABLOLAR.md) bu modelin özetini içerir.
 
@@ -40,12 +42,12 @@ Toplam **9 PostgreSQL rolü** planlanır. Aşağıdaki tablo yetki kapsamını t
 
 | İşlem / servis | DB rolü | Planlanan erişim sınırı |
 |---|---|---|
-| Kimlik doğrulama, temel çalışan ve talep akışı | `workdesk_app` | Kimlik/rol sorguları, gerekli katalog okumaları, talep/alt tür/kalem/fiş/onay/vekâlet işlemleri, kendi sohbet geçmişini sunma ve puanlama; rol atama, ödeme veya katalog yönetimi yok |
-| İK yönetimi | `workdesk_hr` | Çalışan ve izin yönetimi, mevzuat yükleme; uygulama rolü atama yok |
+| Kimlik doğrulama, temel çalışan ve talep akışı | `workdesk_app` | Kimlik/rol sorguları, gerekli katalog okumaları, talep/alt tür/kalem/fiş/onay/vekâlet işlemleri, kendi sohbet geçmişini sunma ve puanlama; çalışan aramasında ad, departman ve unvan adı (`job_title(job_title_id, name)`); rol atama, ödeme veya katalog yönetimi yok. Hesap tablosunda yalnız `employee_id, username, password_hash` okunur, `last_login_at` yalnız güncellenir |
+| İK yönetimi | `workdesk_hr` | Çalışan ve izin yönetimi, mevzuat yükleme; çalışan detayı (iletişim ve istihdam bilgileri dahil), hesap özeti (`employee_id, username, last_login_at`) ve başka çalışanın izin bakiyesi okuması; parola özeti okunamaz; uygulama rolü atama yok |
 | Ödeme | `workdesk_finance` | Onaylı masrafı okuma, ödeme ekleme ve aynı transaction içindeki sınırlı talep durum güncellemesi |
 | Araç ve lisans yönetimi | `workdesk_assets` | Araç/yazılım katalogları ve atamalar; gerekli ilgili talep okumaları ve durum güncellemeleri |
 | Yemekhane yönetimi | `workdesk_cafeteria` | Yemek, alerjen, menü ve ilişki tablolarının yönetimi |
-| Uygulama yönetimi | `workdesk_management` | Departman, unvan, proje/üyelik, uygulama rolü/ataması, onay kuralı, masraf kategorisi, para birimi/kur ve mevzuat yönetimi |
+| Uygulama yönetimi | `workdesk_management` | Departman, unvan, proje/üyelik, uygulama rolü/ataması, onay kuralı, masraf kategorisi, para birimi/kur ve mevzuat yönetimi. Rol atama ve üyelik ekranları için çalışanda yalnız `employee_id, first_name, last_name, dept_id, job_title_id, is_active`; hesapta yalnız `employee_id, username, last_login_at` okunur. E-posta, telefon, işe giriş, yönetici, istihdam türü, izin bakiyesi ve parola özeti kapalıdır |
 | Raporlama | `workdesk_reporting` | Yalnızca açıkça izin verilen rapor view'larında SELECT; bütün `v_*` view'larına toplu izin verilmez |
 | Asistan veri okuması ve cevap kaydı | `workdesk_chatbot` | `v_chatbot_menu`, `v_chatbot_policy` üzerinde SELECT; gerekli sohbet/kaynak kayıtlarını ekleme; masraf/çalışan tablolarını okuma yok |
 | Kurulum / migration | `workdesk_admin` | Şema ve GRANT yönetimi; normal uygulama trafiğinde kullanılmaz |
@@ -94,6 +96,11 @@ FastAPI tarafında sorumluluklar:
 | Rol atama | ADMIN izni; rol değişikliği denetim kaydı; HR rolü tek başına yeterli değil |
 | Sohbet geçmişi | `chat_session.employee_id` doğrulanmış kullanıcıyla eşleşmeli |
 | Vekâlet | Asıl onaylayıcı korunur; vekâlet tarih/tür kapsamı karar anında geçerli olmalı; aynı asıl onaylayıcının tarihleri çakışan vekâletleri türden bağımsız reddedilir |
+| Çalışan arama (`GET /employees`) | `delegation.manage` (PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, ADMIN) yalnız hesabı olan, aktif ve kendisi dışındaki çalışanları görür. `employee.manage` (HR) veya `role.assign` (ADMIN) hesapsız çalışanları da görür, `include_inactive=true` ile pasifleri ekleyebilir. Yanıt yalnız ad, soyad, departman, unvan ve aktiflik içerir; en çok 50 satır |
+| Çalışan detayı (`GET /employees/{id}`) | HR veya ADMIN. HR `workdesk_hr` ile iletişim/istihdam ayrıntılarını da alır; yalnız ADMIN olan kullanıcı `workdesk_management` ile çalışan özeti, hesap özeti ve rollerle sınırlıdır |
+| Başka çalışanın izin bakiyesi | Yalnız `leave.manage` (HR), `workdesk_hr` havuzu |
+| Proje listesi ve üyeleri | Yalnız `organization.manage` (ADMIN), `workdesk_management` havuzu |
+| Profil ve proje seçimi (`/me`, `/me/projects`) | Yalnız oturum sahibinin kaydı; projeler talep açmadaki aktif üyelik kuralıyla (`validate_project`) aynı koşulla listelenir |
 
 Kişisel atamada `approval_step.approver_id` asıl onaylayıcıyı, rol atamasında `approver_role_id` yetkili rolü tutar. `decided_by_id` gerçek karar vereni, `delegation_id` kullanılan kişisel vekâleti kaydeder. Vekilin onay kutusu aktif kişisel vekâletleri de sorgular.
 
@@ -160,11 +167,12 @@ RLS sonradan eklenirse doğrulanmış kullanıcı bağlamı transaction kapsamı
 - `workdesk_app` ile doğrudan rol ataması, ödeme ve genel bakiye yönetimi reddedilir; izinli son onay fonksiyonu gerekli yan etkileri atomik uygular.
 - Reporting ve chatbot rolleri yetkisiz ham tabloları okuyamaz; runtime rolleri DDL ve audit UPDATE/DELETE yapamaz.
 - Departman filtreleri liste, rapor ve export yollarında çalışır.
+- Yönetim rolü rol atama ve proje ekranları için çalışan adını, unvan numarasını ve hesap özetini okuyabilir; e-posta, telefon, işe giriş, yönetici, istihdam türü, izin bakiyesi ve parola özetini okuyamaz. İK rolü hesap özetini okuyabilir, parola özetini okuyamaz. `workdesk_app` unvanın yalnız numarasını ve adını okur.
 - Transaction hatasında bütün değişiklikler geri alınır; havuzdan yeniden alınan bağlantıda önceki işlemin durumu kalmaz.
 
 ## 10. Uygulama işleri ve kaynaklar
 
-Uygulananlar: `db/roles.sql` izin matrisi, dar kapsamlı iş akışı fonksiyonu ve DB düzeyi yetki testleri. Kalanlar: canlı ODBC üzerinden backend entegrasyon testleri (`WORKDESK_INTEGRATION=1`). Bu belge yeni iş tablosu eklemez; tablo sayısı 42, uygulama rolü sayısı 8 olarak kalır.
+Uygulananlar: `db/roles.sql` izin matrisi, dar kapsamlı iş akışı fonksiyonu, DB düzeyi yetki testleri (`db/tests/`, 19 Kasım 2026: 271 SQL + 10 eşzamanlılık kontrolü) ve canlı ODBC üzerinden backend entegrasyon testleri (`WORKDESK_INTEGRATION=1`). Bu belge yeni iş tablosu eklemez; tablo sayısı 41, uygulama rolü sayısı 7 olarak kalır (`TABLOLAR.md`, `db/schema.sql`, `db/seed_minimal.sql`).
 
 - [PostgreSQL 16 — SET ROLE](https://www.postgresql.org/docs/16/sql-set-role.html): rol geçişi, üyelik ve LOCAL kapsamı.
 - [PostgreSQL 16 — Row Security Policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html): satır politikaları ve bypass istisnaları.

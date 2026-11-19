@@ -528,7 +528,7 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 
 ### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata, Docker ortamı: Murat)
 - [x] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint · `integrity.sql` ile tablolar arası kurallar (`db/README.md`)
-- [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 254 SQL + 10 eşzamanlılık kontrolü
+- [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 271 SQL + 10 eşzamanlılık kontrolü (19 Kasım: vekâlet/yönetim okuma uçlarının sütun izinleri ve İK verisinin yönetim rolüne kapalılığı dahil; ayrıntı [yetkilendirme modelinde](YETKILENDIRME_MODELI.md))
 - [x] `views.sql` (10 view)
 - [x] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları) · **Ata** (Emre veri dağılımlarını ve kısıt kurallarını verir) — ≈4,75M satır, `db/checks.sql` 0 ihlal
 - [x] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum · **Murat**
@@ -547,11 +547,11 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Giriş ve rol bazlı menü
 - [x] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu
 - [x] İzin, Araç takvimi, Lisans, Yemekhane (puanlama dahil), Bildirimler ekranları
-- [ ] Vekâlet ekranı · **Ata**. Çalışan arama ve vekâlet API'leri bu dalda hazır.
+- [ ] Vekâlet ekranı · **Ata**. Çalışan arama ve vekâlet API'leri `main`'de hazır (PR #1, 19 Kasım).
 - [x] BEM Asistan sohbet ekranı
 - [x] Raporlar ekranı (grafiklerle) · **Ata** (Emre sorgu/view çıktılarını sağlar)
 - [x] Finans ödeme ekranı
-- [ ] Yönetim (CRUD) ekranları · **Ata**. Çalışan, bakiye, proje ve üyelik okuma uçları bu dalda hazır.
+- [ ] Yönetim (CRUD) ekranları · **Ata**. Çalışan, bakiye, proje ve üyelik okuma uçları `main`'de hazır (PR #1, 19 Kasım).
 
 ### Faz 4b: AI Özellikleri (10 – 26 Kasım) · Sorumlu: Murat
 - [x] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, embedding)
@@ -565,11 +565,13 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Q1–Q8 sorgularının yazılması (`db/queries/`)
 - [x] İndeksli ve indekssiz `EXPLAIN ANALYZE` karşılaştırmaları (`db/perf/RESULTS.md`)
 - [ ] Sonuçların ekran görüntüsü ve tablo olarak rapora aktarılması (tablolar `db/perf/RESULTS.md` içinde hazır)
+- [ ] Ölçüm ortamının rapora ayrıca yazılması · **Emre**. Performans ölçümleri 30 Ekim'de PostgreSQL **16.14** (Docker Desktop, varsayılan `shared_buffers`, tek bağlantı) üzerinde ve `db/perf/gen_perf_data.sql` scale=1 verisiyle (≈300 bin talep) yapıldı. Bu değerler Faz 6'daki demo ortamıyla (PostgreSQL 16.15) ve `data-gen` toplu yükleme hacmiyle (≈4,75M satır) karıştırılmamalı; ölçüm yeniden alınırsa iki ortam eşitlenir.
 
 ### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık) · Ortak (madde başına sorumlu belirtilmiştir)
 - [x] Murat’ın mimari/backend/AI teknik katkı raporu (`backend/REPORT.md`); ortak son rapora birleştirilecek
 - [ ] Son rapor (yönergedeki 8 başlık eksiksiz) · veritabanı tasarımı, kısıt, indeks ve sorgu bölümleri **Emre**; mimari, backend ve AI bölümleri **Murat**; arayüz ve veri üretimi bölümleri **Ata**
-- [x] Çalışan yerel demo ortamının donanımı, yazılımı ve VTYS sürümü · **Murat**. Ölçümler [teknik raporda](backend/REPORT.md). Ekip farklı bir sunum makinesi seçerse değerleri orada güncelleyecek.
+- [x] Çalışan yerel demo ortamının donanımı, yazılımı ve VTYS sürümü · **Murat**. Ölçümler [teknik raporda](backend/REPORT.md). Ekip farklı bir sunum makinesi seçerse değerleri orada güncelleyecek. Performans ölçüm ortamı ayrıdır (Faz 5).
+- [ ] Raporlar ekranı kapsamı ve demo adım 11 için karar · hepsi. §8.2 madde 12 onay süreleri ve lisans maliyetlerini de vaat ediyor; şu an API'de yalnız departman harcaması (`/reports/department-spend`) var ve `workdesk_reporting` yalnız `v_department_monthly_spend` okuyor. Seçenekler: (a) Q1–Q8 demoda psql/`EXPLAIN ANALYZE` ile gösterilir ve §8.2 buna göre daraltılır; (b) Emre seçilen sorgular için rapor view'ı ve GRANT, Murat endpoint, Ata ekran ekler.
 - [ ] Uygulama tanıtımı ve örnek kullanım ekran görüntüleri · **Ata**
 - [ ] Demo senaryosu provası (§11) · hepsi. Senaryo adımları: 1–5 ve 8 Murat/Ata (uygulama akışı), 9–11 Emre (DB kısıtları, roller, `EXPLAIN ANALYZE`), 6–7 Murat/Ata
 - [ ] **Son rapor ve kod teslimi: 3 Aralık 23:59**

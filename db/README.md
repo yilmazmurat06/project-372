@@ -50,6 +50,8 @@ KEEP=1 db/tests/run.sh # container'ı silmeden bırak
 
 11 Kasım 2026: PostgreSQL 16.15 / pgvector 0.8.7 üzerinde **254 SQL + 10 eşzamanlılık kontrolü geçti**.
 
+19 Kasım 2026: vekâlet/yönetim okuma uçlarının sütun izinleri için 17 yeni kontrolle **271 SQL + 10 eşzamanlılık kontrolü geçti** (`03_role_grants.sql`).
+
 Demo senaryosu (PROJE_PLANI §11) eşlemesi: adım 5 (aynı fiş) → `01` "Fiş dosyası"; adım 8 (−5) → `02` ve `concurrency.sh`;
 adım 9 (araç çakışması) → `01` "Araç çakışması" ve `02` "Araç ataması"; adım 10 (`permission denied`) → `03` reporting/chatbot bölümleri;
 adım 11 (indeks etkisi) → `perf/RESULTS.md`.
