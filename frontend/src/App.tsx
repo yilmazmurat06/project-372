@@ -6,6 +6,8 @@ import Approvals from "./pages/Approvals";
 import Assistant from "./pages/Assistant";
 import Cafeteria from "./pages/Cafeteria";
 import Dashboard from "./pages/Dashboard";
+import Delegations from "./pages/Delegations";
+import Manage from "./pages/manage/Manage";
 import Leaves from "./pages/Leaves";
 import Licenses from "./pages/Licenses";
 import Login from "./pages/Login";
@@ -47,6 +49,8 @@ export default function App() {
             <Route path="lisanslar" element={<Licenses />} />
             <Route path="araclar" element={<Vehicles />} />
             <Route path="bildirimler" element={<Notifications />} />
+            <Route path="vekalet" element={<Delegations />} />
+            <Route path="yonetim/*" element={<Manage />} />
             <Route path="odemeler" element={<Guard roles={["FINANCE"]}><Payments /></Guard>} />
             <Route path="raporlar" element={<Guard roles={["ADMIN", "FINANCE", "DEPT_HEAD"]}><Reports /></Guard>} />
           </Route>

@@ -73,7 +73,7 @@ function Meal({ title, rows, canRate }: { title: string; rows: MenuRow[]; canRat
               {row.allergens && ` · Alerjen: ${row.allergens}`}
               {row.rating != null && ` · Ortalama: ${Number(row.rating).toFixed(1)}`}
             </small>
-            {canRate && <StarRating menuId={row.menu_id} dishId={row.dish_id} dish={row.name} />}
+            {canRate && <StarRating menuId={row.menu_id} dishId={row.dish_id} dish={row.name} initial={row.my_rating ?? 0} />}
           </li>
         ))}
       </ul>

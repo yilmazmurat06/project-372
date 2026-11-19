@@ -5,6 +5,9 @@ export interface Me {
   employee_id: number;
   dept_id: number;
   roles: string[];
+  first_name?: string;
+  last_name?: string;
+  department_name?: string;
 }
 
 export interface RequestRow {
@@ -71,6 +74,7 @@ export interface MenuRow {
   is_vegetarian: boolean;
   allergens: string | null;
   rating: number | null;
+  my_rating?: number | null;
 }
 
 export interface Dashboard {
@@ -152,3 +156,64 @@ export interface SpendRow {
 }
 
 export interface Booking { start_at: string; end_at: string }
+
+export interface MyProject { project_id: number; code: string; name: string; role_in_project: string | null }
+
+export interface EmployeeSummary {
+  employee_id: number;
+  first_name: string;
+  last_name: string;
+  dept_id: number;
+  department_name: string;
+  job_title: string;
+  is_active: boolean;
+}
+
+export interface EmployeeDetail extends EmployeeSummary {
+  job_title_id: number;
+  has_account: boolean;
+  username: string | null;
+  last_login_at: string | null;
+  roles: { role_id: number; code: string }[];
+  // yalnızca İK'ya döner
+  email?: string;
+  phone?: string | null;
+  hire_date?: string;
+  manager_id?: number | null;
+  employment_type?: "FULL_TIME" | "PART_TIME" | "INTERN" | "CONTRACTOR";
+}
+
+export interface Delegation {
+  delegation_id: number;
+  delegator_id: number;
+  delegate_id: number;
+  start_date: string;
+  end_date: string;
+  request_type: RequestType | null;
+  reason: string | null;
+}
+
+export interface Project {
+  project_id: number;
+  code: string;
+  name: string;
+  dept_id: number;
+  department_name: string;
+  lead_employee_id: number;
+  lead_first_name: string;
+  lead_last_name: string;
+  start_date: string;
+  end_date: string | null;
+  status: "ACTIVE" | "ON_HOLD" | "CLOSED";
+}
+
+export interface ProjectMember {
+  employee_id: number;
+  first_name: string;
+  last_name: string;
+  joined_at: string;
+  left_at: string | null;
+  role_in_project: string | null;
+}
+
+export interface AppRole { role_id: number; code: string; name?: string; description?: string | null }

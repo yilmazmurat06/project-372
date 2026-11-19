@@ -9,7 +9,19 @@ interface Auth {
   logout: () => void;
   has: (...roles: string[]) => boolean;
   canApprove: boolean;
+  can: (permission: string) => boolean;
+  displayName: string;
 }
+
+// backend/workdesk/security.py PERMISSIONS ile aynı; yalnızca menü/ekran görünürlüğü içindir, asıl kontrol backend'de.
+const PERMISSIONS: Record<string, string[]> = {
+  PROJECT_LEAD: ["delegation.manage"],
+  DEPT_HEAD: ["delegation.manage", "report.department"],
+  HR: ["employee.manage", "leave.manage", "policy.upload", "delegation.manage"],
+  FINANCE: ["expense.pay", "report.finance", "delegation.manage"],
+  CAFETERIA: ["cafeteria.manage"],
+  ADMIN: ["asset.manage", "organization.manage", "role.assign", "config.manage", "policy.upload", "report.all", "delegation.manage"],
+};
 const Ctx = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -35,7 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const has = (...roles: string[]) => !!me && roles.some((r) => me.roles.includes(r));
   const canApprove = has("PROJECT_LEAD", "DEPT_HEAD", "HR", "FINANCE", "ADMIN");
-  return <Ctx.Provider value={{ me, ready, login, logout, has, canApprove }}>{children}</Ctx.Provider>;
+  const can = (permission: string) => !!me && me.roles.some((r) => PERMISSIONS[r]?.includes(permission));
+  const displayName = me?.first_name ? `${me.first_name} ${me.last_name ?? ""}`.trim() : me ? `Çalışan #${me.employee_id}` : "";
+  return <Ctx.Provider value={{ me, ready, login, logout, has, canApprove, can, displayName }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): Auth {

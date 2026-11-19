@@ -547,11 +547,12 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Giriş ve rol bazlı menü
 - [x] Dashboard, Yeni Talep (fiş yükleme dahil), Taleplerim, Onay Kutusu
 - [x] İzin, Araç takvimi, Lisans, Yemekhane (puanlama dahil), Bildirimler ekranları
-- [ ] Vekâlet ekranı · **Ata**. Çalışan arama ve vekâlet API'leri `main`'de hazır (PR #1, 19 Kasım).
+- [x] Vekâlet ekranı · **Ata**. İsimle vekil arama, verilen ve alınan vekâletler (`/vekalet`).
 - [x] BEM Asistan sohbet ekranı
 - [x] Raporlar ekranı (grafiklerle) · **Ata** (Emre sorgu/view çıktılarını sağlar)
 - [x] Finans ödeme ekranı
-- [ ] Yönetim (CRUD) ekranları · **Ata**. Çalışan, bakiye, proje ve üyelik okuma uçları `main`'de hazır (PR #1, 19 Kasım).
+- [x] Yönetim (CRUD) ekranları · **Ata**. Çalışanlar (hesap, roller, izin hakları), gerekçeli izin düzeltmesi, projeler ve üyeler, kataloglar, döviz kurları, mevzuat yükleme (`/yonetim`).
+- [x] Menüde ad soyad, Yeni Talep'te proje listesi, yemek takviminde kişisel puan (`/me`, `/me/projects`, `my_rating`)
 
 ### Faz 4b: AI Özellikleri (10 – 26 Kasım) · Sorumlu: Murat
 - [x] Ollama kurulumu (Docker Compose'a eklenir) ve model seçimi (dil, embedding)

@@ -3,11 +3,10 @@ import { api } from "../api";
 import { errorText } from "../hooks";
 import { useToast } from "../toast";
 
-// 1–5 puan. Backend kullanıcının önceki puanını döndürmediği için verilen puan bu oturumda hatırlanır;
-// aynı yemeğe tekrar puan vermek öncekinin üzerine yazar (UPSERT).
-export default function StarRating({ menuId, dishId, dish }: { menuId: number; dishId: number; dish: string }) {
+// 1–5 puan. Önceki puan /menus yanıtındaki my_rating ile gelir; tekrar puan vermek öncekinin üzerine yazar (UPSERT).
+export default function StarRating({ menuId, dishId, dish, initial = 0 }: { menuId: number; dishId: number; dish: string; initial?: number }) {
   const toast = useToast();
-  const [value, setValue] = useState(0);
+  const [value, setValue] = useState(initial);
   const [hover, setHover] = useState(0);
   const [busy, setBusy] = useState(false);
 

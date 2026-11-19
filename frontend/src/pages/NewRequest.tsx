@@ -6,7 +6,7 @@ import { Card, ErrorBox, Field, Loading, Page } from "../components/ui";
 import { useToast } from "../toast";
 import { TYPE_LABEL, fmtBytes, inclusiveDays } from "../format";
 import { errorText, useFetch } from "../hooks";
-import type { Category, Currency, LeaveType, Product, RequestRow, RequestType } from "../types";
+import type { Category, Currency, MyProject, LeaveType, Product, RequestRow, RequestType } from "../types";
 
 const MAX_RECEIPT = 10 * 1024 * 1024; // 10 MiB = 10.485.760 bayt (backend ile aynı sınır)
 interface Item { category_id: string; spent_on: string; merchant: string; amount: string; currency_code: string; description: string; file: File | null }
@@ -20,7 +20,9 @@ export default function NewRequest() {
       api.get<LeaveType[]>("/catalogs/leave_type"), api.get<Category[]>("/catalogs/expense_category"),
       api.get<Currency[]>("/catalogs/currency"), api.get<Product[]>("/catalogs/software_product"),
     ]);
-    return { leave, category, currency, product };
+    // Proje listesi gelmezse form yine çalışsın: proje alanı isteğe bağlı.
+    const projects = await api.get<MyProject[]>("/me/projects").catch(() => [] as MyProject[]);
+    return { leave, category, currency, product, projects };
   });
 
   const [params] = useSearchParams();
@@ -117,7 +119,12 @@ export default function NewRequest() {
           <Field label="Öncelik">
             <select value={priority} onChange={(e) => setPriority(e.target.value)}><option value="LOW">Düşük</option><option value="NORMAL">Normal</option><option value="HIGH">Yüksek</option></select>
           </Field>
-          <Field label="Proje no (isteğe bağlı)" hint="Yalnızca üyesi olduğun, kapanmamış bir proje."><input type="number" min={1} value={project} onChange={(e) => setProject(e.target.value)} /></Field>
+          <Field label="Proje (isteğe bağlı)" hint={c.projects.length ? "Bugün üyesi olduğun aktif projeler." : "Şu an üyesi olduğun aktif proje yok."}>
+            <select value={project} onChange={(e) => setProject(e.target.value)} disabled={!c.projects.length}>
+              <option value="">Projesiz</option>
+              {c.projects.map((p) => <option key={p.project_id} value={p.project_id}>{p.code} · {p.name}</option>)}
+            </select>
+          </Field>
         </div>
         <Field label="Açıklama (isteğe bağlı)"><textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
 

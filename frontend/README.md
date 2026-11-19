@@ -42,10 +42,10 @@ Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host po
 | `/bildirimler` | Bildirim listesi, okundu işaretleme |
 | `/odemeler` | Finans: ödeme bekleyen masraflar ve ödeme kaydı (talep detayında da var) |
 | `/raporlar` | Yönetici/finans/departman başkanı: aylık masraf grafiği ve departman karşılaştırması |
+| `/vekalet` | İsimle vekil arama, tarih aralığı ve talep türüyle vekâlet verme; verilen ve alınan vekâletler |
+| `/yonetim` | Yönetim paneli (sekmeler izne göre görünür): çalışanlar (bilgi, hesap, roller, izin hakları), gerekçeli izin düzeltmesi, projeler ve üyeler, kataloglar (departman, unvan, izin türü, araç, yazılım, onay kuralı, masraf kategorisi, yemekhane, yemek, alerjen, menü), döviz kurları, mevzuat yükleme |
 
-Yemek takviminde geçmiş ve bugünkü yemekler 1–5 arası puanlanabilir.
-
-Vekâlet ve yönetim ekranları Ata'nın açık işleridir. Çalışan arama, proje üyeleri, hesap ve bakiye okumaları bu dalda hazır. [API alanları](../backend/README.md#arayüz-için-okuma-uçları) · [Ekip görev durumu](../EKIP_GOREV_DURUMU.md)
+Yemek takviminde geçmiş ve bugünkü yemekler 1–5 arası puanlanabilir; verilen puan `my_rating` ile geri gelir.
 
 ## Arayüz bileşenleri ve tema
 
@@ -55,4 +55,4 @@ Vekâlet ve yönetim ekranları Ata'nın açık işleridir. Çalışan arama, pr
   - `SpotlightCard` → bütün sayfalardaki ortak kart (`Card`, `components/ui.tsx`), `LatticeLoader` → yükleniyor göstergesi,
     `RubberSegment` → talep türü seçici, `HoldButton` → iptal/ret için basılı tutarak onay, `SwipeToast` → başarı/hata bildirimi (`toast.tsx`).
 - Tema: `src/theme.tsx` + `styles.css` jetonları. Açık ve koyu tema aynı yapıyı ve vurgu tonunu paylaşır; menüdeki
-  "Tema" düğmesi sistem → açık → koyu arasında geçiş yapar. Hareket azaltma (`prefers-reduced-motion`) ayarına uyulur.
+  güneş/ay düğmesi açık ve koyu arasında geçiş yapar (seçim yapılmamışsa sistem teması kullanılır). Hareket azaltma (`prefers-reduced-motion`) ayarına uyulur.
