@@ -97,6 +97,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE workdesk_admin REVOKE EXECUTE ON FUNCTIONS FRO
 GRANT SELECT (employee_id, username, password_hash) ON user_account TO workdesk_app;
 GRANT UPDATE (last_login_at)                        ON user_account TO workdesk_app;
 GRANT SELECT ON employee, employee_role, app_role, department, project, project_member, approval_rule TO workdesk_app;
+GRANT SELECT (job_title_id, name) ON job_title TO workdesk_app;
 
 -- Talep akışı
 GRANT SELECT, INSERT ON request TO workdesk_app;
@@ -132,7 +133,7 @@ GRANT EXECUTE ON FUNCTION public.workdesk_apply_request_effect(bigint, integer, 
 -- ---------------------------------------------------------------------------
 GRANT SELECT, INSERT, UPDATE ON employee, leave_type TO workdesk_hr;
 GRANT SELECT ON department, job_title, employee_role, app_role TO workdesk_hr;
-GRANT SELECT (employee_id) ON user_account TO workdesk_hr;               -- parola özeti OKUNAMAZ
+GRANT SELECT (employee_id, username, last_login_at) ON user_account TO workdesk_hr;
 GRANT INSERT (employee_id, username, password_hash) ON user_account TO workdesk_hr;
 GRANT UPDATE (username, password_hash) ON user_account TO workdesk_hr;
 GRANT SELECT ON leave_balance TO workdesk_hr;
@@ -177,8 +178,8 @@ GRANT INSERT ON audit_log TO workdesk_cafeteria;
 -- ---------------------------------------------------------------------------
 -- 9. workdesk_management: organizasyon, proje, uygulama rolü, onay kuralı, ortak yapılandırma, mevzuat
 -- ---------------------------------------------------------------------------
-GRANT SELECT (employee_id, dept_id, is_active) ON employee TO workdesk_management;
-GRANT SELECT (employee_id) ON user_account TO workdesk_management;
+GRANT SELECT (employee_id, first_name, last_name, dept_id, job_title_id, is_active) ON employee TO workdesk_management;
+GRANT SELECT (employee_id, username, last_login_at) ON user_account TO workdesk_management;
 GRANT SELECT ON app_role TO workdesk_management;
 GRANT SELECT, INSERT ON employee_role TO workdesk_management;
 GRANT DELETE ON employee_role TO workdesk_management;                      -- rol atamasını geri alma

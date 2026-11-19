@@ -81,6 +81,11 @@ Durum geçişleri (`submit`, `decide`, `cancel`, `pay`) ve yeniden atama diziler
 
 ## Frontend'den istekler (Ata, 17 Kasım 2026)
 
+**18 Kasım güncellemesi.** Aşağıdaki 11–15 numaralı istekler bu dalda uygulandı.
+Yetkiler, yanıt alanları ve eski veritabanlarında uygulanacak izin güncellemesi
+[backend kullanım kılavuzunda](backend/README.md#arayüz-için-okuma-uçları) yer alıyor.
+Arayüzdeki bağlantı işleri [ekip görev durumunda](EKIP_GOREV_DURUMU.md) listeleniyor.
+
 Frontend'de iki ekran kaldı: **Vekâlet** ve **Yönetim**. İkisinin de yazma uçları hazır (`POST /delegations`, `admin.py` içindeki `PUT`/`DELETE` uçları), ama kayıtları **okuyan/listeleyen** uç yok. Bu yüzden kullanıcı vekili veya üzerinde işlem yapacağı çalışanı ancak numarasını elle yazarak seçebiliyor. Aşağıdakiler eklenirse iki ekran da tamamlanır. Öncelik sırasıyla:
 
 ### 11. [Yüksek] Çalışan arama: `GET /employees?q=&limit=`

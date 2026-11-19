@@ -45,7 +45,7 @@ Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host po
 
 Yemek takviminde geçmiş ve bugünkü yemekler 1–5 arası puanlanabilir.
 
-Sıradaki: vekâlet ve yönetim ekranları (backend'de çalışan/proje listeleme uç noktası bekleniyor).
+Vekâlet ve yönetim ekranları Ata'nın açık işleridir. Çalışan arama, proje üyeleri, hesap ve bakiye okumaları bu dalda hazır. [API alanları](../backend/README.md#arayüz-için-okuma-uçları) · [Ekip görev durumu](../EKIP_GOREV_DURUMU.md)
 
 ## Arayüz bileşenleri ve tema
 

@@ -1,8 +1,8 @@
 # WorkDesk - Murat Yılmaz Teknik Katkı Raporu
 
 **Öğrenci:** Murat Yılmaz, 241101063<br>
-**Durum tarihi:** 11 Kasım 2026<br>
-**İncelenen başlangıç commit'i:** b67876c<br>
+**Durum tarihi:** 18 Kasım 2026<br>
+**Bu güncellemenin taban commit'i:** 76bf0ac<br>
 **Kapsam:** Backend, ODBC/transaction, BEM Asistan, Docker ve rapor derleme.
 
 Bu belge son raporun mimari, backend, AI ve ortam bölümlerine aktarılabilecek
@@ -17,11 +17,10 @@ türünü, onay zincirlerini, vekâletleri, masraf ödemelerini, dosya işlemler
 yerel asistanı uyguluyor. Sentetik veri üreticisi mevcut; büyük veri yüklemesi
 bu incelemede çalıştırılmadı.
 
-Frontend giriş, dashboard, talepler, onay kutusu, yemekhane ve sohbet ekranlarını
-içeriyor. Ayrı izinlerim, araç takvimi, lisanslar, vekâlet, analitik raporlar,
-finans ve yönetim ekranları frontend README'sinde hâlâ sonraki işler olarak
-listeleniyor. Bunlar Ata'nın sorumluluğunda; API'lerin bulunması ekranların
-tamamlandığı anlamına gelmiyor.
+Arayüzde giriş, ana sayfa, talepler, onay, yemekhane, sohbet, izin, araç,
+lisans, bildirim, finans ödemesi ve departman harcama ekranları var. Ata'nın
+beklediği vekâlet ve yönetim okumaları bu dalda tamamlandı. Bu iki ekran ile
+yeni alanların mevcut ekranlara bağlanması Ata'nın açık işleri arasındadır.
 
 ## 2. Mimari ve veri erişimi
 
@@ -99,8 +98,7 @@ Mevcut veritabanlarında güncel `db/functions.sql` ayrıca uygulanmalıdır.
 Ollama modelleri ayrı kalıcı volume'a indirilir. Mevcut kullanıcı ayarlarının
 üzerine yazılmaz; tekrar çalıştırmada aynı parolalar kullanılır ve seed atlanır.
 Kurulum betiği mevcut şemayı migrate etmez. Backend Docker imajı ve gerçek
-ODBC/SQL akışları doğrulandı; tam Compose kurulum betiği ve Ollama bu takip
-çalışmasında yeniden sınanmadı.
+ODBC/SQL akışları doğrulandı. 18 Kasım'da bu kurulum boş ortamdan iki modeliyle birlikte çalıştırıldı.
 
 ## 5. BEM Asistan ve demo mevzuatı
 
@@ -123,57 +121,69 @@ güncellemek için yeni sürüm yüklenmeli, eski sürüm DB sahibi tarafından 
 Beş belge `output/pdf/DEMO_MEVZUAT.pdf` içinde 5 sayfa olarak derlendi;
 plandaki 5-10 sayfa hedefi karşılandı.
 
-## 6. Doğrulama ve ortam
+18 Kasım provasındaki beş örnek belge 10 parçaya ayrıldı. Veritabanındaki
+10 embedding'in her biri 768 boyutluydu. CPU üzerinde ilk mevzuat çağrısı
+90 saniyelik zaman aşımına uğradı. Compose süresi 300 saniyeye çıkarıldı
+ve modelden kullanılan parçaların numaralarını açıkça döndürmesi istendi.
+Menü sorusu 2 ms'de günün yemeklerini getirdi. Günlük yurt dışı yemek sınırı
+sorusu 91,4 saniyede “60 EUR” yanıtını verdi. Atıf, Masraf ve Seyahat
+Politikası 1.0'ın ilk parçasındaki tutarla eşleşti ve sohbet geçmişine yazıldı.
 
-| Kontrol | 11 Kasım 2026 sonucu |
+## 6. Arayüz için tamamlanan API'ler
+
+| Kullanım | Sorgu ve yetki |
 |---|---|
-| Backend pytest | 126 geçti (117 birim/HTTP + 9 canlı ODBC); atlanan yok |
-| Ruff | Temiz |
-| Frontend | TypeScript ve Vite üretim derlemesi başarılı |
-| Yeni regresyonlar | PDF, giriş sınırı/eşzamanlılık, OTHER sohbeti, kurulumda veri koruma, izin/İK sınırları |
-| Compose yapılandırması | Geçici demo ayarlarıyla `docker compose config --quiet` başarılı |
-| SQL regresyonu | 254 SQL + 10 eşzamanlılık kontrolü başarılı; yeni izin/İK testi dahil |
-| Canlı HTTP/ODBC | 37 kontrol geçti; sekiz havuz, izin, İK düzeltmesi, masraf, ödeme, lisans ve araç |
-| Docker / AI | Backend imajı kuruldu; tam Compose kurulum betiği ve Ollama çağrıları bu takipte sınanmadı |
+| Başlık ve proje seçimi | `GET /me` ad, soyad ve departmanı döndürür. `GET /me/projects` ile talep oluşturmada aynı aktif üyelik koşulu kullanılır. |
+| Vekil seçimi | `GET /employees` ad, soyad veya kullanıcı adıyla en çok 50 çalışan bulur. Arama sonucunda departman ve unvan gösterilir. |
+| Çalışan ve izin yönetimi | İK ve ADMIN çalışanı, hesabını ve atanmış rollerini görür. İletişim ve istihdam ayrıntıları ile başka çalışanın izin bakiyeleri İK'ya açıktır. |
+| Proje yönetimi | ADMIN proje listesini ve seçilen projedeki üyelik dönemlerini okuyabilir. |
+| Yemek takvimi | `GET /menus` genel ortalama ve kullanıcının o menüdeki yemeğe verdiği puanı ayrı alanlarda döndürür. |
 
-Birim/HTTP testlerindeki dış DB sınırı test dublörüyle temsil edilir. Ayrıca
-`tests/live_e2e.py` gerçek ODBC ve PostgreSQL fonksiyonlarıyla 37 kontrolü geçti.
-Başlayan iznin çalışan tarafından iptali, yetkisiz ADMIN ve gerekçesiz İK işlemi
-reddedildi; İK düzeltmesi günleri bir kez iade etti ve talep sahibini bilgilendirdi.
-Audit kaydında gerçek İK aktörü 150, bakiye değişiminde 10'dan 9'a iade doğrulandı.
-SQL testleri tarih, rol iptali, pasif hesap ve ikinci iade sınırlarını da geçti.
-Testler izole veritabanlarında yürütüldü; mevcut proje verileri değiştirilmedi.
-10 Kasım AI doğrulama kaydı README'de tarihsel kayıt olarak korunmuştur.
+Eski kurulumlarda DB sahibi güncel `db/roles.sql` dosyasını bir transaction içinde
+uygular. Ek izinler unvan, çalışan kimliği ve hesap bilgileri için sütun düzeyinde
+verilir. İK ve yönetim servis rolleri parola özetini okuyamaz.
 
-| Ortam öğesi | Gözlenen veya yapılandırılmış değer |
+## 7. Doğrulama ve ortam
+
+| 18 Kasım 2026 kontrolü | Gözlenen sonuç |
 |---|---|
-| İnceleme host'u | macOS 27.0.1, arm64 |
-| Test Python'ı | Host: 3.14.5; Docker tam test paketi: 3.12.16 |
-| Dağıtım / ODBC | python:3.12-slim imajı kuruldu; pyodbc 5.5.0, PostgreSQL Unicode sürücüsü |
-| Frontend araçları | Node 26.0.0, npm 11.12.1, TypeScript 5.6.3, Vite 8.3.7 |
-| DB | PostgreSQL 16.15, pgvector 0.8.7, aarch64; gerçek test sunucusu |
-| Ollama hedefi | Compose: 0.6.8; qwen2.5:7b ve nomic-embed-text |
-| Docker / Compose | Engine 29.4.3 çalışıyor; Compose v5.1.4 |
-| RAM/işlemci modeli | Bu ortamdan ölçülemedi; final demo makinesinde kaydedilmeli |
+| Backend | 120 yerel pytest ve dağıtım imajında 9 canlı PostgreSQL/ODBC testi geçti. Ruff temiz. |
+| SQL ve eşzamanlılık | Ayrı PostgreSQL konteynerinde 254 SQL kontrolü ve 10 kilit/eşzamanlılık kontrolü geçti. |
+| Canlı API | `tests/live_e2e.py` ile 47 kontrol geçti. Yeni okumalar, İK ve ADMIN yetkileri, iki çalışanın farklı yemek puanları, izin iadesi, ödeme, lisans ve araç çakışması sınandı. |
+| Frontend | Kilit dosyasındaki bağımlılıklarla TypeScript ve Vite üretim derlemesi başarılı. |
+| Yerel demo | `setup_local.py --with-models` boş veritabanından küçük demo verisini kurdu. API, PostgreSQL ve Ollama hazırlık kontrollerinden geçti. |
 
-## 7. Canlı demo ve teslim için kalan işler
+Üç kalemli EUR/TRY masraf provasında yinelenen fiş 409 ile reddedildi. Taslak
+ve ilk fiş korundu. Çalışan eksik fişi tamamlayıp talebi gönderdiğinde vekil
+talebi kendi kutusunda gördü. Ret sonrasında adımda hem asıl onaylayıcı,
+hem işlemi yapan vekil hem de kullanılan vekâlet kaydı doğrulandı.
 
-1. Kalıcı demo için yerel Compose kurulumunu çalıştırın. Docker başlatıldı. Mevcut ortamda önce güncel
-   kaynak etkisi fonksiyonunu uygulayın. Ortamı silmek gerekmez.
-2. SQL/kilit/GRANT ve canlı ODBC testleri tamamlandı. Sonraki kod değişikliklerinde
-   `db/tests/run.sh` ve canlı ODBC paketini yeniden çalıştırın. Hosttan test için
-   unixODBC/psqlODBC kurulmalı ve DSN sunucusu localhost olarak ayarlanmalıdır.
-3. Demo mevzuatını yükleyip gerçek modelle kaynaklı yanıtı ve menü yanıtını
-   gösterin. Yeni izin kuralı için demo dokümanının eski sürümünü devreden çıkarın.
-4. Çalışanın başlayan iznini iptal edemediğini, İK gerekçeli düzeltmesinin
-   gerçek aktörle kaydedildiğini ve tekrar iadenin reddedildiğini gösterin.
-5. Ortak rapora frontend ekran görüntülerini ve DB performans tablolarını
-   ekleyin. Repoda referans verilen TABLOLAR.md dosyası mevcut değil; tablo
-   kataloğu ile normalizasyon kanıtı ekipçe tamamlanıp son okumadan geçmeli.
-6. Ara rapor PDF'i `output/pdf/ARA_RAPOR.pdf` olarak derlendi; teslim edildiği doğrulanmadı. Son raporun
-   ders yönergesindeki sekiz başlığı karşıladığı asıl yönergeyle kontrol edilmeli.
-   Final teslim tarihi proje planına göre 3 Aralık 2026, 23:59'dur.
+| Çalışan yerel demo makinesi | Ölçülen sürüm veya donanım |
+|---|---|
+| İşlemci ve bellek | Apple M5, 10 mantıksal çekirdek, 24 GiB RAM |
+| İşletim sistemi | macOS 27.0.1, arm64 |
+| Backend | Python 3.12.16, pyodbc 5.5.0 ve PostgreSQL Unicode sürücüsü. Host testlerinde Python 3.14.5. |
+| Veritabanı | PostgreSQL 16.15, pgvector 0.8.7 |
+| Docker | Engine 29.4.3 ve Compose 5.1.4 |
+| Yerel asistan | Ollama 0.6.8, qwen2.5:7b ve nomic-embed-text. Docker içindeki model CPU üzerinde çalıştı. |
+| Frontend derlemesi | Node 26.0.0, npm 11.12.1, Vite 8.3.7 |
+
+## 8. Normalizasyon incelemesi ve ortak teslim
+
+Ara rapor §4.7, `TABLOLAR.md` ve çalışan DDL karşılaştırıldı. Örneğin
+`software_product` içinde `product_id` ve `(vendor, name)` ayrı aday
+anahtarlardır. `expense_item` anahtarı `(request_id, item_no)` olduğu için
+aynı fiş sıra numarası ayrı taleplerde kullanılabilir. Dört alt tabloda
+`request_type`, CHECK ile tablo başına tek bir değere sabitlenir. Bu sabit
+alanın oluşturduğu bağımlılık ve bileşik FK ile sağladığı tür güvencesi,
+Emre'nin tablo bazındaki normalizasyon değerlendirmesinde açıklanmalıdır.
+
+Ata'nın uygulama ekran görüntüleri ve veri üretimi bölümü ile Emre'nin şema,
+normalizasyon ve performans bölümleri hazır olduğunda Murat ortak raporu
+derleyecek. Ekip sunum makinesini ve ders yönergesindeki sekiz başlığı son
+okumada teyit edecek. Ara rapor PDF'i repoda mevcut. Ders sistemindeki
+yükleme kaydı ekip tarafından kontrol edilmeli. Final teslim tarihi proje
+planına göre 3 Aralık 2026 saat 23.59.
 
 Bu çalışma sırasında Codex kod inceleme, uygulama, test ve belge derlemede
-yardımcı olarak kullanılmıştır. Nihai akademik içerik ve teslim ekip tarafından
-gözden geçirilmelidir.
+yardımcı olarak kullanılmıştır.

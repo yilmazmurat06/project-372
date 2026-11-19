@@ -19,6 +19,14 @@ class IdentitySession:
         self.active = True
 
     def one(self, sql, *params):
+        if "JOIN department" in sql:
+            return {
+                "employee_id": params[0],
+                "dept_id": 2,
+                "first_name": "Ada",
+                "last_name": "Yılmaz",
+                "department_name": "Engineering",
+            }
         if "JOIN user_account" in sql:
             return {"employee_id": params[0], "dept_id": 2} if self.active else None
         raise AssertionError(sql)

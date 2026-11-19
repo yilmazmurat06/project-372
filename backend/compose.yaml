@@ -29,6 +29,8 @@ services:
     env_file: .env
     environment:
       WORKDESK_OLLAMA_URL: http://ollama:11434
+      # qwen2.5:7b may need several minutes for the first policy answer on a CPU.
+      WORKDESK_AI_TIMEOUT: ${WORKDESK_AI_TIMEOUT:-300}
     ports:
       - "127.0.0.1:8000:8000"
     extra_hosts:

@@ -135,13 +135,18 @@ def visible_request(tx, user, request_id):
     return req
 
 
+CURRENT_PROJECT_MEMBERSHIP = (
+    " FROM project_member pm JOIN project p USING(project_id) "
+    "WHERE pm.employee_id=? AND pm.joined_at<=CURRENT_DATE "
+    "AND (pm.left_at IS NULL OR pm.left_at>CURRENT_DATE) AND p.status='ACTIVE'"
+)
+
+
 def validate_project(tx, project_id, employee_id):
     if project_id is not None and not tx.one(
-        "SELECT 1 AS found FROM project_member pm JOIN project p USING(project_id) "
-        "WHERE pm.project_id=? AND pm.employee_id=? AND pm.joined_at<=CURRENT_DATE "
-        "AND (pm.left_at IS NULL OR pm.left_at>CURRENT_DATE) AND p.status='ACTIVE'",
-        project_id,
+        "SELECT 1 AS found" + CURRENT_PROJECT_MEMBERSHIP + " AND pm.project_id=?",
         employee_id,
+        project_id,
     ):
         raise HTTPException(403, "Yalnızca aktif üyesi olduğunuz proje için talep açabilirsiniz.")
 

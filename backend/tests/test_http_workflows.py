@@ -67,6 +67,130 @@ def image_bytes(color="red"):
     return buf.getvalue()
 
 
+def test_directory_search_and_employee_details(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(4,'HR'),(7,'ADMIN')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(20,4),(40,7)")
+        tx.execute("UPDATE user_account SET username='a_b' WHERE employee_id=10")
+        tx.execute("UPDATE employee SET first_name='Ada',last_name='Kaya' WHERE employee_id=10")
+
+    def search(q):
+        return client.get("/employees", params={"q": q}, headers=tokens[30]).json()
+
+    public_fields = {
+        "employee_id",
+        "first_name",
+        "last_name",
+        "dept_id",
+        "department_name",
+        "job_title",
+        "is_active",
+    }
+    for term in ("ada", "KAYA", "Ada Ka", "A_b"):
+        (row,) = search(term)
+        assert set(row) == public_fields
+        assert (row["employee_id"], row["department_name"], row["job_title"]) == (
+            10,
+            "Engineering",
+            "Engineer",
+        )
+    assert search("%") == []
+    assert client.get("/employees?limit=51", headers=tokens[20]).status_code == 422
+    assert len(client.get("/employees?limit=1", headers=tokens[20]).json()) == 1
+    for path in (
+        "/employees",
+        "/employees/10",
+        "/employees/10/leave-balances",
+        "/projects",
+        "/projects/1/members",
+    ):
+        assert client.get(path, headers=tokens[10]).status_code == 403
+    assert client.get("/employees/10", headers=tokens[30]).status_code == 403
+    hr = client.get("/employees/30", headers=tokens[20]).json()
+    admin = client.get("/employees/30", headers=tokens[40]).json()
+    for detail in (hr, admin):
+        assert detail["roles"] == [{"role_id": 5, "code": "FINANCE"}]
+        assert detail["has_account"] and detail["username"] == "user30" and detail["last_login_at"]
+        assert "password_hash" not in detail
+    assert hr["email"] == "u30@example.test" and "email" not in admin
+    assert client.get("/employees/10/leave-balances", headers=tokens[40]).status_code == 403
+    assert client.get("/employees/10/leave-balances", headers=tokens[20]).json() == []
+    for path in ("/employees/999", "/employees/999/leave-balances"):
+        assert client.get(path, headers=tokens[20]).status_code == 404
+    with db.transaction() as tx:
+        tx.execute("DELETE FROM user_account WHERE employee_id=10")
+    detail = client.get("/employees/10", headers=tokens[20]).json()
+    assert not detail["has_account"] and detail["username"] is None and detail["last_login_at"] is None
+    assert search("Ada") == []
+    with db.transaction() as tx:
+        tx.execute("UPDATE employee SET is_active=FALSE WHERE employee_id=10")
+    assert client.get("/employees?q=Ada", headers=tokens[20]).json() == []
+    assert (
+        client.get("/employees?q=Ada&include_inactive=true", headers=tokens[40]).json()[0]["employee_id"]
+        == 10
+    )
+
+
+def test_personal_projects_match_request_eligibility_and_admin_sees_membership_history(system):
+    client, db, tokens, _ = system
+    today = date.today()
+    yesterday, tomorrow = today - timedelta(days=1), today + timedelta(days=1)
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(7,'ADMIN')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(40,7)")
+        for key, status, member, joined, left in (
+            (1, "ACTIVE", 10, today, tomorrow),
+            (2, "CLOSED", 10, yesterday, None),
+            (3, "ON_HOLD", 10, yesterday, None),
+            (4, "ACTIVE", 10, yesterday, today),
+            (5, "ACTIVE", 10, tomorrow, None),
+            (6, "ACTIVE", 20, yesterday, None),
+        ):
+            tx.execute(
+                "INSERT INTO project(project_id,code,name,dept_id,lead_employee_id,start_date,status) "
+                "VALUES(?,?,?,1,20,?,?)",
+                key,
+                f"P{key}",
+                f"Project {key}",
+                yesterday,
+                status,
+            )
+            tx.execute(
+                "INSERT INTO project_member(project_id,employee_id,joined_at,left_at,role_in_project) "
+                "VALUES(?,?,?,?,'Developer')",
+                key,
+                member,
+                joined,
+                left,
+            )
+    profile = client.get("/me", headers=tokens[10]).json()
+    assert (profile["first_name"], profile["last_name"], profile["department_name"]) == (
+        "User10",
+        "Test",
+        "Engineering",
+    )
+    assert client.get("/me/projects", headers=tokens[10]).json() == [
+        {"project_id": 1, "code": "P1", "name": "Project 1", "role_in_project": "Developer"}
+    ]
+    for key in range(1, 7):
+        response = client.post(
+            "/requests",
+            headers=tokens[10],
+            json={
+                "request_type": "EXPENSE",
+                "title": "Project expense",
+                "project_id": key,
+                "expense": {"business_purpose": "Customer visit"},
+            },
+        )
+        assert response.status_code == (201 if key == 1 else 403)
+    assert client.get("/projects?limit=1&offset=1", headers=tokens[40]).json()[0]["project_id"] == 2
+    (member,) = client.get("/projects/4/members", headers=tokens[40]).json()
+    assert member["employee_id"] == 10 and member["left_at"] == str(today)
+    assert client.get("/projects/999/members", headers=tokens[40]).status_code == 404
+
+
 def draft(client, token):
     response = client.post(
         "/requests",
