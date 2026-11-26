@@ -31,7 +31,8 @@ function ApprovalDurations({ dept }: { dept: number | "all" }) {
     const hours = own.reduce((s, r) => s + num(r.avg_hours) * num(r.decisions), 0);
     return { type, decisions, avg: decisions ? hours / decisions : 0, max: Math.max(0, ...own.map((r) => num(r.max_hours))) };
   }).filter((r) => r.decisions > 0);
-  const fmt = (h: number) => (h < 48 ? `${h.toFixed(1)} saat` : `${(h / 24).toFixed(1)} gün`);
+  const one = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  const fmt = (h: number) => (h < 48 ? `${one(h)} saat` : `${one(h / 24)} gün`);
   return (
     <Card>
       <h2>Onay süreleri (son 12 ay)</h2>
