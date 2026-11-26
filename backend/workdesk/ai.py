@@ -123,7 +123,7 @@ def classify_intent(message):
     text = "".join(char for char in text if not unicodedata.combining(char))
     words = re.findall(r"[a-z]+", text)
     policy_terms = (
-        "izin", "masraf", "limit", "politika", "yonetmelik", "mevzuat", "arac", "yazilim",
+        "izin", "izn", "hasta", "vekil", "masraf", "limit", "politika", "yonetmelik", "mevzuat", "arac", "yazilim",
         "lisans", "abonelik", "onay", "vekalet", "harcama", "fis", "iade", "kural",
         "tatil", "otel", "konaklama", "seyahat", "bakiye", "avans", "doviz", "odeme",
     )

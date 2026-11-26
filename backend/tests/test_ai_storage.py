@@ -125,6 +125,10 @@ def test_readable_pdf_receipt_is_saved(tmp_path):
     ("Tatilden vazgeçersem günlerim geri gelir mi?", "POLICY"),
     ("Otel parasını geri alabilir miyim?", "POLICY"),
     ("Süt alerjisi olan hangi yemeğini yememeli?", "MENU"),
+    ("Doğum izni kaç haftadır?", "POLICY"),
+    ("Kaç gün iznim kaldı?", "POLICY"),
+    ("Annem hastalandı, ne yapmalıyım?", "POLICY"),
+    ("Vekilim ödeme yapabilir mi?", "POLICY"),
     ("Merhaba", "OTHER"),
     ("Python kodu yazar mısın?", "OTHER"),
 ])
