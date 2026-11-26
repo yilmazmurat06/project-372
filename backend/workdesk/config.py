@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     chat_model: str = "qwen2.5:7b"
     embedding_model: str = "nomic-embed-text"
     ai_timeout: float = Field(default=90, gt=0)
+    # Aynı anda modele giden mevzuat sorusu sayısı. Her bekleyen soru bir istek iş parçacığını tutar; sınırsız
+    # bırakılınca yaklaşık 40 soru bütün API'yi yanıtsız bırakıyordu.
+    ai_concurrency: int = Field(default=4, ge=1, le=30)
 
     def secret(self) -> str:
         secret = self.jwt_secret.get_secret_value()

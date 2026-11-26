@@ -12,7 +12,7 @@ PostgreSQL 16 + `pgvector` + `btree_gist`. Bu dizin Faz 2 (şema, kısıtlar, ro
 | 2 | [`integrity.sql`](integrity.sql) | Tek tabloyla ifade edilemeyen kurallar: alt tür tamlığı, durum makinesi, onay adımı/vekâlet, ödeme, denetim kaydı değişmezliği, hiyerarşi döngüleri |
 | 3 | [`functions.sql`](functions.sql) | `workdesk_apply_request_effect(...)`: izin bakiyesi (−5 sınırı, iade), araç ataması, lisans açma |
 | 4 | [`views.sql`](views.sql) | 10 view (rapor ve asistan view'ları dahil) |
-| 5 | [`indexes_analytics.sql`](indexes_analytics.sql) | Ölçümde fayda gösteren ek indeks (Q5) |
+| 5 | [`indexes_analytics.sql`](indexes_analytics.sql) | Ölçümde fayda gösteren ek indeksler (Q5 ve yemek takvimi ortalama puanı) |
 | 6 | [`roles.sql`](roles.sql) | 9 PostgreSQL rolü, hedefli GRANT/REVOKE, nesne sahipliği |
 | – | [`seed_minimal.sql`](seed_minimal.sql) | İsteğe bağlı: küçük demo/test organizasyonu (11 çalışan, kurallar, kataloglar, bugünden itibaren yedi günlük menü) |
 

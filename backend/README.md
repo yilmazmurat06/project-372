@@ -119,6 +119,17 @@ macOS'ta `unixodbc` ve `psqlodbc` kurulmalıdır. `.env` Docker ağına göre da
 `WORKDESK_OLLAMA_URL=http://127.0.0.1:11434` gerekir; Docker Ollama'yı kullanmak yerine önerilen
 yöntem API'yi de Docker'da çalıştırmaktır.
 
+Aynı anda modele giden mevzuat sorusu sayısı `WORKDESK_AI_CONCURRENCY` ile sınırlıdır
+(varsayılan 4). Fazlası beklemeden "asistan yoğun" yanıtı alır; sınır olmadan yaklaşık
+40 eşzamanlı soru bütün API'yi yanıtsız bırakıyordu.
+
+**Mevcut veritabanında** (26 Kasım öncesi kurulum) yemek takvimi indeksini bir kez ekleyin;
+indeks yokken büyük veride `/menus` ve ana sayfa yaklaşık 0,7 sn sürer:
+
+```sh
+docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -v ON_ERROR_STOP=1 < ../db/indexes_analytics.sql
+```
+
 ## API kullanım sırası
 
 1. `POST /auth/token` için form alanları `username`, `password`; sonraki

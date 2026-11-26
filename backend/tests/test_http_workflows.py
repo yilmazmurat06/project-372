@@ -978,3 +978,18 @@ def test_missing_notification_and_expense_item_are_not_found(system):
         json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
     ).json()["request_id"]
     assert client.delete(f"/requests/{key}/items/55", headers=tokens[10]).status_code == 404
+
+
+def test_policy_questions_beyond_the_model_limit_get_a_busy_answer_without_blocking(system):
+    client, _, tokens, settings = system
+    provider = client.app.state.ai
+    provider.embed, provider.generate = Mock(), Mock()
+    for _ in range(settings.ai_concurrency):
+        assert provider.slots.acquire(blocking=False)
+    session_id = client.post("/chat/sessions", headers=tokens[10]).json()["session_id"]
+    response = client.post(
+        f"/chat/sessions/{session_id}/messages", headers=tokens[10], json={"message": "İzin hakkı kaç gün?"}
+    )
+    assert response.status_code == 200 and "yoğun" in response.json()["content"]
+    provider.embed.assert_not_called()
+    provider.generate.assert_not_called()

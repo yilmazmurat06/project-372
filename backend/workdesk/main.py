@@ -161,15 +161,15 @@ def create_app(settings=None, database=None, ai_client=None):
                 "JOIN employee e USING(employee_id) WHERE u.username=? AND e.is_active=TRUE",
                 form.username,
             )
-            if not account or not verify_password(form.password, account["password_hash"]):
-                raise HTTPException(
-                    401, "Kullanıcı adı veya parola hatalı.", headers={"WWW-Authenticate": "Bearer"}
-                )
+        # bcrypt (~0,2 sn) bağlantı tutulurken çalışmamalı: eşzamanlı girişler küçük havuzu tüketip
+        # oturumu açık kullanıcıların isteklerini de bekletiyordu.
+        if not account or not verify_password(form.password, account["password_hash"]):
+            raise HTTPException(401, "Kullanıcı adı veya parola hatalı.", headers={"WWW-Authenticate": "Bearer"})
+        with database.transaction() as tx:
             tx.execute(
                 "UPDATE user_account SET last_login_at=now() WHERE employee_id=?", account["employee_id"]
             )
-            token = issue_token(settings, account["employee_id"])
-        return {"access_token": token, "token_type": "bearer"}
+        return {"access_token": issue_token(settings, account["employee_id"]), "token_type": "bearer"}
 
     @app.get("/me", tags=["auth"])
     def me(user: User = Depends(current_user)):
