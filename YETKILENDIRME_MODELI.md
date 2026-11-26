@@ -96,7 +96,9 @@ FastAPI tarafında sorumluluklar:
 | Ödeme | FINANCE izni; EXPENSE türü, APPROVED durum, henüz ödeme bulunmaması |
 | Rol atama | ADMIN izni; rol değişikliği denetim kaydı; HR rolü tek başına yeterli değil |
 | Sohbet geçmişi | `chat_session.employee_id` doğrulanmış kullanıcıyla eşleşmeli |
-| Vekâlet | Asıl onaylayıcı korunur; vekâlet tarih/tür kapsamı karar anında geçerli olmalı; aynı asıl onaylayıcının tarihleri çakışan vekâletleri türden bağımsız reddedilir |
+| Vekâlet | Asıl onaylayıcı korunur; vekâlet tarih/tür kapsamı karar anında geçerli olmalı; aynı asıl onaylayıcının tarihleri çakışan vekâletleri türden bağımsız reddedilir. Tamamen geçmişte kalan vekâlet verilemez. Yalnız veren sonlandırabilir: kullanılmamışsa silinir, kullanılmışsa bitişi düne çekilir (`workdesk_app`: `approval_delegation` DELETE ve yalnız `end_date` UPDATE) |
+| Parola belirleme | İK, ADMIN veya FINANCE rolündeki başka bir hesabın parolasını değiştiremez; ADMIN kendi ADMIN rolünü kaldıramaz |
+| Rapor | `workdesk_reporting` yalnız `v_department_monthly_spend`, `v_department_approval_duration`, `v_project_license_cost` view'larını okur; DEPT_HEAD başkanı olduğu departmanla sınırlıdır |
 | Çalışan arama (`GET /employees`) | `delegation.manage` (PROJECT_LEAD, DEPT_HEAD, HR, FINANCE, ADMIN) yalnız hesabı olan, aktif ve kendisi dışındaki çalışanları görür. `employee.manage` (HR) veya `role.assign` (ADMIN) hesapsız çalışanları da görür, `include_inactive=true` ile pasifleri ekleyebilir. Yanıt yalnız ad, soyad, departman, unvan ve aktiflik içerir; en çok 50 satır |
 | Çalışan detayı (`GET /employees/{id}`) | HR veya ADMIN. HR `workdesk_hr` ile iletişim/istihdam ayrıntılarını da alır; yalnız ADMIN olan kullanıcı `workdesk_management` ile çalışan özeti, hesap özeti ve rollerle sınırlıdır |
 | Başka çalışanın izin bakiyesi | Yalnız `leave.manage` (HR), `workdesk_hr` havuzu |

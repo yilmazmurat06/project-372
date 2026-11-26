@@ -573,7 +573,7 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Murat’ın mimari/backend/AI teknik katkı raporu (`backend/REPORT.md`); ortak son rapora birleştirilecek
 - [ ] Son rapor (yönergedeki 8 başlık eksiksiz) · veritabanı tasarımı, kısıt, indeks ve sorgu bölümleri **Emre**; mimari, backend ve AI bölümleri **Murat**; arayüz ve veri üretimi bölümleri **Ata**
 - [x] Çalışan yerel demo ortamının donanımı, yazılımı ve VTYS sürümü · **Murat**. Ölçümler [teknik raporda](backend/REPORT.md). Ekip farklı bir sunum makinesi seçerse değerleri orada güncelleyecek. Performans ölçüm ortamı ayrıdır (Faz 5).
-- [ ] Raporlar ekranı kapsamı ve demo adım 11 için karar · hepsi. §8.2 madde 12 onay süreleri ve lisans maliyetlerini de vaat ediyor; şu an API'de yalnız departman harcaması (`/reports/department-spend`) var ve `workdesk_reporting` yalnız `v_department_monthly_spend` okuyor. Seçenekler: (a) Q1–Q8 demoda psql/`EXPLAIN ANALYZE` ile gösterilir ve §8.2 buna göre daraltılır; (b) Emre seçilen sorgular için rapor view'ı ve GRANT, Murat endpoint, Ata ekran ekler.
+- [x] Raporlar ekranı kapsamı: (b) seçildi (26 Kasım). Onay süreleri (`v_department_approval_duration`, Q2 mantığı) ve lisans maliyeti (`v_project_license_cost`, Q3 mantığı) view, GRANT, uç ve ekranla eklendi. Demo adım 11'de `EXPLAIN ANALYZE` ayrıca psql ile gösterilir.
 - [ ] Uygulama tanıtımı ve örnek kullanım ekran görüntüleri · **Ata**
 - [ ] Demo senaryosu provası (§11) · hepsi. Senaryo adımları: 1–5 ve 8 Murat/Ata (uygulama akışı), 9–11 Emre (DB kısıtları, roller, `EXPLAIN ANALYZE`), 6–7 Murat/Ata
 - [ ] **Son rapor ve kod teslimi: 3 Aralık 23:59**

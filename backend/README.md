@@ -256,7 +256,16 @@ yapılır. Masraf/iade gibi politika sözcükleri yemek sözcüğünden önce de
 Kapsam dışı soruya açıklayıcı sabit yanıt verilir; model/vektör araması çağrılmaz.
 Bu yönlendirme semantik bir sınıflandırıcı değildir; dolaylı ifadeler OTHER'a düşebilir.
 
-Raporlama şu anda belgelerde adı tanımlı `v_department_monthly_spend`
+`GET /reports/approval-duration` (talep sahibinin departmanı × tür, son 12 ay) ve
+`GET /reports/license-cost` (projeye göre lisans maliyeti) aynı kapsam kurallarıyla çalışır.
+
+Kararda `{"decision":"REVISE","comment":"…"}` düzeltme ister: talep gerekçesiyle kapanır, sahibi
+yeni talep açar (reddedilen/iptal edilen fiş yeniden yüklenebilir). `DELETE /delegations/{id}`
+vekâleti sonlandırır. `GET /requests/{id}` yanıtındaki `context` karar için TL toplamı, kategori
+limiti, lisans maliyeti, ilgili izin bakiyesi ve boş araçları taşır. Zaman damgaları şirket saat
+dilimi ofsetiyle döner (`WORKDESK_TIMEZONE`, varsayılan Europe/Istanbul).
+
+Aylık harcama raporu `v_department_monthly_spend`
 üzerinden çalışır. DEPT_HEAD yalnızca gerçekten başkanı olduğu departmanı
 görür; alt departmanlar otomatik dahil edilmez. Diğer analitik raporların
 sorgu/view uygulaması Emre'nin kapsamındadır.
