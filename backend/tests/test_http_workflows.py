@@ -1091,3 +1091,29 @@ def test_detail_shows_totals_limits_and_requester_balance_only_to_the_decider(sy
     assert client.post(f"/requests/{leave_id}/submit", headers=tokens[10]).status_code == 200
     context = client.get(f"/requests/{leave_id}", headers=tokens[20]).json()["context"]
     assert (context["remaining_days"], context["remaining_after"]) == (5, 3)
+
+
+@pytest.mark.parametrize(
+    ("path", "view"),
+    [("/reports/approval-duration", "v_department_approval_duration"), ("/reports/license-cost", "v_project_license_cost")],
+)
+def test_new_reports_use_reporting_pool_and_department_scope(system, monkeypatch, path, view):
+    client, db, tokens, _ = system
+    assert client.get(path, headers=tokens[10]).status_code == 403
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(3,'DEPT_HEAD')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(20,3)")
+        tx.execute("UPDATE department SET head_employee_id=20 WHERE dept_id=1")
+    seen, original = [], db.session.all
+
+    def view_contract(sql, *params):
+        if view in sql:
+            seen.append((sql, params))
+            return []
+        return original(sql, *params)
+
+    monkeypatch.setattr(db.session, "all", view_contract)
+    assert client.get(path, headers=tokens[20]).status_code == 200
+    assert "WHERE dept_id IN (?)" in seen[0][0] and seen[0][1][0] == 1
+    assert client.get(path + "?dept_id=99", headers=tokens[20]).json() == [] and len(seen) == 1
+    assert "reporting" in db.pools_used

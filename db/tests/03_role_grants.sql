@@ -156,6 +156,8 @@ SELECT pg_temp.expect_error('management: hesabın tüm kolonları okunamaz (SELE
 \echo '--- workdesk_reporting (demo adım 10)'
 -- ===========================================================================
 SELECT pg_temp.expect_ok('reporting: departman harcama view''ı', $$SELECT * FROM v_department_monthly_spend WHERE dept_id IN (1, 2) ORDER BY dept_id, month DESC LIMIT 10$$, 'workdesk_reporting');
+SELECT pg_temp.expect_ok('reporting: onay süresi view''ı', $$SELECT * FROM v_department_approval_duration WHERE dept_id IN (1, 2) ORDER BY dept_id, request_type LIMIT 10$$, 'workdesk_reporting');
+SELECT pg_temp.expect_ok('reporting: lisans maliyeti view''ı', $$SELECT * FROM v_project_license_cost ORDER BY total_cost_try DESC LIMIT 10$$, 'workdesk_reporting');
 SELECT pg_temp.expect_ok('reporting: kimlik kontrolü sorgusu', $$SELECT current_user AS name, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user$$, 'workdesk_reporting');
 SELECT pg_temp.expect_error('reporting: ham masraf kalemi', $$SELECT amount FROM expense_item$$, '42501', 'workdesk_reporting');
 SELECT pg_temp.expect_error('reporting: parola özeti', $$SELECT password_hash FROM user_account WHERE FALSE$$, '42501', 'workdesk_reporting');

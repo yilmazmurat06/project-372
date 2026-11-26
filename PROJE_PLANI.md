@@ -369,7 +369,7 @@ Her indeks, demoda **indeksli ve indekssiz** `EXPLAIN ANALYZE` çıktılarıyla 
 - `v_expense_request_total`: masraf talebi başına toplam tutar
 - `v_leave_balance_remaining`: kalan izin günleri
 - `v_today_menu`: bugünün menüsü, alerjenler ve ortalama puan
-- `v_department_monthly_spend`: raporlama rolü yalnızca bu view'lara erişir
+- `v_department_monthly_spend`, `v_department_approval_duration`, `v_project_license_cost`: raporlama rolü yalnızca bu üç view'a erişir
 - `v_expense_item_try`: masraf kalemlerinin TL karşılığı (kur ile)
 - `v_active_delegations`: bugün geçerli vekâletler
 - `v_chatbot_menu`, `v_chatbot_policy`: asistanın erişebildiği tek veri kaynakları

@@ -137,6 +137,8 @@ def create_app(settings=None, database=None, ai_client=None):
                 "request",
                 "approval_step",
                 "v_department_monthly_spend",
+                "v_department_approval_duration",
+                "v_project_license_cost",
                 "v_chatbot_menu",
                 "v_chatbot_policy",
             ):
@@ -685,13 +687,8 @@ def create_app(settings=None, database=None, ai_client=None):
             )
             return needed(row)
 
-    @app.get("/reports/department-spend", tags=["reports"])
-    def report(
-        user: User = Depends(current_user),
-        dept_id: int | None = None,
-        limit: int = Query(100, ge=1, le=200),
-        offset: int = Query(0, ge=0),
-    ):
+    def scoped_report(user, view, order, dept_id, limit, offset):
+        """Rapor view'ı; DEPT_HEAD yalnız başkanı olduğu departmanları görür. view/order sunucu sabitidir."""
         if not any(user.can(p) for p in ("report.all", "report.finance", "report.department")):
             raise HTTPException(403, "Rapor yetkisi gerekli.")
         allowed = None
@@ -699,9 +696,7 @@ def create_app(settings=None, database=None, ai_client=None):
             with database.transaction() as tx:
                 allowed = [
                     r["dept_id"]
-                    for r in tx.all(
-                        "SELECT dept_id FROM department WHERE head_employee_id=?", user.employee_id
-                    )
+                    for r in tx.all("SELECT dept_id FROM department WHERE head_employee_id=?", user.employee_id)
                 ]
             if dept_id is not None:
                 allowed = [dept_id] if dept_id in allowed else []
@@ -712,13 +707,37 @@ def create_app(settings=None, database=None, ai_client=None):
         clause = " WHERE dept_id IN (" + ",".join("?" for _ in allowed) + ")" if allowed else ""
         with database.transaction("reporting") as tx:
             return tx.all(
-                "SELECT * FROM v_department_monthly_spend"
-                + clause
-                + " ORDER BY dept_id,month DESC LIMIT ? OFFSET ?",
-                *(allowed or []),
-                limit,
-                offset,
+                f"SELECT * FROM {view}{clause} ORDER BY {order} LIMIT ? OFFSET ?", *(allowed or []), limit, offset
             )
+
+    @app.get("/reports/department-spend", tags=["reports"])
+    def report(
+        user: User = Depends(current_user),
+        dept_id: int | None = None,
+        limit: int = Query(100, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        return scoped_report(user, "v_department_monthly_spend", "dept_id,month DESC", dept_id, limit, offset)
+
+    @app.get("/reports/approval-duration", tags=["reports"])
+    def approval_duration(
+        user: User = Depends(current_user),
+        dept_id: int | None = None,
+        limit: int = Query(200, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        return scoped_report(user, "v_department_approval_duration", "dept_id,request_type", dept_id, limit, offset)
+
+    @app.get("/reports/license-cost", tags=["reports"])
+    def license_cost(
+        user: User = Depends(current_user),
+        dept_id: int | None = None,
+        limit: int = Query(100, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        return scoped_report(
+            user, "v_project_license_cost", "total_cost_try DESC,project_id", dept_id, limit, offset
+        )
 
     @app.post("/policies", tags=["assistant"])
     def policy_upload(

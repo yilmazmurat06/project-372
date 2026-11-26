@@ -168,6 +168,9 @@ export interface SpendRow {
   total_try: number | string | null;
 }
 
+export interface ApprovalDurationRow { dept_id: number; dept_name: string; request_type: RequestType; decisions: number; avg_hours: number | string; max_hours: number | string }
+export interface LicenseCostRow { dept_id: number; dept_name: string; project_id: number; project_code: string; project_name: string; licenses: number; total_cost_try: number | string }
+
 export interface Booking { start_at: string; end_at: string }
 
 export interface MyProject { project_id: number; code: string; name: string; role_in_project: string | null }

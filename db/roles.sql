@@ -196,7 +196,7 @@ GRANT INSERT ON audit_log TO workdesk_management;
 -- ---------------------------------------------------------------------------
 -- 10. workdesk_reporting: yalnızca açıkça izin verilen rapor view'ı
 -- ---------------------------------------------------------------------------
-GRANT SELECT ON v_department_monthly_spend TO workdesk_reporting;
+GRANT SELECT ON v_department_monthly_spend, v_department_approval_duration, v_project_license_cost TO workdesk_reporting;
 
 -- ---------------------------------------------------------------------------
 -- 11. workdesk_chatbot: iki izinli view + dar sohbet kaydı
