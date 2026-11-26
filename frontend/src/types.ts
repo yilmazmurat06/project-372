@@ -22,6 +22,7 @@ export interface RequestRow {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  requester_name?: string | null; // detay ve onay kutusu yanıtlarında dolu
 }
 
 export interface Step {
@@ -33,6 +34,9 @@ export interface Step {
   delegation_id: number | null;
   decided_at: string | null;
   comment: string | null;
+  approver_name?: string | null;
+  approver_role?: string | null;
+  decided_by_name?: string | null;
 }
 
 export interface ExpenseItem {

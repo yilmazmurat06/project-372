@@ -18,7 +18,7 @@ from .config import Settings
 from .db import Database
 from .directory import router as directory_router
 from .models import Chat, Decision, Delegation, ExpenseItem, LeaveCorrection, Payment, Rating, RequestInput
-from .repository import audit, insert, leave_balances, needed, owned_draft
+from .repository import audit, employee_names, insert, leave_balances, needed, owned_draft
 from .security import User, current_user, issue_token, load_user, require, verify_password
 from .storage import MAX_FILE, Storage
 from .throttle import LoginThrottle
@@ -248,8 +248,19 @@ def create_app(settings=None, database=None, ai_client=None):
                 f"SELECT * FROM {tables[req['request_type']]} WHERE request_id=?", request_id
             )
             req["steps"] = tx.all(
-                "SELECT * FROM approval_step WHERE request_id=? ORDER BY step_no", request_id
+                "SELECT s.*,a.code AS approver_role FROM approval_step s "
+                "LEFT JOIN app_role a ON a.role_id=s.approver_role_id WHERE s.request_id=? ORDER BY s.step_no",
+                request_id,
             )
+            names = employee_names(
+                tx,
+                [req["requester_id"]]
+                + [step[column] for step in req["steps"] for column in ("approver_id", "decided_by_id")],
+            )
+            req["requester_name"] = names.get(req["requester_id"])
+            for step in req["steps"]:
+                step["approver_name"] = names.get(step["approver_id"])
+                step["decided_by_name"] = names.get(step["decided_by_id"])
             if req["request_type"] == "EXPENSE":
                 req["items"] = tx.all(
                     "SELECT * FROM expense_item WHERE request_id=? ORDER BY item_no", request_id
@@ -294,7 +305,8 @@ def create_app(settings=None, database=None, ai_client=None):
             file = tx.one(
                 "SELECT storage_path FROM receipt_file WHERE request_id=? AND item_no=?", request_id, item_no
             )
-            tx.execute("DELETE FROM expense_item WHERE request_id=? AND item_no=?", request_id, item_no)
+            if not tx.execute("DELETE FROM expense_item WHERE request_id=? AND item_no=?", request_id, item_no):
+                raise HTTPException(404, "Masraf kalemi bulunamadı.")
             audit(tx, user, "expense_item", f"{request_id}/{item_no}", "DELETE")
         if file:
             app.state.storage.remove(file["storage_path"])
@@ -424,8 +436,12 @@ def create_app(settings=None, database=None, ai_client=None):
                 user.employee_id,
                 limit,
             )
+            items = [r for r in candidates if workflow.step_authority(tx, user, r, r)[0]]
+            names = employee_names(tx, [r["requester_id"] for r in items])
+            for item in items:
+                item["requester_name"] = names.get(item["requester_id"])
             return {
-                "items": [r for r in candidates if workflow.step_authority(tx, user, r, r)[0]],
+                "items": items,
                 "next_after": candidates[-1]["request_id"] if len(candidates) == limit else None,
             }
 
@@ -745,7 +761,24 @@ def create_app(settings=None, database=None, ai_client=None):
                 row["sources"] = tx.all(
                     "SELECT doc_id,chunk_no FROM chat_message_source WHERE message_id=?", row["message_id"]
                 )
-            return rows
+        # Başlık/sürüm asistanın okuyabildiği view'dan; yürürlükten kalkan dokümanda yalnız numara kalır.
+        doc_ids = sorted({source["doc_id"] for row in rows for source in row["sources"]})
+        if doc_ids:
+            with database.transaction("chatbot") as tx:
+                titles = {
+                    d["doc_id"]: d
+                    for d in tx.all(
+                        "SELECT DISTINCT doc_id,title,version FROM v_chatbot_policy WHERE doc_id IN ("
+                        + ",".join("?" for _ in doc_ids)
+                        + ")",
+                        *doc_ids,
+                    )
+                }
+            for row in rows:
+                for source in row["sources"]:
+                    if source["doc_id"] in titles:
+                        source.update({k: titles[source["doc_id"]][k] for k in ("title", "version")})
+        return rows
 
     @app.post("/chat/sessions/{session_id}/messages", tags=["assistant"])
     def send_message(session_id: int, data: Chat, user: User = Depends(current_user)):

@@ -15,7 +15,8 @@ export default function Leaves() {
   });
 
   const years = [...new Set((balances.data ?? []).map((b) => b.year))].sort((a, b) => b - a);
-  const current = years[0];
+  const thisCalendarYear = new Date().getFullYear();
+  const current = years.includes(thisCalendarYear) ? thisCalendarYear : years[0];
   const thisYear = (balances.data ?? []).filter((b) => b.year === current);
   const remaining = thisYear.reduce((s, b) => s + b.remaining_days, 0);
 
@@ -50,7 +51,7 @@ export default function Leaves() {
 
       {years.length > 1 && balances.data && (
         <Card className="flush">
-          <h2 className="pad">Geçmiş yıllar</h2>
+          <h2 className="pad">Diğer yıllar</h2>
           <div className="scroll"><table>
             <thead><tr><th>Yıl</th><th>Tür</th><th className="num">Hak</th><th className="num">Kullanılan</th><th className="num">Kalan</th></tr></thead>
             <tbody>

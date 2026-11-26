@@ -39,7 +39,7 @@ export default function Licenses() {
       ) : (
         <>
           <div className="grid-auto">
-            <Card><span className="tile-label">Aktif lisans</span><b className="big">{active.length}<small className="muted unit">ürün · {seats} koltuk</small></b></Card>
+            <Card><span className="tile-label">Aktif lisans</span><b className="big">{new Set(active.map((l) => l.product_id)).size}<small className="muted unit">ürün · {seats} koltuk</small></b></Card>
             <Card><span className="tile-label">Aylık maliyet (aktif)</span><b className="big">{fmtMoney(monthly)}</b></Card>
           </div>
           <Card className="flush">

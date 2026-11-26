@@ -125,12 +125,35 @@ def classify_intent(message):
     policy_terms = (
         "izin", "masraf", "limit", "politika", "yonetmelik", "mevzuat", "arac", "yazilim",
         "lisans", "abonelik", "onay", "vekalet", "harcama", "fis", "iade", "kural",
+        "tatil", "otel", "konaklama", "seyahat", "bakiye", "avans", "doviz", "odeme",
     )
     if any(word.startswith(policy_terms) for word in words):
         return "POLICY"
-    if any(word.startswith(("yemek", "yemekhan", "menu", "alerjen")) for word in words):
+    if any(word.startswith(("yemek", "yemeg", "yemekhan", "menu", "alerjen", "alerji")) for word in words):
         return "MENU"
     return "OTHER"
+
+
+MEAL = {"LUNCH": "Öğle", "DINNER": "Akşam"}
+
+
+def menu_answer(db, message):
+    """Deterministik menü yanıtı: bugün, ya da soruda "yarın" geçiyorsa ertesi gün."""
+    tomorrow = "yarin" in message.casefold().replace("ı", "i")
+    day, label = ("CURRENT_DATE + 1", "Yarın") if tomorrow else ("CURRENT_DATE", "Bugün")
+    with db.transaction("chatbot") as tx:
+        rows = tx.all(
+            "SELECT cafeteria_name,menu_date,meal_period,dish_name,allergens "
+            f"FROM v_chatbot_menu WHERE menu_date={day} "
+            "ORDER BY cafeteria_name,meal_period DESC,dish_name"
+        )
+    if not rows:
+        return f"{label} için menü kaydı bulunamadı."
+    return f"{label} menüsü:\n" + "\n".join(
+        f"{r['cafeteria_name']} ({MEAL.get(r['meal_period'], r['meal_period'])}): "
+        f"{r['dish_name']} — alerjenler: {r['allergens'] or 'yok'}"
+        for r in rows
+    )
 
 
 def chat(db, ai, user, session_id, message):
@@ -146,22 +169,7 @@ def chat(db, ai, user, session_id, message):
                 "İzin, masraf, araç, yazılım veya onay politikaları hakkında soru sorabilirsiniz."
             )
         elif intent == "MENU":
-            with db.transaction("chatbot") as tx:
-                rows = tx.all(
-                    "SELECT cafeteria_name,menu_date,meal_period,dish_name,allergens "
-                    "FROM v_chatbot_menu WHERE menu_date=CURRENT_DATE ORDER BY cafeteria_name,dish_name"
-                )
-            answer = (
-                (
-                    "Bugünün menüsü:\n"
-                    + "\n".join(
-                        f"{r['cafeteria_name']} ({r['meal_period']}): {r['dish_name']} — alerjenler: {r['allergens']}"
-                        for r in rows
-                    )
-                )
-                if rows
-                else "Bugün için menü kaydı bulunamadı."
-            )
+            answer = menu_answer(db, message)
         else:
             vector = ai.embed([message])[0]
             with db.transaction("chatbot") as tx:

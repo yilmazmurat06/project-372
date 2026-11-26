@@ -19,11 +19,11 @@ export default function Approvals() {
       ) : (
         <Card className="flush">
           <div className="scroll"><table className="hover">
-            <thead><tr><th>No</th><th>Başlık</th><th>Tür</th><th>Öncelik</th><th>Adım</th><th>Tarih</th><th /></tr></thead>
+            <thead><tr><th>No</th><th>Talep eden</th><th>Başlık</th><th>Tür</th><th>Öncelik</th><th>Adım</th><th>Tarih</th><th /></tr></thead>
             <tbody>
               {inbox.data!.items.map((r) => (
                 <tr key={r.request_id}>
-                  <td>#{r.request_id}</td><td>{r.title}</td><td><TypeTag type={r.request_type} /></td>
+                  <td>#{r.request_id}</td><td>{r.requester_name ?? `#${r.requester_id}`}</td><td>{r.title}</td><td><TypeTag type={r.request_type} /></td>
                   <td>{PRIORITY_LABEL[r.priority]}</td><td>{r.step_no}</td><td>{fmtDateTime(r.created_at)}</td>
                   <td><Link className="button" to={`/talepler/${r.request_id}?karar=1`}>İncele</Link></td>
                 </tr>

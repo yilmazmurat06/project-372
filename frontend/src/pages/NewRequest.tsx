@@ -1,16 +1,18 @@
-import { useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import RubberSegment from "../components/bits/RubberSegment";
 import { Card, ErrorBox, Field, Loading, Page } from "../components/ui";
 import { useToast } from "../toast";
 import { TYPE_LABEL, fmtBytes, inclusiveDays } from "../format";
 import { errorText, useFetch } from "../hooks";
-import type { Category, Currency, MyProject, LeaveType, Product, RequestRow, RequestType } from "../types";
+import type { Category, Currency, MyProject, LeaveType, Product, RequestDetail, RequestRow, RequestType } from "../types";
 
 const MAX_RECEIPT = 10 * 1024 * 1024; // 10 MiB = 10.485.760 bayt (backend ile aynı sınır)
-interface Item { category_id: string; spent_on: string; merchant: string; amount: string; currency_code: string; description: string; file: File | null }
-const blankItem = (): Item => ({ category_id: "", spent_on: "", merchant: "", amount: "", currency_code: "TRY", description: "", file: null });
+// item_no sunucuda kaydı olan kalemlerde doludur; hasReceipt o kaleme daha önce fiş yüklendiğini gösterir.
+interface Item { item_no: number | null; hasReceipt: boolean; category_id: string; spent_on: string; merchant: string; amount: string; currency_code: string; description: string; file: File | null }
+const blankItem = (): Item => ({ item_no: null, hasReceipt: false, category_id: "", spent_on: "", merchant: "", amount: "", currency_code: "TRY", description: "", file: null });
+const text = (v: unknown) => (v == null ? "" : String(v));
 
 export default function NewRequest() {
   const nav = useNavigate();
@@ -40,6 +42,39 @@ export default function NewRequest() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Düzenleme: /talepler/:id/duzenle. Yeni talepte de taslak bir kez oluştuktan sonra aynı kayıt güncellenir.
+  const { id } = useParams();
+  const draftId = useRef<number | null>(id ? Number(id) : null);
+  const savedItems = useRef<number[]>([]);
+  const existing = useFetch(() => (id ? api.get<RequestDetail>(`/requests/${id}`) : Promise.resolve(null)), [id]);
+  useEffect(() => {
+    const r = existing.data;
+    if (!r) return;
+    const d = r.detail ?? {};
+    setType(r.request_type);
+    setTitle(r.title);
+    setDescription(r.description ?? "");
+    setPriority(r.priority);
+    setProject(text(r.project_id));
+    if (r.request_type === "LEAVE") setLeave({ leave_type_id: text(d.leave_type_id), start_date: text(d.start_date), end_date: text(d.end_date), day_count: text(d.day_count) });
+    if (r.request_type === "EXPENSE") setExpense({ business_purpose: text(d.business_purpose), trip_start: text(d.trip_start), trip_end: text(d.trip_end) });
+    if (r.request_type === "VEHICLE") setVehicle({ start_at: text(d.start_at).slice(0, 16), end_at: text(d.end_at).slice(0, 16), destination: text(d.destination), purpose: text(d.purpose) });
+    if (r.request_type === "SOFTWARE") setSoftware({ product_id: text(d.product_id), seat_count: text(d.seat_count), duration_months: text(d.duration_months), justification: text(d.justification) });
+    savedItems.current = (r.items ?? []).map((i) => i.item_no);
+    if (r.items?.length) {
+      setItems(r.items.map((i) => ({
+        item_no: i.item_no, hasReceipt: !!r.receipts?.some((f) => f.item_no === i.item_no), category_id: String(i.category_id),
+        spent_on: i.spent_on, merchant: i.merchant ?? "", amount: String(i.amount), currency_code: i.currency_code,
+        description: i.description ?? "", file: null,
+      })));
+    }
+  }, [existing.data]);
+
+  if (id && existing.error) return <ErrorBox message={existing.error} retry={existing.reload} />;
+  if (id && !existing.data) return <Loading />;
+  if (id && existing.data && existing.data.status !== "DRAFT") {
+    return <ErrorBox message="Yalnızca taslak talep düzenlenebilir." />;
+  }
   if (catalogs.error) return <ErrorBox message={catalogs.error} retry={catalogs.reload} />;
   if (!catalogs.data) return <Loading />;
   const c = catalogs.data;
@@ -72,35 +107,53 @@ export default function NewRequest() {
       if (it.file && it.file.size > MAX_RECEIPT) return setError(`"${it.file.name}" ${fmtBytes(it.file.size)}; fiş en fazla 10 MiB olabilir.`);
     }
     setBusy(true);
-    let created: RequestRow | null = null;
+    const next = items.map((it) => ({ ...it }));
     try {
-      created = await api.post<RequestRow>("/requests", payload());
+      let rid = draftId.current;
+      if (rid === null) {
+        rid = (await api.post<RequestRow>("/requests", payload())).request_id;
+        draftId.current = rid;
+      } else {
+        await api.put(`/requests/${rid}`, payload());
+      }
       if (type === "EXPENSE") {
-        for (const [i, it] of items.entries()) {
-          const n = i + 1;
-          await api.put(`/requests/${created.request_id}/items/${n}`, {
+        const kept = next.map((it) => it.item_no);
+        for (const n of savedItems.current.filter((n) => !kept.includes(n))) {
+          await api.del(`/requests/${rid}/items/${n}`);
+          savedItems.current = savedItems.current.filter((k) => k !== n);
+        }
+        for (const it of next) {
+          const n = it.item_no ?? Math.max(0, ...savedItems.current) + 1;
+          await api.put(`/requests/${rid}/items/${n}`, {
             category_id: Number(it.category_id), spent_on: it.spent_on, merchant: it.merchant,
             amount: it.amount, currency_code: it.currency_code, description: opt(it.description),
           });
-          if (it.file) await api.upload(`/requests/${created.request_id}/items/${n}/receipt`, it.file);
+          it.item_no = n;
+          if (!savedItems.current.includes(n)) savedItems.current.push(n);
+          if (it.file) {
+            await api.upload(`/requests/${rid}/items/${n}/receipt`, it.file);
+            it.file = null;
+            it.hasReceipt = true;
+          }
         }
       }
-      if (submit) await api.post(`/requests/${created.request_id}/submit`);
-      toast.success(submit ? "Talep onaya gönderildi" : "Taslak kaydedildi", `#${created.request_id} · ${title}`);
-      nav(`/talepler/${created.request_id}`);
+      if (submit) await api.post(`/requests/${rid}/submit`);
+      toast.success(submit ? "Talep onaya gönderildi" : "Taslak kaydedildi", `#${rid} · ${title}`);
+      nav(`/talepler/${rid}`);
     } catch (err) {
-      // Taslak oluştuysa kullanıcı onu Taleplerim'den açıp tamamlayabilir; yinelenen taslak açmamak için bilgi veriyoruz.
-      setError(errorText(err) + (created ? `\n\nTaslak #${created.request_id} oluşturuldu; Taleplerim'den açabilirsin.` : ""));
+      setError(errorText(err) + (draftId.current ? `\n\nTaslak #${draftId.current} kayıtlı. Düzeltip yeniden kaydedebilirsin; yeni bir talep açılmaz.` : ""));
     } finally {
+      setItems(next);
       setBusy(false);
     }
   };
 
   return (
-    <Page title="Yeni talep">
+    <Page title={id ? `Taslağı düzenle · #${id}` : "Yeni talep"} actions={id ? <Link to={`/talepler/${id}`}>← Talep</Link> : undefined}>
       <Card className="form">
       <form onSubmit={(e) => save(e, true)}>
-        <div className="seg-wrap">
+        {/* Taslak oluştuktan sonra tür değişmez. */}
+        {id ? <p className="muted">Talep türü: {TYPE_LABEL[type]}</p> : <div className="seg-wrap">
           <RubberSegment
             aria-label="Talep türü"
             items={(Object.keys(TYPE_LABEL) as RequestType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
@@ -112,7 +165,7 @@ export default function NewRequest() {
             activeTextColor="var(--accent-text)"
             radius={10}
           />
-        </div>
+        </div>}
 
         <Field label="Başlık"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150} required /></Field>
         <div className="two">
@@ -167,7 +220,7 @@ export default function NewRequest() {
                 <div className="three">
                   <Field label="Tutar"><input type="number" step="0.01" min="0.01" value={it.amount} onChange={(e) => setItem(i, { amount: e.target.value })} required /></Field>
                   <Field label="Para birimi"><select value={it.currency_code} onChange={(e) => setItem(i, { currency_code: e.target.value })}>{c.currency.map((k) => <option key={k.currency_code} value={k.currency_code}>{k.currency_code}</option>)}</select></Field>
-                  <Field label="Fiş (JPEG/PNG/PDF, en çok 10 MiB)">
+                  <Field label="Fiş (JPEG/PNG/PDF, en çok 10 MiB)" hint={it.hasReceipt && !it.file ? "Fiş yüklü; değiştirmek için yeni dosya seç." : undefined}>
                     {it.file ? (
                       <div className="file-chip">
                         <span className="grow" title={it.file.name}>{it.file.name}</span>

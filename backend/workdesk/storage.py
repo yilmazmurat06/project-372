@@ -43,9 +43,9 @@ class Storage:
         else:
             try:
                 with Image.open(BytesIO(content)) as image:
-                    if image.format not in {"JPEG", "PNG"}:
+                    if image.format not in {"JPEG", "MPO", "PNG"}:  # MPO: çok kareli kamera JPEG'i
                         raise ValueError()
-                    mime, suffix = ("image/jpeg", ".jpg") if image.format == "JPEG" else ("image/png", ".png")
+                    mime, suffix = ("image/jpeg", ".jpg") if image.format != "PNG" else ("image/png", ".png")
                     image.verify()
             except (UnidentifiedImageError, ValueError, OSError, Image.DecompressionBombError):
                 raise HTTPException(422, "Geçerli JPEG, PNG veya PDF fişi yükleyin.") from None

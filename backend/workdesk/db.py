@@ -18,6 +18,8 @@ class Session:
         cursor = self.connection.cursor()
         try:
             cursor.execute(sql, self.parameters(params))
+            if cursor.description is None:  # psqlODBC: satır döndürmeyen UPDATE ... RETURNING
+                return []
             columns = [column[0] for column in cursor.description]
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
         finally:

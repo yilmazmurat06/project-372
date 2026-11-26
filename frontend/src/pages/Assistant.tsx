@@ -12,6 +12,7 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [policy, setPolicy] = useState<PolicyChunk[] | null>(null);
+  const [asking, setAsking] = useState<string | null>(null); // yanıt beklenirken gösterilen soru
 
   useEffect(() => {
     if (active === null && sessions.data?.length) setActive(sessions.data[0].session_id);
@@ -50,13 +51,17 @@ export default function Assistant() {
         sessionId = result.session_id;
         setActive(sessionId);
       }
-      await api.post(`/chat/sessions/${sessionId}/messages`, { message: content });
+      setAsking(content);
       setMessage("");
-      if (active === sessionId) history.reload();
+      await api.post(`/chat/sessions/${sessionId}/messages`, { message: content });
+      // İlk sohbette `active` bu çağrıda belirlendi; koşulsuz yenilenmezse soru ve yanıt görünmez.
+      history.reload();
       sessions.reload();
     } catch (error) {
       setProblem(errorText(error));
+      setMessage(content);
     } finally {
+      setAsking(null);
       setBusy(false);
     }
   };
@@ -115,7 +120,12 @@ export default function Assistant() {
                 )}
               </article>
             ))}
-            {busy && <p className="muted">BEM Asistan yanıtlıyor…</p>}
+            {asking && (
+              <>
+                <article className="message from-user"><small className="muted">Sen</small><p>{asking}</p></article>
+                <p className="muted">BEM Asistan yanıtlıyor… Mevzuat soruları birkaç dakika sürebilir.</p>
+              </>
+            )}
           </div>
 
           <div className="row quick-questions">

@@ -449,7 +449,7 @@ def test_policy_upload_cited_chat_and_private_history(system, monkeypatch):
     assert response.json()["sources"][0]["doc_id"] == doc_id
     history = client.get(path, headers=tokens[10]).json()
     assert [row["sender"] for row in history] == ["USER", "ASSISTANT"]
-    assert history[1]["sources"] == [{"doc_id": doc_id, "chunk_no": 1}]
+    assert history[1]["sources"] == [{"doc_id": doc_id, "chunk_no": 1, "title": "Demo İzin", "version": "1.0"}]
     assert "hr" in db.pools_used and "chatbot" in db.pools_used
 
 
@@ -941,3 +941,40 @@ def test_nul_character_is_rejected_instead_of_truncated(system):
     client, _, tokens, _ = system
     body = {"request_type": "EXPENSE", "title": "a\x00b", "expense": {"business_purpose": "Visit"}}
     assert client.post("/requests", headers=tokens[10], json=body).status_code == 422
+
+
+def test_detail_and_inbox_show_who_asked_and_who_decides(system):
+    client, _, tokens, _ = system
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{key}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "10.00"},
+    )
+    client.put(
+        f"/requests/{key}/items/1/receipt",
+        headers=tokens[10],
+        files={"file": ("a.png", image_bytes(), "image/png")},
+    )
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    inbox = client.get("/approvals", headers=tokens[20]).json()["items"]
+    assert inbox[0]["requester_name"] == "User10 Test"
+    detail = client.get(f"/requests/{key}", headers=tokens[20]).json()
+    assert detail["requester_name"] == "User10 Test"
+    assert detail["steps"][0]["approver_name"] == "User20 Test"
+    assert detail["steps"][1]["approver_role"] == "FINANCE"
+
+
+def test_missing_notification_and_expense_item_are_not_found(system):
+    client, _, tokens, _ = system
+    assert client.put("/notifications/999/read", headers=tokens[10]).status_code == 404
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    assert client.delete(f"/requests/{key}/items/55", headers=tokens[10]).status_code == 404

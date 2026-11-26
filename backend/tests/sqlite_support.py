@@ -83,6 +83,7 @@ class SQLiteDatabase:
     def __init__(self):
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
+        self.connection.create_function("pg_advisory_xact_lock", 2, lambda *_: None)
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.executescript(sqlite_schema())
         self.session = SQLiteSession(self.connection)

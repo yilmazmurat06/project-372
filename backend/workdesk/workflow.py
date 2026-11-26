@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
 
@@ -220,11 +220,24 @@ def activate_next(tx, req):
     )
     for recipient in recipients:
         notify(tx, recipient["employee_id"], req["request_id"], "Onayınızı bekleyen yeni bir talep var.")
+    if step["approver_id"]:
+        for delegate in tx.all(
+            "SELECT delegate_id FROM approval_delegation WHERE delegator_id=? AND delegate_id<>? "
+            "AND CURRENT_DATE BETWEEN start_date AND end_date AND (request_type IS NULL OR request_type=?)",
+            step["approver_id"],
+            req["requester_id"],
+            req["request_type"],
+        ):
+            notify(
+                tx, delegate["delegate_id"], req["request_id"], "Vekil olarak onayınızı bekleyen yeni bir talep var."
+            )
     return True
 
 
 def check_leave(tx, employee_id, request_id):
     """Son onayda takılacak (bakiye satırı yok) veya günü iki kez düşecek (çakışma) izni gönderimde reddet."""
+    # Aynı çalışanın eşzamanlı iki gönderimi birbirini görmeden çakışma kontrolünü geçmesin.
+    tx.execute("SELECT pg_advisory_xact_lock(1, CAST(? AS integer))", employee_id)
     leave = needed(
         tx.one("SELECT leave_type_id,start_date,end_date FROM leave_request WHERE request_id=?", request_id)
     )
@@ -257,6 +270,8 @@ def submit(tx, user, request_id):
     amount = Decimal(0)
     if req["request_type"] == "EXPENSE":
         amount = expense_total(tx, request_id)
+        if amount >= Decimal("10000000000"):  # reimbursement_payment.amount_try NUMERIC(12,2)
+            raise HTTPException(409, "Masrafın TL toplamı ödenebilecek üst sınırı aşıyor; tutarları kontrol edin.")
     elif req["request_type"] == "LEAVE":
         check_leave(tx, user.employee_id, request_id)
     elif req["request_type"] == "VEHICLE":
@@ -322,6 +337,14 @@ def source_effect(tx, req, user, vehicle_id=None, cancel=False):
     return "APPROVED"
 
 
+DECISION_NOTICE = {
+    "PENDING": "Talebiniz bir onay adımını geçti; sıradaki onay bekleniyor.",
+    "APPROVED": "Talebiniz onaylandı.",
+    "REJECTED": "Talebiniz reddedildi.",
+    "FULFILLED": "Talebiniz onaylandı ve tamamlandı.",
+}
+
+
 def decide(tx, user, request_id, data):
     req = request_row(tx, request_id, True)
     user = load_user(tx, user.employee_id)
@@ -335,6 +358,10 @@ def decide(tx, user, request_id, data):
         raise HTTPException(403, "Bu adımda karar verme yetkiniz yok.")
     if data.vehicle_id is not None and (req["request_type"] != "VEHICLE" or data.decision != "APPROVED"):
         raise HTTPException(422, "Araç seçimi yalnızca araç onayında kullanılabilir.")
+    if data.vehicle_id is not None and tx.one(
+        "SELECT step_no FROM approval_step WHERE request_id=? AND status='WAITING' LIMIT 1", request_id
+    ):
+        raise HTTPException(422, "Araç yalnızca son onay adımında seçilir.")
     tx.execute(
         "UPDATE approval_step SET status=?,decided_by_id=?,delegation_id=?,decided_at=now(),comment=? "
         "WHERE request_id=? AND step_no=?",
@@ -373,7 +400,7 @@ def decide(tx, user, request_id, data):
         "PENDING",
         {"decision": data.decision, "delegation_id": delegation},
     )
-    notify(tx, req["requester_id"], request_id, f"Talep durumu: {status}")
+    notify(tx, req["requester_id"], request_id, DECISION_NOTICE[status])
     return {"request_id": request_id, "status": status}
 
 
@@ -420,7 +447,7 @@ def pay(tx, user, request_id, data):
         raise HTTPException(409, "Yalnızca onaylanmış masraf ödenebilir.")
     if tx.one("SELECT payment_id FROM reimbursement_payment WHERE request_id=?", request_id):
         raise HTTPException(409, "Bu masraf zaten ödenmiş.")
-    amount = expense_total(tx, request_id).quantize(Decimal("0.01"))
+    amount = expense_total(tx, request_id).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     payment_id = insert(
         tx,
         "reimbursement_payment",
