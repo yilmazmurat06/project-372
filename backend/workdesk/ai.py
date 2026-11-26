@@ -140,7 +140,9 @@ MEAL = {"LUNCH": "Öğle", "DINNER": "Akşam"}
 def menu_answer(db, message):
     """Deterministik menü yanıtı: bugün, ya da soruda "yarın" geçiyorsa ertesi gün."""
     tomorrow = "yarin" in message.casefold().replace("ı", "i")
-    day, label = ("CURRENT_DATE + 1", "Yarın") if tomorrow else ("CURRENT_DATE", "Bugün")
+    day, label, heading = (
+        ("CURRENT_DATE + 1", "Yarın", "Yarının") if tomorrow else ("CURRENT_DATE", "Bugün", "Bugünün")
+    )
     with db.transaction("chatbot") as tx:
         rows = tx.all(
             "SELECT cafeteria_name,menu_date,meal_period,dish_name,allergens "
@@ -149,7 +151,7 @@ def menu_answer(db, message):
         )
     if not rows:
         return f"{label} için menü kaydı bulunamadı."
-    return f"{label} menüsü:\n" + "\n".join(
+    return f"{heading} menüsü:\n" + "\n".join(
         f"{r['cafeteria_name']} ({MEAL.get(r['meal_period'], r['meal_period'])}): "
         f"{r['dish_name']} — alerjenler: {r['allergens'] or 'yok'}"
         for r in rows
