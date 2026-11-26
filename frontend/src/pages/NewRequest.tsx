@@ -46,7 +46,9 @@ export default function NewRequest() {
   const { id } = useParams();
   const draftId = useRef<number | null>(id ? Number(id) : null);
   const savedItems = useRef<number[]>([]);
-  const existing = useFetch(() => (id ? api.get<RequestDetail>(`/requests/${id}`) : Promise.resolve(null)), [id]);
+  // ?kaynak=n: reddedilen/iptal edilen talebin alanlarıyla yeni talep (fiş dosyaları yeniden seçilir).
+  const source = id ?? params.get("kaynak");
+  const existing = useFetch(() => (source ? api.get<RequestDetail>(`/requests/${source}`) : Promise.resolve(null)), [source]);
   useEffect(() => {
     const r = existing.data;
     if (!r) return;
@@ -60,18 +62,18 @@ export default function NewRequest() {
     if (r.request_type === "EXPENSE") setExpense({ business_purpose: text(d.business_purpose), trip_start: text(d.trip_start), trip_end: text(d.trip_end) });
     if (r.request_type === "VEHICLE") setVehicle({ start_at: text(d.start_at).slice(0, 16), end_at: text(d.end_at).slice(0, 16), destination: text(d.destination), purpose: text(d.purpose) });
     if (r.request_type === "SOFTWARE") setSoftware({ product_id: text(d.product_id), seat_count: text(d.seat_count), duration_months: text(d.duration_months), justification: text(d.justification) });
-    savedItems.current = (r.items ?? []).map((i) => i.item_no);
+    savedItems.current = id ? (r.items ?? []).map((i) => i.item_no) : [];
     if (r.items?.length) {
       setItems(r.items.map((i) => ({
-        item_no: i.item_no, hasReceipt: !!r.receipts?.some((f) => f.item_no === i.item_no), category_id: String(i.category_id),
+        item_no: id ? i.item_no : null, hasReceipt: !!id && !!r.receipts?.some((f) => f.item_no === i.item_no), category_id: String(i.category_id),
         spent_on: i.spent_on, merchant: i.merchant ?? "", amount: String(i.amount), currency_code: i.currency_code,
         description: i.description ?? "", file: null,
       })));
     }
   }, [existing.data]);
 
-  if (id && existing.error) return <ErrorBox message={existing.error} retry={existing.reload} />;
-  if (id && !existing.data) return <Loading />;
+  if (source && existing.error) return <ErrorBox message={existing.error} retry={existing.reload} />;
+  if (source && !existing.data) return <Loading />;
   if (id && existing.data && existing.data.status !== "DRAFT") {
     return <ErrorBox message="Yalnızca taslak talep düzenlenebilir." />;
   }
@@ -149,9 +151,10 @@ export default function NewRequest() {
   };
 
   return (
-    <Page title={id ? `Taslağı düzenle · #${id}` : "Yeni talep"} actions={id ? <Link to={`/talepler/${id}`}>← Talep</Link> : undefined}>
+    <Page title={id ? `Taslağı düzenle · #${id}` : source ? `#${source} talebinden yeni talep` : "Yeni talep"} actions={id ? <Link to={`/talepler/${id}`}>← Talep</Link> : undefined}>
       <Card className="form">
       <form onSubmit={(e) => save(e, true)}>
+        {!id && source && <p className="muted">Alanlar önceki talepten dolduruldu. Gerekli düzeltmeyi yap{type === "EXPENSE" ? " ve fişleri yeniden seç" : ""}.</p>}
         {/* Taslak oluştuktan sonra tür değişmez. */}
         {id ? <p className="muted">Talep türü: {TYPE_LABEL[type]}</p> : <div className="seg-wrap">
           <RubberSegment

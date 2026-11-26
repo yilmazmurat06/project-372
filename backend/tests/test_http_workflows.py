@@ -993,3 +993,30 @@ def test_policy_questions_beyond_the_model_limit_get_a_busy_answer_without_block
     assert response.status_code == 200 and "yoğun" in response.json()["content"]
     provider.embed.assert_not_called()
     provider.generate.assert_not_called()
+
+
+def test_revision_request_rejects_with_reason_and_needs_a_comment(system):
+    client, db, tokens, _ = system
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{key}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "10.00"},
+    )
+    client.put(
+        f"/requests/{key}/items/1/receipt",
+        headers=tokens[10],
+        files={"file": ("a.png", image_bytes(), "image/png")},
+    )
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    path = f"/requests/{key}/decision"
+    assert client.post(path, headers=tokens[20], json={"decision": "REVISE"}).status_code == 422
+    response = client.post(path, headers=tokens[20], json={"decision": "REVISE", "comment": "Tutar hatalı"})
+    assert response.status_code == 200 and response.json()["status"] == "REJECTED", response.text
+    detail = client.get(f"/requests/{key}", headers=tokens[10]).json()
+    assert detail["steps"][0]["comment"] == "Düzeltme istendi: Tutar hatalı"
+    assert "yeniden başvurabilirsiniz" in client.get("/notifications", headers=tokens[10]).json()[0]["message"]

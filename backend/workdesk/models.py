@@ -101,9 +101,15 @@ class RequestInput(Input):
 
 
 class Decision(Input):
-    decision: Literal["APPROVED", "REJECTED"]
-    comment: str | None = Field(default=None, max_length=500)
+    decision: Literal["APPROVED", "REJECTED", "REVISE"]
+    comment: str | None = Field(default=None, max_length=480)
     vehicle_id: ID | None = None
+
+    @model_validator(mode="after")
+    def revision_needs_reason(self):
+        if self.decision == "REVISE" and not self.comment:
+            raise ValueError("Düzeltme istemek için neyin düzeltileceğini yazın.")
+        return self
 
 
 class Delegation(Input):

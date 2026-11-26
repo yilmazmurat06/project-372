@@ -362,18 +362,22 @@ def decide(tx, user, request_id, data):
         "SELECT step_no FROM approval_step WHERE request_id=? AND status='WAITING' LIMIT 1", request_id
     ):
         raise HTTPException(422, "Araç yalnızca son onay adımında seçilir.")
+    # "Düzeltme iste" kayıtlarda rettir (karar geçmişi korunur); gerekçe ve bildirim düzeltme istendiğini söyler.
+    revise = data.decision == "REVISE"
+    decision = "REJECTED" if revise else data.decision
+    comment = f"Düzeltme istendi: {data.comment}" if revise else data.comment
     tx.execute(
         "UPDATE approval_step SET status=?,decided_by_id=?,delegation_id=?,decided_at=now(),comment=? "
         "WHERE request_id=? AND step_no=?",
-        data.decision,
+        decision,
         user.employee_id,
         delegation,
-        data.comment,
+        comment,
         request_id,
         step["step_no"],
     )
     status = "PENDING"
-    if data.decision == "REJECTED":
+    if decision == "REJECTED":
         status = "REJECTED"
         tx.execute(
             "UPDATE approval_step SET status='SKIPPED' WHERE request_id=? AND status='WAITING'", request_id
@@ -400,7 +404,8 @@ def decide(tx, user, request_id, data):
         "PENDING",
         {"decision": data.decision, "delegation_id": delegation},
     )
-    notify(tx, req["requester_id"], request_id, DECISION_NOTICE[status])
+    notice = f"{comment} — düzeltip yeniden başvurabilirsiniz." if revise else DECISION_NOTICE[status]
+    notify(tx, req["requester_id"], request_id, notice[:500])
     return {"request_id": request_id, "status": status}
 
 

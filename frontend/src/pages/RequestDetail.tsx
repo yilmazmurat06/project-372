@@ -55,10 +55,10 @@ export default function RequestDetail() {
       setBusy(false);
     }
   };
-  const decide = (decision: "APPROVED" | "REJECTED") =>
+  const decide = (decision: "APPROVED" | "REJECTED" | "REVISE") =>
     act(
-      () => api.post(`/requests/${id}/decision`, { decision, comment: comment.trim() || null, vehicle_id: vehicleId ? Number(vehicleId) : null }),
-      decision === "APPROVED" ? "Talep onaylandı" : "Talep reddedildi",
+      () => api.post(`/requests/${id}/decision`, { decision, comment: comment.trim() || null, vehicle_id: decision === "APPROVED" && vehicleId ? Number(vehicleId) : null }),
+      decision === "APPROVED" ? "Talep onaylandı" : decision === "REVISE" ? "Düzeltme istendi" : "Talep reddedildi",
     );
 
   const openReceipt = async (fileId: number) => {
@@ -97,6 +97,7 @@ export default function RequestDetail() {
         <div className="row spread">
           <div className="row"><TypeTag type={data.request_type} /><StatusBadge status={data.status} /><span className="muted">Öncelik: {PRIORITY_LABEL[data.priority]}</span></div>
           <div className="row">
+            {mine && (data.status === "REJECTED" || data.status === "CANCELLED") && <Link className="button" to={`/talepler/yeni?kaynak=${id}`}>Düzeltip yeniden başvur</Link>}
             {mine && data.status === "DRAFT" && <Link className="button" to={`/talepler/${id}/duzenle`}>Düzenle</Link>}
             {mine && data.status === "DRAFT" && <button className="primary" disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/submit`), "Talep onaya gönderildi")}>Onaya gönder</button>}
             {mine && cancellable && (
@@ -164,9 +165,10 @@ export default function RequestDetail() {
               </select>
             </Field>
           )}
-          <Field label="Yorum (isteğe bağlı)"><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+          <Field label="Yorum" hint="Düzeltme isterken neyin düzeltileceğini yazman gerekir."><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
           <div className="row">
             <button className="primary" disabled={busy} onClick={() => decide("APPROVED")}>Onayla</button>
+            <button disabled={busy || !comment.trim()} onClick={() => decide("REVISE")}>Düzeltme iste</button>
             <HoldToConfirm disabled={busy} onConfirm={() => decide("REJECTED")}>Reddetmek için basılı tut</HoldToConfirm>
           </div>
         </Card>
