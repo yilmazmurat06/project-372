@@ -262,7 +262,7 @@ export default function NewRequest() {
               </select>
             </Field>
             <div className="two">
-              <Field label="Koltuk sayısı"><input type="number" min={1} value={software.seat_count} onChange={(e) => setSoftware({ ...software, seat_count: e.target.value })} required /></Field>
+              <Field label="Koltuk sayısı"><input type="number" min={1} max={100} value={software.seat_count} onChange={(e) => setSoftware({ ...software, seat_count: e.target.value })} required /></Field>
               <Field label="Süre (ay)"><input type="number" min={1} max={120} value={software.duration_months} onChange={(e) => setSoftware({ ...software, duration_months: e.target.value })} required /></Field>
             </div>
             <Field label="Gerekçe (isteğe bağlı)"><textarea rows={2} value={software.justification} onChange={(e) => setSoftware({ ...software, justification: e.target.value })} /></Field>

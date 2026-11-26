@@ -200,6 +200,68 @@ def expense_total(tx, request_id, require_receipts=True):
     return sum((Decimal(str(i["amount"])) * Decimal(str(i["rate"])) for i in items), Decimal(0))
 
 
+def decision_context(tx, req, deciding):
+    """Karar için gereken türetilmiş bilgiler. Talebi görebilen herkese tutarlar; izin bakiyesi ve boş araçlar
+    yalnızca talep sahibine ya da o anda karar verebilen kişiye."""
+    kind, key = req["request_type"], req["request_id"]
+    if kind == "EXPENSE":
+        rows = tx.all(
+            "SELECT i.item_no,i.amount,c.max_per_item,CASE WHEN i.currency_code='TRY' THEN 1 ELSE "
+            "(SELECT rate_to_try FROM exchange_rate x WHERE x.currency_code=i.currency_code "
+            "AND x.rate_date<=i.spent_on ORDER BY x.rate_date DESC LIMIT 1) END AS rate "
+            "FROM expense_item i JOIN expense_category c USING(category_id) WHERE i.request_id=? ORDER BY i.item_no",
+            key,
+        )
+        items, total = {}, Decimal(0)
+        for row in rows:
+            amount = None if row["rate"] is None else Decimal(str(row["amount"])) * Decimal(str(row["rate"]))
+            if amount is not None:
+                total += amount
+            limit = row["max_per_item"]
+            items[row["item_no"]] = {
+                "amount_try": None if amount is None else amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                "category_limit": limit,
+                "over_limit": limit is not None and amount is not None and amount > Decimal(str(limit)),
+            }
+        return {"items": items, "total_try": total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)}
+    if kind == "SOFTWARE":
+        row = tx.one(
+            "SELECT p.monthly_cost,s.seat_count,s.duration_months FROM software_request s "
+            "JOIN software_product p USING(product_id) WHERE s.request_id=?",
+            key,
+        )
+        if not row:
+            return {}
+        monthly = Decimal(str(row["monthly_cost"])) * row["seat_count"]
+        return {"monthly_try": monthly, "total_try": monthly * row["duration_months"]}
+    if not deciding:
+        return {}
+    if kind == "LEAVE":
+        leave = tx.one("SELECT leave_type_id,start_date,day_count FROM leave_request WHERE request_id=?", key)
+        balance = leave and tx.one(
+            "SELECT entitled_days,used_days FROM leave_balance WHERE employee_id=? AND leave_type_id=? AND year=?",
+            req["requester_id"],
+            leave["leave_type_id"],
+            leave["start_date"].year,
+        )
+        if not balance:
+            return {}
+        remaining = balance["entitled_days"] - balance["used_days"]
+        # Onaylanmış talepte gün zaten düşülmüştür; "sonrası" yalnızca bekleyen talep için anlamlıdır.
+        after = remaining - leave["day_count"] if req["status"] in {"DRAFT", "PENDING"} else remaining
+        return {"year": leave["start_date"].year, "remaining_days": remaining, "remaining_after": after}
+    if kind == "VEHICLE" and req["status"] == "PENDING":
+        rows = tx.all(
+            "SELECT v.vehicle_id FROM vehicle v WHERE v.status='AVAILABLE' AND NOT EXISTS ("
+            "SELECT 1 FROM vehicle_request o JOIN vehicle_request mine ON mine.request_id=? "
+            "WHERE o.vehicle_id=v.vehicle_id AND o.is_active=TRUE AND o.request_id<>mine.request_id "
+            "AND o.start_at<mine.end_at AND o.end_at>mine.start_at) ORDER BY v.vehicle_id",
+            key,
+        )
+        return {"free_vehicle_ids": [row["vehicle_id"] for row in rows]}
+    return {}
+
+
 def activate_next(tx, req):
     step = tx.one(
         "SELECT * FROM approval_step WHERE request_id=? AND status='WAITING' "

@@ -87,6 +87,7 @@ FastAPI tarafında sorumluluklar:
 | İşlem | Zorunlu kontrol |
 |---|---|
 | Talep görüntüleme / fiş indirme | Sahibi, atanmış onaylayıcı/geçerli vekil veya ilgili işlem için yetkili servis kullanıcısı olması |
+| Karar bilgisi (talep detayı) | TL toplamı, kategori limiti ve lisans maliyeti talebi görebilene; talep sahibinin **ilgili** izin bakiyesi ve boş araç listesi yalnız talep sahibine veya o anda karar verebilene |
 | Talep düzenleme | Sahibi olması ve ilk sürümde DRAFT durumunda bulunması |
 | Onaylı izin iptali | Talep sahibi yalnızca başlangıç gününden önce iptal eder; tarih DB `CURRENT_DATE` ile karşılaştırılır |
 | İK izin düzeltmesi | Ayrı yönetim ucu, güncel HR rolü, başka çalışana ait APPROVED izin ve zorunlu gerekçe; gerçek aktör audit'e, bildirim talep sahibine yazılır |

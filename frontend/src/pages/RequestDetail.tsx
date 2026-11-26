@@ -110,6 +110,12 @@ export default function RequestDetail() {
           <dt>Talep eden</dt><dd>{data.requester_name ?? `#${data.requester_id}`}</dd>
           <dt>Oluşturma</dt><dd>{fmtDateTime(data.created_at)}</dd>
           {data.project_id && (<><dt>Proje</dt><dd>#{data.project_id}</dd></>)}
+          {data.context?.monthly_try != null && (<><dt>Maliyet</dt><dd>{fmtMoney(data.context.monthly_try)} / ay · toplam {fmtMoney(data.context.total_try!)}</dd></>)}
+          {data.context?.remaining_days != null && (<><dt>{data.context.year} izin bakiyesi</dt><dd>
+            {data.context.remaining_days} gün kalan
+            {data.context.remaining_after !== data.context.remaining_days && <> · onaylanırsa {data.context.remaining_after} gün</>}
+            {data.context.remaining_after! < -5 && <> <span className="badge s-rejected">−5 sınırını aşıyor, onaylanamaz</span></>}
+          </dd></>)}
           {Object.entries(data.detail ?? {}).filter(([k]) => k !== "request_id" && k !== "request_type" && k !== "is_active").map(([k, v]) => (
             <Fragment key={k}><dt>{LABELS[k] ?? k}</dt><dd>{named(k, v)}</dd></Fragment>
           ))}
@@ -127,13 +133,18 @@ export default function RequestDetail() {
                 return (
                   <tr key={i.item_no}>
                     <td>{i.item_no}</td><td>{fmtDate(i.spent_on)}</td><td>{names.data?.category.find((c) => c.category_id === i.category_id)?.name ?? `#${i.category_id}`}</td><td>{i.merchant}</td><td>{i.description ?? "—"}</td>
-                    <td className="num">{fmtMoney(i.amount, i.currency_code)}</td>
+                    <td className="num">
+                      {fmtMoney(i.amount, i.currency_code)}
+                      {i.currency_code !== "TRY" && data.context?.items?.[i.item_no]?.amount_try != null && <><br /><small className="muted">≈ {fmtMoney(data.context.items[i.item_no].amount_try!)}</small></>}
+                      {data.context?.items?.[i.item_no]?.over_limit && <><br /><span className="badge s-rejected">Kalem üst sınırı {fmtMoney(data.context.items[i.item_no].category_limit!)} aşıldı</span></>}
+                    </td>
                     <td>{r ? <button className="link" onClick={() => openReceipt(r.file_id)}>Aç ({fmtBytes(r.size_bytes)})</button> : "—"}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table></div>
+          {data.context?.total_try != null && <p className="pad"><b>Toplam (TL karşılığı): {fmtMoney(data.context.total_try)}</b></p>}
         </Card>
       )}
 
@@ -158,10 +169,10 @@ export default function RequestDetail() {
         <Card>
           <h2>Karar ver</h2>
           {data.request_type === "VEHICLE" && !data.steps.some((s) => s.status === "WAITING") && (
-            <Field label="Araç ataması" hint="Son onayda boşta bir araç seçilmelidir.">
+            <Field label="Araç ataması" hint={data.context?.free_vehicle_ids?.length === 0 ? "Bu saat aralığında boş araç yok." : "Listede yalnız bu saatlerde boş olan araçlar var."}>
               <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
                 <option value="">— seçme —</option>
-                {vehicles.data?.filter((v) => v.status === "AVAILABLE").map((v) => <option key={v.vehicle_id} value={v.vehicle_id}>{v.plate} · {v.brand} {v.model}</option>)}
+                {vehicles.data?.filter((v) => v.status === "AVAILABLE" && (data.context?.free_vehicle_ids?.includes(v.vehicle_id) ?? true)).map((v) => <option key={v.vehicle_id} value={v.vehicle_id}>{v.plate} · {v.brand} {v.model}</option>)}
               </select>
             </Field>
           )}

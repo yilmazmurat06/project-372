@@ -258,6 +258,9 @@ def create_app(settings=None, database=None, ai_client=None):
                 + [step[column] for step in req["steps"] for column in ("approver_id", "decided_by_id")],
             )
             req["requester_name"] = names.get(req["requester_id"])
+            req["context"] = workflow.decision_context(
+                tx, req, req["can_decide"] or req["requester_id"] == user.employee_id
+            )
             for step in req["steps"]:
                 step["approver_name"] = names.get(step["approver_id"])
                 step["decided_by_name"] = names.get(step["decided_by_id"])

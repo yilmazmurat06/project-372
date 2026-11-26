@@ -1059,3 +1059,35 @@ def test_pending_approver_hears_about_cancellation(system):
     assert client.post(f"/requests/{key}/cancel", headers=tokens[10]).status_code == 200
     messages = [n["message"] for n in client.get("/notifications", headers=tokens[20]).json()]
     assert messages[0] == "Onayınızla ilgili bir talep iptal edildi."
+
+
+def test_detail_shows_totals_limits_and_requester_balance_only_to_the_decider(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("UPDATE expense_category SET max_per_item=50 WHERE category_id=1")
+        tx.execute(
+            "INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE)"
+        )
+        tx.execute("INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES('LEAVE',1,'PROJECT_LEAD')")
+        tx.execute(
+            "INSERT INTO leave_balance(employee_id,leave_type_id,year,entitled_days,used_days) VALUES(10,1,?,14,9)",
+            date.today().year + 1,
+        )
+    expense_id = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{expense_id}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "80.00"},
+    )
+    context = client.get(f"/requests/{expense_id}", headers=tokens[10]).json()["context"]
+    assert context["items"]["1"]["over_limit"] is True and float(context["total_try"]) == 80
+    leave_id = client.post(
+        "/requests", headers=tokens[10], json=leave_request_body(date(date.today().year + 1, 3, 10))
+    ).json()["request_id"]
+    assert client.post(f"/requests/{leave_id}/submit", headers=tokens[10]).status_code == 200
+    context = client.get(f"/requests/{leave_id}", headers=tokens[20]).json()["context"]
+    assert (context["remaining_days"], context["remaining_after"]) == (5, 3)

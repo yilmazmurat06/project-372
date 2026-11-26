@@ -74,7 +74,8 @@ class Vehicle(Input):
 
 class Software(Input):
     product_id: ID
-    seat_count: int = Field(gt=0, le=32767)
+    # Lisanslar talep sahibine açılır (koltuk başına bir satır); üst sınır hatalı girişi engeller.
+    seat_count: int = Field(gt=0, le=100)
     duration_months: int = Field(gt=0, le=120)
     justification: str | None = Field(default=None, max_length=10000)
 
