@@ -199,6 +199,13 @@ def account(employee_id: int, data: Account, request: Request, user: User = Depe
     with request.app.state.db.transaction("hr") as tx:
         user = load_user(tx, user.employee_id)
         require(user, "employee.manage")
+        # Parola belirlemek hesabı devralmaktır: İK, kendisinde olmayan ADMIN/FINANCE yetkisini bu yolla alamaz.
+        if employee_id != user.employee_id and tx.one(
+            "SELECT 1 AS found FROM employee_role er JOIN app_role r USING(role_id) "
+            "WHERE er.employee_id=? AND r.code IN ('ADMIN','FINANCE') LIMIT 1",
+            employee_id,
+        ):
+            raise HTTPException(403, "ADMIN veya FINANCE rolündeki bir hesabın parolası İK tarafından değiştirilemez.")
         tx.execute(
             # excluded.* okuması PostgreSQL'de password_hash üzerinde SELECT yetkisi ister; HR'de yoktur.
             "INSERT INTO user_account(employee_id,username,password_hash) VALUES(?,?,?) "
@@ -229,6 +236,10 @@ def change_role(employee_id, role_id, request, user, remove):
         user = load_user(tx, user.employee_id)
         require(user, "role.assign")
         if remove:
+            if employee_id == user.employee_id and tx.one(
+                "SELECT 1 AS found FROM app_role WHERE role_id=? AND code='ADMIN'", role_id
+            ):
+                raise HTTPException(409, "Kendi ADMIN rolünüzü kaldıramazsınız; başka bir ADMIN yapmalı.")
             tx.execute("DELETE FROM employee_role WHERE employee_id=? AND role_id=?", employee_id, role_id)
         else:
             tx.execute(

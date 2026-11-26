@@ -331,8 +331,8 @@ RESOURCE_PAYLOADS = [
         "VEHICLE",
         {
             "vehicle": {
-                "start_at": "2026-11-01T09:00:00+03:00",
-                "end_at": "2026-11-01T18:00:00+03:00",
+                "start_at": f"{date.today() + timedelta(days=30)}T09:00:00+03:00",
+                "end_at": f"{date.today() + timedelta(days=30)}T18:00:00+03:00",
                 "destination": "Office",
             }
         },
@@ -355,6 +355,10 @@ def test_resource_workflows_against_db_function_contract(system, monkeypatch, ki
         tx.execute("INSERT INTO vehicle(vehicle_id,plate) VALUES(1,'TEST-1')")
         tx.execute(
             "INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES(?,1,'PROJECT_LEAD')", kind
+        )
+        tx.execute(
+            "INSERT INTO leave_balance(employee_id,leave_type_id,year,entitled_days) VALUES(10,1,?,14)",
+            (date.today() + timedelta(days=1)).year,
         )
     response = client.post(
         "/requests", headers=tokens[10], json={"request_type": kind, "title": "Test", **fields}
@@ -834,3 +838,106 @@ def test_database_data_and_connection_errors_have_distinct_statuses(system, monk
     response = client.post("/requests/1/submit", headers=tokens[10])
     assert response.status_code == status
     assert "secret" not in response.text
+
+
+def leave_request_body(start, days=2):
+    return {
+        "request_type": "LEAVE",
+        "title": "Leave",
+        "leave": {
+            "leave_type_id": 1,
+            "start_date": str(start),
+            "end_date": str(start + timedelta(days=days - 1)),
+            "day_count": days,
+        },
+    }
+
+
+def test_leave_submit_requires_balance_row_and_rejects_overlap(system):
+    client, db, tokens, _ = system
+    start = date(date.today().year + 1, 3, 10)
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE)"
+        )
+        tx.execute("INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES('LEAVE',1,'PROJECT_LEAD')")
+
+    def create(first_day):
+        response = client.post("/requests", headers=tokens[10], json=leave_request_body(first_day))
+        return client.post(f"/requests/{response.json()['request_id']}/submit", headers=tokens[10])
+
+    missing = create(start)
+    assert missing.status_code == 409 and "bakiyeniz tanımlı değil" in missing.json()["detail"]
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO leave_balance(employee_id,leave_type_id,year,entitled_days) VALUES(10,1,?,14)",
+            start.year,
+        )
+    assert create(start).status_code == 200
+    overlapping = create(start + timedelta(days=1))
+    assert overlapping.status_code == 409 and "çakışıyor" in overlapping.json()["detail"]
+    assert create(start + timedelta(days=2)).status_code == 200
+
+
+def test_past_vehicle_and_future_expense_are_rejected(system):
+    client, db, tokens, _ = system
+    past = date.today() - timedelta(days=3)
+    request = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={
+            "request_type": "VEHICLE",
+            "title": "Old trip",
+            "vehicle": {
+                "start_at": f"{past}T09:00:00+03:00",
+                "end_at": f"{past}T11:00:00+03:00",
+                "destination": "Office",
+            },
+        },
+    )
+    response = client.post(f"/requests/{request.json()['request_id']}/submit", headers=tokens[10])
+    assert response.status_code == 409 and "Geçmiş" in response.json()["detail"]
+    draft = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    response = client.put(
+        f"/requests/{draft}/items/1",
+        headers=tokens[10],
+        json={
+            "category_id": 1,
+            "spent_on": str(date.today() + timedelta(days=2)),
+            "merchant": "Cafe",
+            "amount": "10.00",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_hr_cannot_take_over_privileged_account_and_admin_cannot_lock_itself_out(system):
+    client, db, tokens, _ = system
+    enable_admin(db)  # employee 40 = ADMIN; employee 30 = FINANCE in the fixture
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(4,'HR')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(10,4)")
+    body = {"username": "taken", "password": "brand-new-password"}
+    for target in (40, 30):
+        assert client.put(f"/manage/employees/{target}/account", headers=tokens[10], json=body).status_code == 403
+    assert client.put("/manage/employees/20/account", headers=tokens[10], json=body).status_code == 200
+    assert client.delete("/manage/employees/40/roles/7", headers=tokens[40]).status_code == 409
+    assert client.get("/me", headers=tokens[40]).json()["roles"] == ["ADMIN"]
+
+
+@pytest.mark.parametrize(
+    "path", ["/requests/99999999999999999999", "/requests?offset=99999999999999999999", "/menus?start=9999-12-31"]
+)
+def test_out_of_range_values_are_client_errors(system, path):
+    client, _, tokens, _ = system
+    assert client.get(path, headers=tokens[10]).status_code == 422
+
+
+def test_nul_character_is_rejected_instead_of_truncated(system):
+    client, _, tokens, _ = system
+    body = {"request_type": "EXPENSE", "title": "a\x00b", "expense": {"business_purpose": "Visit"}}
+    assert client.post("/requests", headers=tokens[10], json=body).status_code == 422

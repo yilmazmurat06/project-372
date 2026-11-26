@@ -12,6 +12,14 @@ RequestType = Literal["LEAVE", "EXPENSE", "VEHICLE", "SOFTWARE"]
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    @model_validator(mode="before")
+    @classmethod
+    def reject_nul(cls, data):
+        # psqlODBC metni ilk NUL baytında sessizce keser; kayıt kullanıcının yazdığından farklı olur.
+        if isinstance(data, dict) and any(isinstance(v, str) and "\x00" in v for v in data.values()):
+            raise ValueError("Metin geçersiz bir karakter içeriyor.")
+        return data
+
 
 class LeaveCorrection(Input):
     reason: str = Field(min_length=5, max_length=1000)

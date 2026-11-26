@@ -77,6 +77,8 @@ def error_response(exc):
             status_code=503,
             content={"detail": "Veritabanı bağlantısı, izinleri veya gerekli DB nesnesi hazır değil."},
         )
+    if isinstance(exc, OverflowError):  # 64 bit üstü kimlik/offset, 9999 sonrası tarih
+        return JSONResponse(status_code=422, content={"detail": "Geçersiz veya sınır dışı bir değer gönderildi."})
     if isinstance(exc, ImportError):
         return JSONResponse(
             status_code=503,
@@ -267,6 +269,8 @@ def create_app(settings=None, database=None, ai_client=None):
             req = owned_draft(tx, request_id, user)
             if req["request_type"] != "EXPENSE":
                 raise HTTPException(409, "Bu bir masraf talebi değil.")
+            if data.spent_on > tx.one("SELECT CURRENT_DATE AS today")["today"]:
+                raise HTTPException(422, "Harcama tarihi bugünden ileri olamaz.")
             fields = data.model_dump()
             tx.execute(
                 "INSERT INTO expense_item(request_id,item_no,"
@@ -584,6 +588,9 @@ def create_app(settings=None, database=None, ai_client=None):
     def rate_meal(menu_id: int, dish_id: int, data: Rating, user: User = Depends(current_user)):
         with database.transaction() as tx:
             user = load_user(tx, user.employee_id)
+            menu = tx.one("SELECT menu_date FROM daily_menu WHERE menu_id=?", menu_id)
+            if menu and menu["menu_date"] > tx.one("SELECT CURRENT_DATE AS today")["today"]:
+                raise HTTPException(409, "Henüz sunulmamış bir yemek puanlanamaz.")
             tx.execute(
                 "INSERT INTO meal_rating(employee_id,menu_id,dish_id,rating,comment) VALUES(?,?,?,?,?) "
                 "ON CONFLICT(employee_id,menu_id,dish_id) DO UPDATE SET rating=excluded.rating,"

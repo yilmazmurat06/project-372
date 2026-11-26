@@ -223,6 +223,33 @@ def activate_next(tx, req):
     return True
 
 
+def check_leave(tx, employee_id, request_id):
+    """Son onayda takılacak (bakiye satırı yok) veya günü iki kez düşecek (çakışma) izni gönderimde reddet."""
+    leave = needed(
+        tx.one("SELECT leave_type_id,start_date,end_date FROM leave_request WHERE request_id=?", request_id)
+    )
+    if not tx.one(
+        "SELECT 1 AS found FROM leave_balance WHERE employee_id=? AND leave_type_id=? AND year=?",
+        employee_id,
+        leave["leave_type_id"],
+        leave["start_date"].year,
+    ):
+        raise HTTPException(
+            409, f"{leave['start_date'].year} yılı için bu izin türünde bakiyeniz tanımlı değil; İK'ya başvurun."
+        )
+    other = tx.one(
+        "SELECT r.request_id FROM request r JOIN leave_request l USING(request_id) "
+        "WHERE r.requester_id=? AND r.request_id<>? AND r.status IN ('PENDING','APPROVED') "
+        "AND l.start_date<=? AND l.end_date>=? LIMIT 1",
+        employee_id,
+        request_id,
+        leave["end_date"],
+        leave["start_date"],
+    )
+    if other:
+        raise HTTPException(409, f"Bu tarihler #{other['request_id']} numaralı izin talebinizle çakışıyor.")
+
+
 def submit(tx, user, request_id):
     user = load_user(tx, user.employee_id)
     req = owned_draft(tx, request_id, user)
@@ -230,6 +257,11 @@ def submit(tx, user, request_id):
     amount = Decimal(0)
     if req["request_type"] == "EXPENSE":
         amount = expense_total(tx, request_id)
+    elif req["request_type"] == "LEAVE":
+        check_leave(tx, user.employee_id, request_id)
+    elif req["request_type"] == "VEHICLE":
+        if tx.one("SELECT 1 AS found FROM vehicle_request WHERE request_id=? AND end_at<=now()", request_id):
+            raise HTTPException(409, "Geçmiş bir zaman aralığı için araç istenemez.")
     elif req["request_type"] == "SOFTWARE":
         row = needed(
             tx.one(
