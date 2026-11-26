@@ -46,7 +46,7 @@ def rule_message(exc):
 GENERIC_CONFLICT = "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."
 # Kullanıcının düzeltebileceği çakışmalar. Metinler sabittir; anahtar değeri (özet, kullanıcı adı) yanıta konmaz.
 CONSTRAINT_MESSAGES = {
-    "receipt_file_sha256_key": "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
+    "uq_receipt_sha256_active": "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
     "vehicle_request_vehicle_id_tstzrange_excl": "Seçilen araç bu zaman aralığında başka bir talebe atanmış.",
     "approval_delegation_delegator_id_daterange_excl": "Bu tarihlerle çakışan bir vekâletiniz zaten var.",
     "project_member_project_id_employee_id_daterange_excl": "Çalışanın bu projede çakışan bir üyelik dönemi var.",

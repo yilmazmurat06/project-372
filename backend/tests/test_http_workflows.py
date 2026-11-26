@@ -801,7 +801,7 @@ class FakeDatabaseError(Exception):
             "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
         ),
         (
-            ("23505", 'ERROR:  duplicate key value violates unique constraint "receipt_file_sha256_key"\nDETAIL: abc'),
+            ("23505", 'ERROR:  duplicate key value violates unique constraint "uq_receipt_sha256_active"\nDETAIL: abc'),
             "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
         ),
         (

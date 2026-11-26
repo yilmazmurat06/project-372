@@ -12,7 +12,7 @@ belirtilir. Kişisel alışveriş, aile giderleri ve açıklanmayan ödemeler ö
 Her harcama ayrı bir kalemdir. Kategori, harcama tarihi, işletme, tutar ve
 para birimi girilir. Her kaleme tek bir JPEG, PNG veya PDF fişi eklenir.
 Fiş en fazla 10 MB olabilir. Aynı dosya özeti birden çok fiş kaydında
-kullanılamaz. Taslak fişsiz kaydedilebilir ancak gönderim için bütün fişler gerekir.
+kullanılamaz; reddedilen veya iptal edilen talebin fişi yeni talepte kullanılabilir. Taslak fişsiz kaydedilebilir ancak gönderim için bütün fişler gerekir.
 
 3. Demo yemek limiti
 Yurt dışı görevlerde kişi başı günlük yemek üst sınırı bu demo politikada

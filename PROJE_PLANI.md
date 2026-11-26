@@ -259,7 +259,8 @@ Masraf kaleminin TL karşılığı saklanmaz. `expense_item.spent_on` tarihindek
 
 ```
 receipt_file(**file_id**, (request_id, item_no) → expense_item UNIQUE, storage_path, mime_type,
-             size_bytes CHECK(size_bytes <= 10 MB), sha256 CHAR(64) UNIQUE, uploaded_at)
+             size_bytes CHECK(size_bytes <= 10 MB), sha256 CHAR(64), is_active, uploaded_at)
+             -- UNIQUE(sha256) WHERE is_active: reddedilen/iptal edilen talebin fişi yeniden kullanılabilir
 
 policy_document(**doc_id**, title, category, version, effective_date, storage_path,
                 uploaded_by → employee, is_active, UNIQUE(title, version))

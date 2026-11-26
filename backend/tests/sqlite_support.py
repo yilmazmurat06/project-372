@@ -86,6 +86,8 @@ class SQLiteDatabase:
         self.connection.create_function("pg_advisory_xact_lock", 2, lambda *_: None)
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.executescript(sqlite_schema())
+        # schema.sql'deki kısmi UNIQUE indeks (CREATE TABLE dışında olduğu için ayrıca kurulur).
+        self.connection.execute("CREATE UNIQUE INDEX uq_receipt_sha256_active ON receipt_file(sha256) WHERE is_active")
         self.session = SQLiteSession(self.connection)
         self.pools_used = []
 

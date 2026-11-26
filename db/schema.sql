@@ -355,11 +355,15 @@ CREATE TABLE receipt_file (
     storage_path  VARCHAR(255) NOT NULL,
     mime_type     VARCHAR(50)  NOT NULL CHECK (mime_type IN ('image/jpeg','image/png','application/pdf')),
     size_bytes    INT NOT NULL CHECK (size_bytes <= 10 * 1024 * 1024),
-    sha256        CHAR(64) NOT NULL UNIQUE,   -- aynı fiş iki kez yüklenemez
+    sha256        CHAR(64) NOT NULL,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,  -- red/iptalde FALSE (integrity.sql): fiş yeni talepte kullanılabilir
     uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (request_id, item_no),             -- her kalemin en fazla bir fişi
     FOREIGN KEY (request_id, item_no) REFERENCES expense_item(request_id, item_no) ON DELETE CASCADE
 );
+
+-- Aynı fiş, reddedilmemiş/iptal edilmemiş taleplerde iki kez kullanılamaz.
+CREATE UNIQUE INDEX uq_receipt_sha256_active ON receipt_file (sha256) WHERE is_active;
 
 CREATE TABLE policy_document (
     doc_id          SERIAL PRIMARY KEY,
