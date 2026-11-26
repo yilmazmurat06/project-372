@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     pool_size: int = Field(default=5, ge=1, le=30)
     pool_timeout: float = Field(default=10, gt=0)
     storage_dir: Path = Path("storage")
+    # Şirket saat dilimi: CURRENT_DATE (izin, vekâlet, menü) ve API zaman damgaları buna göredir.
+    timezone: str = "Europe/Istanbul"
     cors_origins: list[str] = ["http://localhost:5173"]
     ollama_url: str = "http://127.0.0.1:11434"
     chat_model: str = "qwen3.5:4b"

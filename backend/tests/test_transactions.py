@@ -131,3 +131,15 @@ def test_connection_uses_real_booleans_and_server_side_statement_timeout():
     pool = Pool("DRIVER={x};BoolsAsChar=0", 1, 0.1, "app", connect)
     pool.release(pool.acquire())
     assert seen[-1] == "DRIVER={x};BoolsAsChar=0"
+
+
+def test_naive_odbc_timestamps_get_the_company_offset_back():
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    from workdesk.db import Session
+
+    session = Session(None, ZoneInfo("Europe/Istanbul"))
+    assert session.aware(datetime(2026, 12, 1, 9, 0)).isoformat() == "2026-12-01T09:00:00+03:00"
+    assert session.aware(date(2026, 12, 1)) == date(2026, 12, 1)
+    assert session.aware("2026-12-01") == "2026-12-01"

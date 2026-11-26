@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from queue import Empty, LifoQueue
 from threading import BoundedSemaphore
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
@@ -11,8 +12,9 @@ from .config import POOLS
 
 
 class Session:
-    def __init__(self, connection):
+    def __init__(self, connection, zone=None):
         self.connection = connection
+        self.zone = zone
 
     def all(self, sql, *params):
         cursor = self.connection.cursor()
@@ -21,7 +23,7 @@ class Session:
             if cursor.description is None:  # psqlODBC: satır döndürmeyen UPDATE ... RETURNING
                 return []
             columns = [column[0] for column in cursor.description]
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            return [dict(zip(columns, map(self.aware, row))) for row in cursor.fetchall()]
         finally:
             cursor.close()
 
@@ -37,6 +39,13 @@ class Session:
         finally:
             cursor.close()
 
+    def aware(self, value):
+        # ODBC, TIMESTAMPTZ'yi oturum saat diliminde ofsetsiz döndürür; ofseti geri eklenmezse yanıtı alan
+        # tarayıcı saati kendi dilimine göre yorumlar.
+        if self.zone and isinstance(value, datetime) and value.tzinfo is None:
+            return value.replace(tzinfo=self.zone)
+        return value
+
     @staticmethod
     def parameters(params):
         # ODBC SQL_TIMESTAMP drops tzinfo. ISO text preserves the offset for TIMESTAMPTZ.
@@ -46,7 +55,7 @@ class Session:
 
 
 class Pool:
-    def __init__(self, dsn, size, timeout, role, connect=None):
+    def __init__(self, dsn, size, timeout, role, connect=None, timezone="Europe/Istanbul"):
         # psqlODBC varsayılanı BoolsAsChar=1: boolean kolonlar '0'/'1' metni döner ('0' truthy olur; rolsuper kontrolü ve
         # API yanıtları bozulur). Gerçek bool için BoolsAsChar=0 zorunlu.
         if dsn and "boolsaschar" not in dsn.lower():
@@ -55,6 +64,7 @@ class Pool:
         self.idle = LifoQueue(maxsize=size)
         self.slots = BoundedSemaphore(size)
         self.connect = connect
+        self.zone = ZoneInfo(timezone)  # geçersiz ad açılışta hata verir (aşağıda SQL metnine girer)
 
     def acquire(self):
         if not self.dsn:
@@ -92,6 +102,7 @@ class Pool:
                         True  # oturum ayarı transaction dışında yapılır; sonraki rollback geri almaz
                     )
                     Session(connection).execute("SET statement_timeout = 30000")
+                    Session(connection).execute(f"SET TIME ZONE '{self.zone.key}'")
                     connection.autocommit = False
                     return connection
                 except BaseException:
@@ -124,6 +135,7 @@ class Database:
                 settings.pool_timeout,
                 name,
                 connect,
+                settings.timezone,
             )
             for name in POOLS
         }
@@ -135,7 +147,7 @@ class Database:
         broken = False
         try:
             # pyodbc autocommit=False starts the transaction on the first statement.
-            yield Session(connection)
+            yield Session(connection, selected.zone)
             connection.commit()
         except BaseException:
             try:

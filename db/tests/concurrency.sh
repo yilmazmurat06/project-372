@@ -44,7 +44,7 @@ check "A oturumu başarılı (rc)" "$rc_a" "0"
 check "B oturumu reddedildi (rc != 0)" "$([ "$rc_b" != "0" ] && echo yes || echo no)" "yes"
 if grep -q "kalan bakiye -5" /tmp/wd_conc_b.$$; then check "B hatası -5 sınırından" "bakiye" "bakiye"; else echo "   FAIL: B hatası beklenen mesajı içermiyor:"; cat /tmp/wd_conc_b.$$; fail=1; fi
 check "B kilidi bekledi (>= 2 sn)" "$([ "$waited" -ge 2 ] && echo yes || echo no)" "yes"
-check "used_days yalnızca A kadar arttı (12 -> 16)" "$(psql_ -c "select used_days from leave_balance where employee_id=233 and leave_type_id=1")" "16"
+check "used_days yalnızca A kadar arttı (12 -> 16)" "$(psql_ -c "select used_days from leave_balance where employee_id=233 and leave_type_id=1 and year=EXTRACT(YEAR FROM CURRENT_DATE)::int")" "16"
 check "A izni balance_applied" "$(psql_ -c "select balance_applied from leave_request where request_id=930001")" "t"
 check "B izni balance_applied FALSE (geri alındı)" "$(psql_ -c "select balance_applied from leave_request where request_id=930002")" "f"
 

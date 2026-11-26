@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import CountUp from "../components/bits/CountUp";
 import { Card, Empty, ErrorBox, Loading, Page, StatusBadge } from "../components/ui";
 import { fmtDate } from "../format";
 import { useFetch } from "../hooks";
@@ -18,19 +17,15 @@ export default function Leaves() {
   const thisCalendarYear = new Date().getFullYear();
   const current = years.includes(thisCalendarYear) ? thisCalendarYear : years[0];
   const thisYear = (balances.data ?? []).filter((b) => b.year === current);
-  const remaining = thisYear.reduce((s, b) => s + b.remaining_days, 0);
 
   return (
     <Page title="İzinlerim" actions={<Link className="button primary" to="/talepler/yeni?tur=LEAVE">Yeni izin talebi</Link>}>
       {balances.error ? <ErrorBox message={balances.error} retry={balances.reload} /> : !balances.data ? <Loading /> : thisYear.length === 0 ? (
         <Empty>İzin bakiyesi kaydı yok.</Empty>
       ) : (
+        <>
+          <p className="muted">{current} yılı. Bakiye yetmezse en fazla 5 gün avans izin kullanılabilir.</p>
         <div className="grid-auto">
-          <Card className="summary">
-            <span className="tile-label">{current} · toplam kalan</span>
-            <b className="big"><CountUp to={remaining} duration={1} trigger="load" /><small className="muted unit">gün</small></b>
-            <small className="muted">Bakiye yetmezse en fazla 5 gün avans izin kullanılabilir.</small>
-          </Card>
           {thisYear.map((b) => {
             const pct = b.entitled_days > 0 ? Math.min(100, (b.used_days / b.entitled_days) * 100) : b.used_days > 0 ? 100 : 0;
             return (
@@ -47,6 +42,7 @@ export default function Leaves() {
             );
           })}
         </div>
+        </>
       )}
 
       {years.length > 1 && balances.data && (

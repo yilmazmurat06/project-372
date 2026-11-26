@@ -13,6 +13,13 @@ const MAX_RECEIPT = 10 * 1024 * 1024; // 10 MiB = 10.485.760 bayt (backend ile a
 interface Item { item_no: number | null; hasReceipt: boolean; category_id: string; spent_on: string; merchant: string; amount: string; currency_code: string; description: string; file: File | null }
 const blankItem = (): Item => ({ item_no: null, hasReceipt: false, category_id: "", spent_on: "", merchant: "", amount: "", currency_code: "TRY", description: "", file: null });
 const text = (v: unknown) => (v == null ? "" : String(v));
+// datetime-local alanı tarayıcının yerel saatini bekler; API saati ofsetli gönderir.
+const localInput = (v: unknown) => {
+  if (v == null) return "";
+  const d = new Date(String(v));
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
 
 export default function NewRequest() {
   const nav = useNavigate();
@@ -60,7 +67,7 @@ export default function NewRequest() {
     setProject(text(r.project_id));
     if (r.request_type === "LEAVE") setLeave({ leave_type_id: text(d.leave_type_id), start_date: text(d.start_date), end_date: text(d.end_date), day_count: text(d.day_count) });
     if (r.request_type === "EXPENSE") setExpense({ business_purpose: text(d.business_purpose), trip_start: text(d.trip_start), trip_end: text(d.trip_end) });
-    if (r.request_type === "VEHICLE") setVehicle({ start_at: text(d.start_at).slice(0, 16), end_at: text(d.end_at).slice(0, 16), destination: text(d.destination), purpose: text(d.purpose) });
+    if (r.request_type === "VEHICLE") setVehicle({ start_at: localInput(d.start_at), end_at: localInput(d.end_at), destination: text(d.destination), purpose: text(d.purpose) });
     if (r.request_type === "SOFTWARE") setSoftware({ product_id: text(d.product_id), seat_count: text(d.seat_count), duration_months: text(d.duration_months), justification: text(d.justification) });
     savedItems.current = id ? (r.items ?? []).map((i) => i.item_no) : [];
     if (r.items?.length) {

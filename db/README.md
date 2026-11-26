@@ -39,6 +39,15 @@ cat ../db/upgrade_20261126.sql ../db/integrity.sql ../db/functions.sql ../db/vie
   | docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -q -v ON_ERROR_STOP=1
 ```
 
+## Demo gününden önce
+
+Menüler ve döviz kurları verinin yüklendiği güne göre üretilir; birkaç hafta sonra "bugünün menüsü" boş kalır.
+`backend/` içinden (veri silmez):
+
+```sh
+docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -q -v ON_ERROR_STOP=1 < ../db/demo_refresh.sql
+```
+
 ## Testler
 
 ```bash

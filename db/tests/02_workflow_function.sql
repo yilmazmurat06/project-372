@@ -57,6 +57,16 @@ SELECT pg_temp.expect_value('izin son onayı APPROVED döner',
     $$SELECT public.workdesk_apply_request_effect(910001, 101, NULL, FALSE)$$, 'APPROVED', 'workdesk_app');
 SELECT pg_temp.expect_value('used_days 9 -> 14', $$SELECT used_days::text FROM leave_balance WHERE employee_id = 1042 AND leave_type_id = 1$$, '14');
 SELECT pg_temp.expect_value('balance_applied TRUE', $$SELECT balance_applied::text FROM leave_request WHERE request_id = 910001$$, 'true');
+-- Backend 910001'i APPROVED yapar; aynı güne denk gelen ikinci izin son onayda reddedilir.
+UPDATE request SET status = 'APPROVED' WHERE request_id = 910001;
+INSERT INTO request (request_id, requester_id, project_id, request_type, title, status)
+    VALUES (910050, 1042, 11, 'LEAVE', 'çakışan', 'PENDING');
+INSERT INTO leave_request (request_id, leave_type_id, start_date, end_date, day_count)
+    VALUES (910050, 1, date_trunc('year', CURRENT_DATE)::date + 102, date_trunc('year', CURRENT_DATE)::date + 102, 1);
+INSERT INTO approval_step (request_id, step_no, approver_id, decided_by_id, status, activated_at, decided_at)
+    VALUES (910050, 1, 205, 205, 'APPROVED', now() - interval '2 hours', now() - interval '1 hour');
+SELECT pg_temp.expect_error('çakışan ikinci izin son onayda reddedilir',
+    $$SELECT public.workdesk_apply_request_effect(910050, 205, NULL, FALSE)$$, 'P0001', 'workdesk_app');
 SELECT pg_temp.expect_error('aynı onay bakiyeyi ikinci kez düşemez',
     $$SELECT public.workdesk_apply_request_effect(910001, 101, NULL, FALSE)$$, 'P0001', 'workdesk_app');
 SELECT pg_temp.expect_value('tekrar çağrıdan sonra bakiye değişmedi', $$SELECT used_days::text FROM leave_balance WHERE employee_id = 1042 AND leave_type_id = 1$$, '14');
