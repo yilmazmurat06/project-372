@@ -28,8 +28,10 @@ services:
     build: .
     env_file: .env
     environment:
-      WORKDESK_OLLAMA_URL: http://ollama:11434
-      # qwen2.5:7b may need several minutes for the first policy answer on a CPU.
+      # Model, GPU'yu kullanabilsin diye bilgisayardaki Ollama'da çalışır (Docker içindeki Ollama yalnız CPU kullanır).
+      # GPU'suz/Linux kurulum: `--profile docker-ai` ve WORKDESK_OLLAMA_URL=http://ollama:11434
+      WORKDESK_OLLAMA_URL: ${WORKDESK_OLLAMA_URL:-http://host.docker.internal:11434}
+      # Docker (CPU) profilinde ilk mevzuat yanıtı birkaç dakika sürebilir.
       WORKDESK_AI_TIMEOUT: ${WORKDESK_AI_TIMEOUT:-300}
     ports:
       - "127.0.0.1:8000:8000"
@@ -46,11 +48,13 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+        required: false
       db:
         condition: service_healthy
         required: false
   ollama:
     image: ollama/ollama:0.6.8
+    profiles: [docker-ai]
     environment:
       OLLAMA_NO_CLOUD: "1"
     volumes:

@@ -48,7 +48,11 @@ class Ollama:
             "stream": False,
             "prompt": prompt,
             "format": schema.model_json_schema(),
-            "options": {"temperature": 0},
+            # Düşünme modu kapalı (açıkken yanıt kat kat uzar; desteklemeyen sürümler alanı yok sayar). num_ctx:
+            # altı parçalık kanıt 4096 sınırına dayanıyor, aşılırsa Ollama istemi sessizce baştan keser.
+            "think": False,
+            "keep_alive": "30m",
+            "options": {"temperature": 0, "num_ctx": 8192},
         }
         result = self.post("/api/generate", body)
         if not isinstance(result, dict) or not isinstance(result.get("response"), str):
@@ -124,6 +128,13 @@ def classify_intent(message):
     text = unicodedata.normalize("NFKD", message.casefold().replace("ı", "i"))
     text = "".join(char for char in text if not unicodedata.combining(char))
     words = re.findall(r"[a-z]+", text)
+    # "Kaç gün iznim kaldı?": kişisel veri asistan kapsamında değil, ekranı söylenir ("eksiye düşebilir" politikadır).
+    if (
+        any(word.startswith(("iznim", "bakiyem")) for word in words)
+        and any(word in ("kaldi", "kac", "kadar") for word in words)
+        and not any(word.startswith("eksi") for word in words)
+    ):
+        return "LEAVE_BALANCE"
     policy_terms = (
         "izin", "izn", "hasta", "vekil", "masraf", "limit", "politika", "yonetmelik", "mevzuat", "arac", "yazilim",
         "lisans", "abonelik", "onay", "vekalet", "harcama", "fis", "iade", "kural",
@@ -204,6 +215,11 @@ def chat(db, ai, user, session_id, message):
             )
         elif intent == "MENU":
             answer = menu_answer(db, message)
+        elif intent == "LEAVE_BALANCE":
+            answer = (
+                "Kalan izin gününü İzinlerim ekranında yıl ve izin türüne göre görebilirsin. "
+                "BEM Asistan kişisel kayıtları okumaz."
+            )
         elif not ai.slots.acquire(blocking=False):
             answer = "BEM Asistan şu anda yoğun. Lütfen birkaç dakika sonra tekrar sorun."
         else:

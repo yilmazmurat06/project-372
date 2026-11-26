@@ -25,6 +25,19 @@ Yeni yerel demo için Python 3.12+ ve çalışan Docker ile tek komut:
 python3 setup_local.py --with-models
 ```
 
+**Model bu bilgisayarda çalışır.** Önce [Ollama](https://ollama.com) kurulu ve açık olmalıdır; API
+konteyneri ona `host.docker.internal:11434` üzerinden bağlanır ve GPU kullanılır. Apple M5 Pro'da
+`qwen3.5:4b` ile mevzuat yanıtı ortalama 2,4 sn sürdü (Docker içindeki CPU modeliyle ~45 sn).
+Modeller: `ollama pull qwen3.5:4b` ve `ollama pull nomic-embed-text`.
+
+Ollama kurulamıyorsa Docker içindeki CPU modeli yedek olarak kullanılabilir: `.env` içinde
+`WORKDESK_OLLAMA_URL=http://ollama:11434` yazın, komutlara `--profile docker-ai` ekleyin ve modelleri
+`docker compose --profile docker-ai exec ollama ollama pull …` ile indirin. Linux'ta bilgisayardaki
+Ollama konteynerden erişilebilir bir adreste dinlemelidir (`OLLAMA_HOST`).
+
+**Eski `.env` dosyası olanlar** `WORKDESK_OLLAMA_URL=http://host.docker.internal:11434` ve
+`WORKDESK_CHAT_MODEL=qwen3.5:4b` satırlarını güncellemelidir.
+
 Bu komut `workdesk-local` Compose projesini kullanır; JWT ve dokuz rol için ayrı
 rastgele parolalar üretir, gizli dosyaları 0600 izinleriyle yazar, PostgreSQL'i
 başlatır, rol parolalarını stdin üzerinden atar ve yalnızca boş DB'ye küçük demo
@@ -56,9 +69,9 @@ Yerel `db` servisiyle sekiz ODBC bağlantısının her biri ayrı sınırlı run
 API için Ollama adresini `http://ollama:11434` olarak verir; host portu açmak gerekmez.
 
 ```sh
+ollama pull qwen3.5:4b
+ollama pull nomic-embed-text
 docker compose --profile local-db up --build -d
-docker compose exec ollama ollama pull qwen2.5:7b
-docker compose exec ollama ollama pull nomic-embed-text
 ```
 
 API, sağlıklı DB ve Ollama servislerini bekler. Modeller ilk çalıştırmada indirilir ve `models`
