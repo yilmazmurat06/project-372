@@ -11,6 +11,10 @@ CROSS JOIN LATERAL generate_series(last.rate_date + 1, CURRENT_DATE, interval '1
 WHERE extract(isodow FROM d) < 6
 ON CONFLICT DO NOTHING;
 
+-- Eski seed açık numarayla eklediği menülerden sonra sayacı ilerletmemişti; yoksa yeni menü var olan numarayı alır.
+SELECT setval(pg_get_serial_sequence('daily_menu', 'menu_id'), (SELECT max(menu_id) FROM daily_menu))
+WHERE EXISTS (SELECT 1 FROM daily_menu);
+
 -- Her yemekhane ve öğün için en son menünün yemekleri eksik günlere kopyalanır.
 WITH template AS (
     SELECT DISTINCT ON (cafeteria_id, meal_period) cafeteria_id, meal_period, menu_id
