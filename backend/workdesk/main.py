@@ -43,6 +43,49 @@ def rule_message(exc):
     return message[:200]
 
 
+GENERIC_CONFLICT = "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."
+# Kullanıcının düzeltebileceği çakışmalar. Metinler sabittir; anahtar değeri (özet, kullanıcı adı) yanıta konmaz.
+CONSTRAINT_MESSAGES = {
+    "receipt_file_sha256_key": "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
+    "vehicle_request_vehicle_id_tstzrange_excl": "Seçilen araç bu zaman aralığında başka bir talebe atanmış.",
+    "approval_delegation_delegator_id_daterange_excl": "Bu tarihlerle çakışan bir vekâletiniz zaten var.",
+    "project_member_project_id_employee_id_daterange_excl": "Çalışanın bu projede çakışan bir üyelik dönemi var.",
+    "user_account_username_key": "Bu kullanıcı adı kullanılıyor.",
+    "employee_email_key": "Bu e-posta adresi başka bir çalışanda kayıtlı.",
+    "policy_document_title_version_key": "Bu başlık ve sürümle bir doküman zaten yüklü.",
+}
+
+
+def conflict_message(exc):
+    raw = str(exc.args[1]) if len(exc.args) > 1 else ""
+    for constraint, message in CONSTRAINT_MESSAGES.items():
+        if f'"{constraint}"' in raw:
+            return message
+    return rule_message(exc) or GENERIC_CONFLICT
+
+
+def error_response(exc):
+    """Avoid leaking connection strings, SQL parameters, file paths or hashes."""
+    if type(exc).__module__ == "pyodbc":
+        state = str(exc.args[0]) if exc.args else ""
+        if state.startswith("23") or state in {"40001", "40P01", "P0001"}:
+            return JSONResponse(status_code=409, content={"detail": conflict_message(exc)})
+        if state.startswith("22"):  # data exception: NUL byte, numeric/date overflow
+            return JSONResponse(status_code=422, content={"detail": "Geçersiz veya sınır dışı bir değer gönderildi."})
+        logger.error("Database error: SQLSTATE %s", state)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Veritabanı bağlantısı, izinleri veya gerekli DB nesnesi hazır değil."},
+        )
+    if isinstance(exc, ImportError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "ODBC çalışma zamanı kurulu değil; backend kurulumunu kontrol edin."},
+        )
+    logger.error("Unhandled backend error: %s", type(exc).__name__)
+    return JSONResponse(status_code=500, content={"detail": "İşlem tamamlanamadı."})
+
+
 def create_app(settings=None, database=None, ai_client=None):
     settings = settings or Settings()
     database = database or Database(settings)
@@ -56,39 +99,25 @@ def create_app(settings=None, database=None, ai_client=None):
     app.state.settings, app.state.db = settings, database
     app.state.ai, app.state.storage = ai_client or ai.Ollama(settings), Storage(settings.storage_dir)
     login_throttle = LoginThrottle(settings.login_max_attempts, settings.login_window_seconds)
+    # app.exception_handler(Exception) Starlette'in ServerErrorMiddleware'ine gider: yanıt CORS başlığı almaz (arayüz
+    # mesajı okuyamaz) ve hata yeniden fırlatılır (bağlantı kopar, SQL ayrıntısı loga yazılır). Bu yüzden hatalar
+    # burada yakalanır; CORSMiddleware sonradan eklendiği için bu katmanı sarar.
+    @app.middleware("http")
+    async def handle_errors(request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            return error_response(exc)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Retry-After"],
     )
     app.include_router(admin_router)
     app.include_router(directory_router)
-
-    @app.exception_handler(Exception)
-    async def database_error(request, exc):
-        # Avoid leaking connection strings, SQL parameters, file paths or hashes.
-        if type(exc).__module__ == "pyodbc":
-            state = str(exc.args[0]) if exc.args else ""
-            if state.startswith("23") or state in {"40001", "40P01", "P0001"}:
-                return JSONResponse(
-                    status_code=409,
-                    content={
-                        "detail": rule_message(exc)
-                        or "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."
-                    },
-                )
-            return JSONResponse(
-                status_code=503,
-                content={"detail": "Veritabanı bağlantısı, izinleri veya gerekli DB nesnesi hazır değil."},
-            )
-        if isinstance(exc, ImportError):
-            return JSONResponse(
-                status_code=503,
-                content={"detail": "ODBC çalışma zamanı kurulu değil; backend kurulumunu kontrol edin."},
-            )
-        logger.error("Unhandled backend error: %s", type(exc).__name__)
-        return JSONResponse(status_code=500, content={"detail": "İşlem tamamlanamadı."})
 
     @app.get("/health/live", tags=["health"])
     def live():

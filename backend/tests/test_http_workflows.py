@@ -797,7 +797,11 @@ class FakeDatabaseError(Exception):
             "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
         ),
         (
-            ("23505", 'ERROR:  duplicate key value violates unique constraint "receipt_file_sha256_key"'),
+            ("23505", 'ERROR:  duplicate key value violates unique constraint "receipt_file_sha256_key"\nDETAIL: abc'),
+            "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
+        ),
+        (
+            ("23505", 'ERROR:  duplicate key value violates unique constraint "dish_name_key"'),
             "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
         ),
     ],
@@ -810,7 +814,23 @@ def test_database_rule_messages_reach_the_user_without_leaking_internals(system,
         raise FakeDatabaseError(*args)
 
     monkeypatch.setattr(workflow, "submit", boom)
-    quiet = TestClient(client.app, raise_server_exceptions=False)
-    response = quiet.post("/requests/1/submit", headers=tokens[10])
+    # Default TestClient re-raises anything that escapes the app, which is what used to drop the connection.
+    origin = "http://localhost:5173"
+    response = client.post("/requests/1/submit", headers={**tokens[10], "Origin": origin})
     assert response.status_code == 409
     assert response.json()["detail"] == expected
+    assert response.headers["access-control-allow-origin"] == origin
+
+
+@pytest.mark.parametrize(("state", "status"), [("22021", 422), ("22003", 422), ("08S01", 503)])
+def test_database_data_and_connection_errors_have_distinct_statuses(system, monkeypatch, state, status):
+    client, _, tokens, _ = system
+    from workdesk import workflow
+
+    def boom(*_):
+        raise FakeDatabaseError(state, "ERROR:  secret detail")
+
+    monkeypatch.setattr(workflow, "submit", boom)
+    response = client.post("/requests/1/submit", headers=tokens[10])
+    assert response.status_code == status
+    assert "secret" not in response.text
