@@ -406,6 +406,9 @@ def decide(tx, user, request_id, data):
     )
     notice = f"{comment} — düzeltip yeniden başvurabilirsiniz." if revise else DECISION_NOTICE[status]
     notify(tx, req["requester_id"], request_id, notice[:500])
+    if delegation:
+        outcome = {"APPROVED": "onay", "REJECTED": "ret", "REVISE": "düzeltme isteği"}[data.decision]
+        notify(tx, step["approver_id"], request_id, f"Vekiliniz adınıza karar verdi: {outcome}.")
     return {"request_id": request_id, "status": status}
 
 
@@ -429,6 +432,19 @@ def cancel(tx, user, request_id, hr_reason=None):
         source_effect(tx, req, user, cancel=True)
     if req["request_type"] == "VEHICLE":
         tx.execute("UPDATE vehicle_request SET is_active=FALSE WHERE request_id=?", request_id)
+    # İptali onay kutusunda bekleyen ve daha önce onaylayan kişiler de öğrenir.
+    steps = tx.all("SELECT * FROM approval_step WHERE request_id=?", request_id)
+    informed = {s["decided_by_id"] for s in steps if s["status"] == "APPROVED"}
+    for step in steps:
+        if step["status"] == "PENDING":
+            if step["approver_id"]:
+                informed.add(step["approver_id"])
+            else:
+                informed.update(
+                    m["employee_id"] for m in role_members(tx, step["approver_role_id"], req["requester_id"])
+                )
+    for person in sorted(informed - {None, req["requester_id"], user.employee_id}):
+        notify(tx, person, request_id, "Onayınızla ilgili bir talep iptal edildi.")
     tx.execute(
         "UPDATE approval_step SET status='SKIPPED' WHERE request_id=? AND status IN ('WAITING','PENDING')",
         request_id,

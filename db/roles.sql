@@ -109,6 +109,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON expense_item TO workdesk_app;   -- tasla
 GRANT SELECT, INSERT, UPDATE ON receipt_file TO workdesk_app;           -- kalem silinince CASCADE sahip yetkisiyle işler
 GRANT SELECT, INSERT, UPDATE ON approval_step TO workdesk_app;
 GRANT SELECT, INSERT ON approval_delegation TO workdesk_app;
+-- Vekâleti sonlandırma: kullanılmamışsa silinir, kullanılmışsa yalnız bitiş tarihi kısaltılır (geçmiş karar korunur).
+GRANT DELETE ON approval_delegation TO workdesk_app;
+GRANT UPDATE (end_date) ON approval_delegation TO workdesk_app;
 GRANT SELECT, INSERT ON notification TO workdesk_app;
 GRANT UPDATE (is_read) ON notification TO workdesk_app;
 GRANT INSERT ON audit_log TO workdesk_app;                              -- yalnızca INSERT

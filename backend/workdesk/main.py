@@ -507,6 +507,8 @@ def create_app(settings=None, database=None, ai_client=None):
             require(user, "delegation.manage")
             if data.delegate_id == user.employee_id or not workflow.active(tx, data.delegate_id):
                 raise HTTPException(422, "Kendiniz dışında aktif bir çalışan seçin.")
+            if data.end_date < tx.one("SELECT CURRENT_DATE AS today")["today"]:
+                raise HTTPException(422, "Tamamen geçmişte kalan bir vekâlet verilemez.")
             key = insert(
                 tx,
                 "approval_delegation",
@@ -515,6 +517,37 @@ def create_app(settings=None, database=None, ai_client=None):
             )
             audit(tx, user, "approval_delegation", key, "INSERT", new=data.model_dump())
             return {"delegation_id": key}
+
+    @app.delete("/delegations/{delegation_id}", tags=["delegations"])
+    def end_delegation(delegation_id: int, user: User = Depends(current_user)):
+        with database.transaction() as tx:
+            user = load_user(tx, user.employee_id)
+            row = needed(
+                tx.one(
+                    "SELECT start_date,end_date,CURRENT_DATE AS today FROM approval_delegation "
+                    "WHERE delegation_id=? AND delegator_id=? FOR UPDATE",
+                    delegation_id,
+                    user.employee_id,
+                ),
+                "Vekâlet bulunamadı.",
+            )
+            if row["end_date"] < row["today"]:
+                raise HTTPException(409, "Bu vekâlet zaten sona ermiş.")
+            if not tx.one("SELECT 1 AS found FROM approval_step WHERE delegation_id=? LIMIT 1", delegation_id):
+                tx.execute("DELETE FROM approval_delegation WHERE delegation_id=?", delegation_id)
+                result = "deleted"
+            elif row["start_date"] < row["today"]:
+                # Bu vekâletle karar verilmiş: kayıt silinmez, dünden itibaren geçersiz olur.
+                tx.execute(
+                    "UPDATE approval_delegation SET end_date=? WHERE delegation_id=?",
+                    row["today"] - timedelta(days=1),
+                    delegation_id,
+                )
+                result = "ended"
+            else:
+                raise HTTPException(409, "Vekâlet bugün kullanıldığı için yarından itibaren sonlandırılabilir.")
+            audit(tx, user, "approval_delegation", delegation_id, "DELETE" if result == "deleted" else "UPDATE")
+        return {"delegation_id": delegation_id, "result": result}
 
     @app.get("/delegations", tags=["delegations"])
     def delegations(user: User = Depends(current_user)):

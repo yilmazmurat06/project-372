@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import EmployeePicker from "../components/EmployeePicker";
-import { Card, Empty, ErrorBox, Field, Loading, Page } from "../components/ui";
+import { Card, Empty, ErrorBox, Field, HoldToConfirm, Loading, Page } from "../components/ui";
 import { TYPE_LABEL, addDays, fmtDate, isoDay } from "../format";
 import { errorText, useFetch } from "../hooks";
 import { useToast } from "../toast";
@@ -47,6 +47,18 @@ export default function Delegations() {
     }
   };
 
+  const revoke = async (d: Delegation) => {
+    setProblem(null);
+    try {
+      await api.del(`/delegations/${d.delegation_id}`);
+      toast.success("Vekâlet sonlandırıldı");
+      reload();
+    } catch (err) {
+      setProblem(errorText(err));
+      toast.error("Vekâlet sonlandırılamadı", errorText(err));
+    }
+  };
+
   const who = (id: number) => (id === me?.employee_id ? "Sen" : names[id] ?? `Çalışan #${id}`);
   const given = (data ?? []).filter((d) => d.delegator_id === me?.employee_id);
   const received = (data ?? []).filter((d) => d.delegate_id === me?.employee_id);
@@ -55,7 +67,7 @@ export default function Delegations() {
     rows.length === 0 ? <Empty>{mine ? "Henüz vekâlet vermedin." : "Sana verilmiş vekâlet yok."}</Empty> : (
       <Card className="flush">
         <div className="scroll"><table>
-          <thead><tr><th>{mine ? "Vekil" : "Vekâlet veren"}</th><th>Tarihler</th><th>Talep türü</th><th>Gerekçe</th><th>Durum</th></tr></thead>
+          <thead><tr><th>{mine ? "Vekil" : "Vekâlet veren"}</th><th>Tarihler</th><th>Talep türü</th><th>Gerekçe</th><th>Durum</th>{mine && <th />}</tr></thead>
           <tbody>
             {rows.map((d) => {
               const s = state(d, today);
@@ -66,6 +78,7 @@ export default function Delegations() {
                   <td>{d.request_type ? TYPE_LABEL[d.request_type] : "Tümü"}</td>
                   <td>{d.reason ?? "—"}</td>
                   <td><span className={`badge ${s.cls}`}>{s.label}</span></td>
+                  {mine && <td>{d.end_date >= today && <HoldToConfirm onConfirm={() => revoke(d)}>İptal için basılı tut</HoldToConfirm>}</td>}
                 </tr>
               );
             })}

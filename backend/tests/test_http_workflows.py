@@ -1020,3 +1020,42 @@ def test_revision_request_rejects_with_reason_and_needs_a_comment(system):
     detail = client.get(f"/requests/{key}", headers=tokens[10]).json()
     assert detail["steps"][0]["comment"] == "Düzeltme istendi: Tutar hatalı"
     assert "yeniden başvurabilirsiniz" in client.get("/notifications", headers=tokens[10]).json()[0]["message"]
+
+
+def test_delegation_can_be_ended_and_past_delegations_are_rejected(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(2,'PROJECT_LEAD')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(20,2)")
+    today = date.today()
+    past = {"delegate_id": 40, "start_date": str(today - timedelta(days=9)), "end_date": str(today - timedelta(days=1))}
+    assert client.post("/delegations", headers=tokens[20], json=past).status_code == 422
+    current = {"delegate_id": 40, "start_date": str(today), "end_date": str(today + timedelta(days=3))}
+    key = client.post("/delegations", headers=tokens[20], json=current).json()["delegation_id"]
+    assert client.delete(f"/delegations/{key}", headers=tokens[40]).status_code == 404  # only the owner
+    response = client.delete(f"/delegations/{key}", headers=tokens[20])
+    assert response.status_code == 200 and response.json()["result"] == "deleted"
+    assert client.get("/delegations", headers=tokens[20]).json() == []
+
+
+def test_pending_approver_hears_about_cancellation(system):
+    client, _, tokens, _ = system
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{key}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "10.00"},
+    )
+    client.put(
+        f"/requests/{key}/items/1/receipt",
+        headers=tokens[10],
+        files={"file": ("a.png", image_bytes(), "image/png")},
+    )
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    assert client.post(f"/requests/{key}/cancel", headers=tokens[10]).status_code == 200
+    messages = [n["message"] for n in client.get("/notifications", headers=tokens[20]).json()]
+    assert messages[0] == "Onayınızla ilgili bir talep iptal edildi."
