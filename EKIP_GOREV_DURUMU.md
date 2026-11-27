@@ -1,8 +1,8 @@
 # WorkDesk ekip görev durumu
 
 **26 Kasım güncellemesi.** Aşağıdaki 18 Kasım tablosundaki Ata'ya ait vekâlet, yönetim ve API bağlama
-işleri `main`'dedir. Test turunda bulunan hatalar ve eksikler `test/bug-duzeltmeleri` dalındadır;
-ayrıntı, açık kalanlar ve ekibin yapacakları [test raporunda](TEST_RAPORU.md). Rapor, ekran
+işleri `main`'dedir. Test turunda bulunan hatalar ve eksiklerin düzeltmeleri 27 Kasım'da `main`'e alındı;
+ayrıntı [test raporunda](TEST_RAPORU.md), güncel görevler [yapılacaklar listesinde](YAPILACAKLAR.md). Rapor, ekran
 görüntüleri ve demo provası hâlâ açıktır.
 
 **18 Kasım 2026.** Yerel `main` ve `origin/main` aynı commit'teydi (`76bf0ac`). GitHub'da açık issue bulunmuyordu. Aşağıdaki durum, bu commit ve `codex/murat-backend-teslim` dalındaki değişiklikler için geçerlidir.

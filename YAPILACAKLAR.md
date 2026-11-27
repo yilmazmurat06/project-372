@@ -7,7 +7,7 @@ Kaynaklar: [proje planı](PROJE_PLANI.md), [ekip görev durumu](EKIP_GOREV_DURUM
 [test raporu](TEST_RAPORU.md) ve 27 Kasım'daki belge–kod karşılaştırması.
 
 **Nasıl kullanılır:** İşi bitiren kutuyu `[x]` yapar, aynı commit'e ekler ve pushlar. Her maddede
-"**Bitti sayılır:**" ölçütü yazar. Çalışma dalı `test/bug-duzeltmeleri`.
+"**Bitti sayılır:**" ölçütü yazar. Güncel kod `main`'dedir; yeni işinizi `main`'den açtığınız bir dalda yapın.
 
 **Sınır:** Dersin özgün yönergesi repoda yok. Bu liste proje planındaki yönerge özetine dayanır;
 teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
@@ -20,10 +20,10 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 - [ ] Murat
 - [ ] Ata
 
-1. Dalı çek:
+1. Güncel `main`'i çek:
 
    ```bash
-   git fetch origin && git switch test/bug-duzeltmeleri && git pull
+   git fetch origin && git switch main && git pull
    ```
 
 2. [Ollama](https://ollama.com)'yı bilgisayarına kur, aç ve modelleri indir:
@@ -72,7 +72,8 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
       Öneri: toplu veri; ders 250.000 satır istiyor. Provayı da aynı veriyle yapın.
       Dikkat: `datagen --reset` bütün tabloları boşaltır; sonrasında mevzuat belgeleri yeniden kontrol edilmeli.
 - [ ] **K3. Demo makinesi:** kimin bilgisayarı? Ollama ve modeller o makinede hazır olmalı.
-- [ ] **K4. Dalın `main`'e alınması:** kim inceleyecek, hangi gün birleşecek? Henüz pull request açılmadı.
+- [x] **K4. Düzeltmelerin `main`'e alınması:** 27 Kasım'da tek commit olarak alındı. Ekip incelemesi
+      sonradan yapılacak (M1, A1).
 - [ ] **K5. Son rapor:** format, her bölümün teslim günü ve proje tanımı / gereksinim / EER bölümlerinin sahibi.
 - [ ] **K6. Hocaya soru:** B2E ürün kapsamı kabul mü; 250.000 satır koşulu hangi tablolar için? Kim soracak?
 
@@ -80,9 +81,9 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 ## 2. Murat (backend, AI)
 
-- [ ] **M1. Daldaki backend değişikliklerini incele** (`backend/`). Demoda sorulabileceği için davranış
+- [ ] **M1. 27 Kasım'da `main`'e alınan backend değişikliklerini incele** (`backend/`). Demoda sorulabileceği için davranış
       değişikliklerini bil ([test raporu §3, §4, §6](TEST_RAPORU.md)).
-      **Bitti sayılır:** inceleme yapıldı, itirazlar konuşuldu, dal birleştirmeye hazır.
+      **Bitti sayılır:** inceleme yapıldı, itirazlar konuşuldu, bulunan sorunlar düzeltildi.
 - [ ] **M2. [Teknik raporu](backend/REPORT.md) güncelle; eskidi.** Hâlâ `qwen2.5:7b`, Docker CPU modeli,
       120 backend testi ve 254 SQL kontrolü yazıyor. Güncel durum: `qwen3.5:4b` bilgisayardaki Ollama'da (GPU),
       150 backend testi + 9 canlı ODBC, 278 SQL + eşzamanlılık kontrolü, 12 view, yeni uçlar, "Düzeltme iste",
@@ -105,7 +106,7 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 ## 3. Ata (frontend, veri üretimi)
 
-- [ ] **A1. Daldaki arayüz değişikliklerini incele** (`frontend/src`): taslak düzenleme, "Düzeltme iste",
+- [ ] **A1. 27 Kasım'da `main`'e alınan arayüz değişikliklerini incele** (`frontend/src`): taslak düzenleme, "Düzeltme iste",
       vekâlet sonlandırma, onay yeniden atama, yeni rapor tabloları, mobil menü.
       **Bitti sayılır:** her ekran kendi bilgisayarında bir kez denendi, `npm run build` başarılı.
 - [ ] **A2. [Frontend kılavuzuna](frontend/README.md) yeni ekranları ekle** (`/talepler/:id/duzenle`,
@@ -164,7 +165,7 @@ Kod aramasıyla bulundu; ekranlar tek tek denenmedi. K1'de karar verin.
 
 ## 6. Ortak işler
 
-- [ ] **O1. Dalı `main`'e birleştir** (M1 ve A1 bittikten sonra).
+- [x] **O1. Düzeltmeleri `main`'e al** (27 Kasım).
 - [ ] **O2. Dersin özgün yönergesini aç**, son rapordaki 8 zorunlu başlığı buraya yazın ve her birine sahip atayın.
       Proje planındaki [14 gereksinimi](PROJE_PLANI.md#1-ders-yönergesinden-çıkan-zorunlu-maddeler) de tek tek işaretleyin.
 - [ ] **O3. Yapay zekâ kullanım beyanını güncelle.** [Ara rapor §8](ARA_RAPOR.md#8-yapay-zekâ-kullanım-beyanı)
@@ -210,7 +211,7 @@ Hoca sorarsa bilinçli olarak bırakılan davranışlar: [test raporu §6](TEST_
 | Gün | Hedef |
 |---|---|
 | 27–28 Kasım | §0 kurulum, §1 kararlar, M1 ve A1 incelemeleri |
-| 29–30 Kasım | Eksik özellikler (M8, A4), `main`'e birleştirme (O1), ekran görüntüleri, normalizasyon taslağı |
+| 29–30 Kasım | Eksik özellikler (M8, A4), ekran görüntüleri, normalizasyon taslağı |
 | 1 Aralık | Herkes rapor bölümünü Murat'a verir; ilk demo provası |
 | 2 Aralık | Birleşik PDF, son okuma, ikinci prova |
 | 3 Aralık | Yalnız küçük düzeltme ve teslim. Son saate bırakmayın |
