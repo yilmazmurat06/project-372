@@ -529,7 +529,7 @@ def create_app(settings=None, database=None, ai_client=None):
             user = load_user(tx, user.employee_id)
             row = needed(
                 tx.one(
-                    "SELECT start_date,end_date,CURRENT_DATE AS today FROM approval_delegation "
+                    "SELECT end_date,CURRENT_DATE AS today FROM approval_delegation "
                     "WHERE delegation_id=? AND delegator_id=? FOR UPDATE",
                     delegation_id,
                     user.employee_id,
@@ -538,19 +538,24 @@ def create_app(settings=None, database=None, ai_client=None):
             )
             if row["end_date"] < row["today"]:
                 raise HTTPException(409, "Bu vekâlet zaten sona ermiş.")
-            if not tx.one("SELECT 1 AS found FROM approval_step WHERE delegation_id=? LIMIT 1", delegation_id):
+            usage = tx.one(
+                "SELECT COUNT(*) AS step_count, MAX(decided_at)>=CURRENT_DATE AS used_today "
+                "FROM approval_step WHERE delegation_id=?",
+                delegation_id,
+            )
+            if usage["used_today"]:
+                raise HTTPException(409, "Vekâlet bugün kullanıldığı için yarından itibaren sonlandırılabilir.")
+            if not usage["step_count"]:
                 tx.execute("DELETE FROM approval_delegation WHERE delegation_id=?", delegation_id)
                 result = "deleted"
-            elif row["start_date"] < row["today"]:
-                # Bu vekâletle karar verilmiş: kayıt silinmez, dünden itibaren geçersiz olur.
+            else:
+                # Önceki gün verilen kararlar geçerli tarih aralığında kalır.
                 tx.execute(
                     "UPDATE approval_delegation SET end_date=? WHERE delegation_id=?",
                     row["today"] - timedelta(days=1),
                     delegation_id,
                 )
                 result = "ended"
-            else:
-                raise HTTPException(409, "Vekâlet bugün kullanıldığı için yarından itibaren sonlandırılabilir.")
             audit(tx, user, "approval_delegation", delegation_id, "DELETE" if result == "deleted" else "UPDATE")
         return {"delegation_id": delegation_id, "result": result}
 

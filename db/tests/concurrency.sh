@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Eşzamanlılık: aynı çalışanın iki izin talebi aynı anda son onaya gelir. Bakiye satırı FOR UPDATE ile kilitlendiği için
-# ikinci işlem birincinin COMMIT'ini bekler, güncel bakiyeyi görür ve -5 sınırını aşacağı için geri alınır.
+# Eşzamanlılık: aynı çalışanın izin onayları sıralanır. Sonraki işlem güncel bakiyeyi ve onaylı izinleri görür.
 # YETKILENDIRME_MODELI.md §9: "İki ayrı izin onayı kalan bakiyeyi -5'in altına indirdiğinde işlemlerden biri reddedilir."
 #
 # Fixture KALICI yazılır (iki ayrı oturum gerekir); bu yüzden yalnızca db/tests/run.sh'ın tek kullanımlık container'ında çalışır.
@@ -70,6 +69,37 @@ wait
 check "çift çağrı: ilk oturum başarılı" "$(cat /tmp/wd_conc_c.rc.$$)" "0"
 check "çift çağrı: ikinci oturum reddedildi" "$([ "$rc_d" != "0" ] && echo yes || echo no)" "yes"
 check "çift çağrı: bakiye yalnızca bir kez düştü (3 gün)" "$(psql_ -c "select used_days from leave_balance where employee_id=1043 and leave_type_id=1 and year=EXTRACT(YEAR FROM CURRENT_DATE)::int + 1")" "3"
+
+# Önceki sürümden kalan çakışan talepler farklı izin türü bakiyelerini kullanır.
+psql_ <<'SQL'
+BEGIN;
+INSERT INTO request (request_id, requester_id, project_id, request_type, title, status) VALUES
+    (930004, 1042, 11, 'LEAVE', 'çakışan yıllık izin', 'PENDING'),
+    (930005, 1042, 11, 'LEAVE', 'çakışan mazeret izni', 'PENDING');
+INSERT INTO leave_request (request_id, leave_type_id, start_date, end_date, day_count) VALUES
+    (930004, 1, date_trunc('year', CURRENT_DATE)::date + 300, date_trunc('year', CURRENT_DATE)::date + 301, 2),
+    (930005, 2, date_trunc('year', CURRENT_DATE)::date + 301, date_trunc('year', CURRENT_DATE)::date + 301, 1);
+INSERT INTO approval_step (request_id, step_no, approver_id, decided_by_id, status, activated_at, decided_at)
+SELECT r, 1, 101, 101, 'APPROVED', now() - interval '2 hours', now() - interval '1 hour' FROM unnest(ARRAY[930004, 930005]) r;
+COMMIT;
+SQL
+(
+    psql_ -c "BEGIN; SET LOCAL ROLE workdesk_app; SELECT public.workdesk_apply_request_effect(930004, 101, NULL, FALSE);
+        UPDATE request SET status='APPROVED' WHERE request_id=930004; SELECT pg_sleep(3); COMMIT;" >/tmp/wd_conc_e.$$ 2>&1
+) &
+pid_e=$!
+sleep 1
+set +e
+psql_ -c "BEGIN; SET LOCAL ROLE workdesk_app; SELECT public.workdesk_apply_request_effect(930005, 101, NULL, FALSE);
+    UPDATE request SET status='APPROVED' WHERE request_id=930005; COMMIT;" >/tmp/wd_conc_f.$$ 2>&1
+rc_f=$?
+wait "$pid_e"
+rc_e=$?
+set -e
+check "çakışan izinler: ilk onay başarılı" "$rc_e" "0"
+check "çakışan izinler: ikinci onay reddedildi" "$([ "$rc_f" != "0" ] && echo yes || echo no)" "yes"
+check "çakışan izinler: ret nedeni tarih çakışması" "$(grep -c 'bu tarihlerde onaylanmış başka bir izin var' /tmp/wd_conc_f.$$ || true)" "1"
+check "çakışan izinler: ikinci izin bakiyesi düşmedi" "$(psql_ -c "select balance_applied from leave_request where request_id=930005")" "f"
 
 rm -f /tmp/wd_conc_*."$$"
 [ "$fail" = "0" ] && echo "   OK: concurrency.sh" || exit 1

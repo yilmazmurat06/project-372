@@ -995,7 +995,8 @@ def test_policy_questions_beyond_the_model_limit_get_a_busy_answer_without_block
     provider.generate.assert_not_called()
 
 
-def test_revision_request_rejects_with_reason_and_needs_a_comment(system):
+@pytest.mark.parametrize("decision", ["APPROVED", "REJECTED", "REVISE"])
+def test_decision_comment_limits_and_revision_notification(system, decision):
     client, db, tokens, _ = system
     key = client.post(
         "/requests",
@@ -1014,12 +1015,21 @@ def test_revision_request_rejects_with_reason_and_needs_a_comment(system):
     )
     assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
     path = f"/requests/{key}/decision"
-    assert client.post(path, headers=tokens[20], json={"decision": "REVISE"}).status_code == 422
-    response = client.post(path, headers=tokens[20], json={"decision": "REVISE", "comment": "Tutar hatalı"})
-    assert response.status_code == 200 and response.json()["status"] == "REJECTED", response.text
+    limit = 480 if decision == "REVISE" else 500
+    if decision == "REVISE":
+        assert client.post(path, headers=tokens[20], json={"decision": decision}).status_code == 422
+    assert client.post(
+        path, headers=tokens[20], json={"decision": decision, "comment": "a" * (limit + 1)}
+    ).status_code == 422
+    comment = "a" * limit
+    response = client.post(path, headers=tokens[20], json={"decision": decision, "comment": comment})
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == ("PENDING" if decision == "APPROVED" else "REJECTED")
     detail = client.get(f"/requests/{key}", headers=tokens[10]).json()
-    assert detail["steps"][0]["comment"] == "Düzeltme istendi: Tutar hatalı"
-    assert "yeniden başvurabilirsiniz" in client.get("/notifications", headers=tokens[10]).json()[0]["message"]
+    assert detail["steps"][0]["comment"] == (f"Düzeltme istendi: {comment}" if decision == "REVISE" else comment)
+    if decision == "REVISE":
+        message = client.get("/notifications", headers=tokens[10]).json()[0]["message"]
+        assert len(message) <= 255 and message.endswith("yeniden başvurabilirsiniz.")
 
 
 def test_delegation_can_be_ended_and_past_delegations_are_rejected(system):
@@ -1036,6 +1046,46 @@ def test_delegation_can_be_ended_and_past_delegations_are_rejected(system):
     response = client.delete(f"/delegations/{key}", headers=tokens[20])
     assert response.status_code == 200 and response.json()["result"] == "deleted"
     assert client.get("/delegations", headers=tokens[20]).json() == []
+
+
+def test_ending_a_used_delegation_preserves_the_decision_date(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(2,'PROJECT_LEAD')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(20,2)")
+    today = date.today()
+    end = today + timedelta(days=3)
+    delegation = client.post(
+        "/delegations",
+        headers=tokens[20],
+        json={"delegate_id": 40, "start_date": str(today - timedelta(days=2)), "end_date": str(end)},
+    )
+    assert delegation.status_code == 200, delegation.text
+    delegation_id = delegation.json()["delegation_id"]
+    request_id = draft(client, tokens[10])
+    item(client, tokens[10], request_id)
+    assert receipt(client, tokens[10], request_id).status_code == 200
+    assert client.post(f"/requests/{request_id}/submit", headers=tokens[10]).status_code == 200
+    decision = client.post(
+        f"/requests/{request_id}/decision", headers=tokens[40], json={"decision": "REJECTED"}
+    )
+    assert decision.status_code == 200, decision.text
+    path = f"/delegations/{delegation_id}"
+    with db.transaction() as tx:
+        assert tx.one("SELECT delegation_id FROM approval_step WHERE request_id=? AND step_no=1", request_id) == {
+            "delegation_id": delegation_id
+        }
+        # SQLite's now() is UTC, but the authorization window uses the database's local date.
+        tx.execute("UPDATE approval_step SET decided_at=? WHERE request_id=? AND step_no=1", today, request_id)
+    assert client.delete(path, headers=tokens[20]).status_code == 409
+    assert client.get("/delegations", headers=tokens[20]).json()[0]["end_date"] == str(end)
+
+    yesterday = today - timedelta(days=1)
+    with db.transaction() as tx:
+        tx.execute("UPDATE approval_step SET decided_at=? WHERE request_id=? AND step_no=1", yesterday, request_id)
+    response = client.delete(path, headers=tokens[20])
+    assert response.status_code == 200 and response.json()["result"] == "ended", response.text
+    assert client.get("/delegations", headers=tokens[20]).json()[0]["end_date"] == str(yesterday)
 
 
 def test_pending_approver_hears_about_cancellation(system):

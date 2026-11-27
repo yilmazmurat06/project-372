@@ -461,7 +461,7 @@ def load(loader: Loader, settings: Settings, rng: random.Random, org: Org, rates
                 ((r.request_id, *r.sub.values()) for r in reqs if r.rtype == "SOFTWARE"))
     loader.copy("expense_item", ["request_id", "item_no", "category_id", "spent_on", "merchant", "amount", "currency_code"],
                 ((r.request_id, *item) for r in reqs if r.rtype == "EXPENSE" for item in r.items))
-    loader.copy("receipt_file", ["request_id", "item_no", "storage_path", "mime_type", "size_bytes", "sha256", "uploaded_at"],
+    loader.copy("receipt_file", ["request_id", "item_no", "storage_path", "mime_type", "size_bytes", "sha256", "uploaded_at", "is_active"],
                 receipts(reqs, rng))
     loader.copy("approval_step", ["request_id", "step_no", "approver_id", "approver_role_id", "decided_by_id",
                                   "delegation_id", "status", "activated_at", "decided_at", "comment"],
@@ -489,4 +489,4 @@ def receipts(reqs: list[Request], rng: random.Random):
             name = f"{rng.getrandbits(128):032x}"
             yield (r.request_id, item_no, f"receipts/{r.created_at:%Y/%m}/{name}.{ext}", mime,
                    rng.randint(50_000, 950_000), hashlib.sha256(f"receipt-{r.request_id}-{item_no}".encode()).hexdigest(),
-                   r.created_at + timedelta(minutes=1))
+                   r.created_at + timedelta(minutes=1), r.status not in ("REJECTED", "CANCELLED"))

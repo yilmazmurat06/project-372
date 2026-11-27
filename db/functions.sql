@@ -123,6 +123,8 @@ BEGIN
     END IF;
 
     IF v_req.request_type = 'LEAVE' THEN
+        -- Gönderimdeki çalışan kilidini paylaşırız; farklı tür/yıl bakiyeleri de aynı tarihler için çakışabilir.
+        PERFORM pg_advisory_xact_lock(1, v_req.requester_id);
         SELECT * INTO v_leave FROM public.leave_request WHERE request_id = p_request_id FOR UPDATE;
         IF NOT FOUND THEN
             RAISE EXCEPTION 'izin alt kaydı yok';
@@ -131,7 +133,7 @@ BEGIN
             RAISE EXCEPTION 'bu izin için bakiye zaten düşülmüş';
         END IF;
 
-        -- Yıl aşan izin başlangıç yılının bakiyesinden düşer. Satır kilidi eşzamanlı onayları sıraya sokar.
+        -- Yıl aşan izin başlangıç yılının bakiyesinden düşer. Satır kilidi bakiye güncellemesini korur.
         v_year := EXTRACT(YEAR FROM v_leave.start_date)::smallint;
         SELECT * INTO v_bal FROM public.leave_balance
             WHERE employee_id = v_req.requester_id AND leave_type_id = v_leave.leave_type_id AND year = v_year

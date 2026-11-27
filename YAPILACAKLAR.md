@@ -17,7 +17,8 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 ## 0. Önce herkes: kendi bilgisayarını güncelle
 
 - [ ] Emre
-- [ ] Murat
+- [x] Murat. Mevcut yerel DB yedeklendi ve güncellendi. 19 tutarlılık kontrolü sıfır ihlal verdi.
+      API ve arayüz çalışıyor. Ollama modelleri hazır, 1.1 dahil beş mevzuat belgesi etkin.
 - [ ] Ata
 
 1. Güncel `main`'i çek:
@@ -81,21 +82,18 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 ## 2. Murat (backend, AI)
 
-- [ ] **M1. 27 Kasım'da `main`'e alınan backend değişikliklerini incele** (`backend/`). Demoda sorulabileceği için davranış
-      değişikliklerini bil ([test raporu §3, §4, §6](TEST_RAPORU.md)).
-      **Bitti sayılır:** inceleme yapıldı, itirazlar konuşuldu, bulunan sorunlar düzeltildi.
-- [ ] **M2. [Teknik raporu](backend/REPORT.md) güncelle; eskidi.** Hâlâ `qwen2.5:7b`, Docker CPU modeli,
-      120 backend testi ve 254 SQL kontrolü yazıyor. Güncel durum: `qwen3.5:4b` bilgisayardaki Ollama'da (GPU),
-      150 backend testi + 9 canlı ODBC, 278 SQL + eşzamanlılık kontrolü, 12 view, yeni uçlar, "Düzeltme iste",
-      fişin yeniden kullanımı ve yük testi sonuçları. Donanım tablosu K3'teki makineyle uyuşmalı.
-      **Bitti sayılır:** rapor güncel, `output/pdf/MURAT_TEKNIK_RAPOR.pdf` yeniden üretildi.
-- [ ] **M3. `output/pdf/DEMO_MEVZUAT.pdf`'i yeniden üret** (masraf politikası metni değişti).
-      Komut [`build_report_pdf.py`](docs/diagram/build_report_pdf.py) başında yazıyor.
-      **Bitti sayılır:** PDF'te yeni fiş cümlesi var.
-- [ ] **M4. Son raporun mimari, backend ve AI bölümleri.**
-      **Bitti sayılır:** bölümler ortak rapora girdi; transaction örnekleri ve ODBC kullanımı anlatılıyor.
-- [ ] **M5. Emre'nin normalizasyon analizini gözden geçir** (E1).
-- [ ] **M6. Menü ve fonksiyon listesinde API tarafının son okuması** (Ata ile, A3).
+- [x] **M1. 27 Kasım backend incelemesi.** Vekâlet geçmişi, aynı çalışanın eşzamanlı izin onayı,
+      karar yorumu ve bildirimi, toplu yüklemede fiş etkinliği düzeltildi. [Doğrulama](backend/REPORT.md#6-ölçümler-ve-doğrulama).
+- [x] **M2. [Teknik raporu](backend/REPORT.md) güncelle.** Güncel model, API davranışları, 12 view,
+      test kanıtları ve yük ölçümü işlendi. [Teknik rapor PDF'i](output/pdf/MURAT_TEKNIK_RAPOR.pdf) yeniden üretildi.
+      Sunum makinesinin bilgileri K3 ve ortak provada kesinleşecek.
+- [x] **M3. Demo mevzuatını yeniden üret.** [Demo PDF'inde](output/pdf/DEMO_MEVZUAT.pdf) masraf
+      politikası 1.1 ve reddedilen veya iptal edilen talebin fişini yeniden kullanma kuralı var.
+- [ ] **M4. Son raporun mimari, backend ve AI bölümleri.** [Teknik rapor §2–5](backend/REPORT.md#2-mimari-ve-odbc-veri-erişimi)
+      ortak rapora aktarılmaya hazır. ODBC ve transaction örnekleri eklendi. Ortak metne aktarım M9'da yapılacak.
+- [ ] **M5. Emre'nin normalizasyon analizini gözden geçir** (E1). [Murat'ın ön incelemesi](backend/REPORT.md#7-ortak-rapora-aktarım) hazır.
+- [ ] **M6. Menü ve fonksiyon listesinde son okuma.** [API tarafı tamamlandı](backend/README.md#menü-ve-api-kapsamı).
+      Ata'nın ekran okuması ve ortak metne aktarım A3'te bekliyor.
 - [ ] **M7. Ara raporun ders sistemine yüklendiğini doğrula** (20 Ekim teslimi; planda hâlâ işaretsiz).
 - [ ] **M8. K1'de ekleme kararı çıkarsa:** `GET /requests` için tarih aralığı parametreleri; gerekirse
       yöneticinin tüm lisans atamalarını okuyacağı uç. Test ekle.
@@ -170,7 +168,8 @@ Kod aramasıyla bulundu; ekranlar tek tek denenmedi. K1'de karar verin.
       Proje planındaki [14 gereksinimi](PROJE_PLANI.md#1-ders-yönergesinden-çıkan-zorunlu-maddeler) de tek tek işaretleyin.
 - [ ] **O3. Yapay zekâ kullanım beyanını güncelle.** [Ara rapor §8](ARA_RAPOR.md#8-yapay-zekâ-kullanım-beyanı)
       yalnız tasarım aşamasını anlatıyor. Sonradan Claude Code test, hata düzeltme, kod ekleme ve belge
-      yazımında, Codex de backend çalışmasında kullanıldı. Üçünüz kendi kullanımınızı doğru yazın.
+      yazımında, Codex de backend çalışmasında kullanıldı. [Murat'ın beyanı](backend/REPORT.md#7-ortak-rapora-aktarım)
+      hazır. Emre ve Ata'nın beyanları ortak rapora eklenirken birleştirilecek.
 - [ ] **O4. Demo provası** (en az iki kez, demo makinesinde; §7).
 - [ ] **O5. Son okuma** (üçünüz de bütün raporu okuyun).
 - [ ] **O6. Teslim öncesi kontrol** (§9).
