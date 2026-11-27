@@ -1,6 +1,6 @@
 # WorkDesk test raporu (26 Kasım 2026)
 
-Kod: `test/bug-duzeltmeleri` dalı (GitHub `main` 3d83a90 üzerine). **Push yapılmadı.** Testler ayrı Docker ortamlarında yürütüldü; mevcut yerel veritabanınıza dokunulmadı.
+Kod: `test/bug-duzeltmeleri` dalı (GitHub `main` 3d83a90 üzerine). Testler ayrı Docker ortamlarında yürütüldü; mevcut yerel veritabanınıza dokunulmadı.
 
 ## 1. Sonuç
 
@@ -94,7 +94,7 @@ Kod: `test/bug-duzeltmeleri` dalı (GitHub `main` 3d83a90 üzerine). **Push yap�
 2. API'yi yeniden kurun: `backend/` içinde `docker compose --profile local-db up --build -d`.
 3. Bilgisayarda Ollama açık olsun. `nomic-embed-text` indirildi; `backend/.env` içindeki Ollama adresi ve model adı güncellendi.
 4. Demo gününde [demo yenileme komutunu](db/README.md#demo-gününden-önce) çalıştırın; mevzuat belgelerini yükleyin (masraf politikası metni güncellendi).
-5. **8000 portu boş olmalı.** Test sırasında `~/pardus-usb/seed` klasörünü sunan bir `http.server` bu portu kullanıyordu; açıkken proje başlamaz.
+5. **8000 portu boş olmalı.** Test sırasında bu portu başka bir program kullanıyordu; port doluyken proje başlamaz.
 6. Arayüz için `frontend` içinde `npm ci` (ekip üyeleri de).
 7. Dalı ekiple inceleyip `main`'e alın. Şema değişikliği, ara rapordaki fiş kısıtından farklıdır; son raporda belirtilmeli.
 8. Teslim 3 Aralık: normalizasyon analizi, rapor bölümleri, ekran görüntüleri ve demo provası hâlâ açık.
