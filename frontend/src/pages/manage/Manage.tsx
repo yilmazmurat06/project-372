@@ -10,6 +10,8 @@ import Projects from "./Projects";
 import Reassign from "./Reassign";
 
 // Yönetim paneli: sekmeler kullanıcının izinlerine göre görünür; her işlem backend'de ayrıca yetki denetiminden geçer.
+// Bağlantılar mutlak yol: React Router 7'de "yonetim/*" içindeki göreli yol, bulunulan sekmenin altına eklenir
+// (/yonetim/calisanlar/projeler) ve "*" yönlendirmesiyle sonsuz döngüye girer.
 export default function Manage() {
   const { can } = useAuth();
   const tabs: [string, string, boolean, JSX.Element][] = [
@@ -26,12 +28,12 @@ export default function Manage() {
   return (
     <Page title="Yönetim paneli">
       <nav className="tabs" aria-label="Yönetim bölümleri">
-        {visible.map(([path, label]) => <NavLink key={path} to={path}>{label}</NavLink>)}
+        {visible.map(([path, label]) => <NavLink key={path} to={`/yonetim/${path}`}>{label}</NavLink>)}
       </nav>
       <Routes>
-        <Route index element={<Navigate to={visible[0][0]} replace />} />
+        <Route index element={<Navigate to={`/yonetim/${visible[0][0]}`} replace />} />
         {visible.map(([path, , , el]) => <Route key={path} path={path} element={el} />)}
-        <Route path="*" element={<Navigate to={visible[0][0]} replace />} />
+        <Route path="*" element={<Navigate to={`/yonetim/${visible[0][0]}`} replace />} />
       </Routes>
     </Page>
   );

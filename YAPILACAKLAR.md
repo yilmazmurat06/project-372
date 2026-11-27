@@ -109,7 +109,7 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 - [ ] **A1. 27 Kasım'da `main`'e alınan arayüz değişikliklerini incele** (`frontend/src`): taslak düzenleme, "Düzeltme iste",
       vekâlet sonlandırma, onay yeniden atama, yeni rapor tabloları, mobil menü.
       **Bitti sayılır:** her ekran kendi bilgisayarında bir kez denendi, `npm run build` başarılı.
-- [ ] **A2. [Frontend kılavuzuna](frontend/README.md) yeni ekranları ekle** (`/talepler/:id/duzenle`,
+- [x] **A2. [Frontend kılavuzuna](frontend/README.md) yeni ekranları ekle** (`/talepler/:id/duzenle`,
       yeniden atama sekmesi, onay süresi ve lisans maliyeti tabloları, Ollama gereksinimi).
 - [ ] **A3. Ara rapordaki menü listesini ([§6](ARA_RAPOR.md)) gerçek ekranlarla karşılaştır** (§5 tablosu
       başlangıç noktası).
@@ -151,7 +151,8 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 ## 5. Ara raporda söz verilip ekranda bulunamayanlar
 
-Kod aramasıyla bulundu; ekranlar tek tek denenmedi. K1'de karar verin.
+28 Kasım'da ekranlarda doğrulandı (A3). Satır satır karşılaştırma ve son rapor için menü tablosu:
+[docs/MENU_KARSILASTIRMA.md](docs/MENU_KARSILASTIRMA.md). K1'de karar verin.
 
 | Eksik | Not | Sahibi |
 |---|---|---|
@@ -159,6 +160,7 @@ Kod aramasıyla bulundu; ekranlar tek tek denenmedi. K1'de karar verin.
 | Yemekhanede alerjen filtresi | Alerjen yalnız yazı olarak gösteriliyor | Ata |
 | Yeni araç talebinde müsaitlik kontrolü | Araç zaten onayda atanıyor; takvim Araçlar ekranında. Rapor metnini düzeltmek yeterli olabilir | Ata |
 | Yöneticinin lisans atamalarını görmesi | Yalnız "Lisanslarım" var | Murat + Ata |
+| Ana sayfada "son bildirimler" listesi | Yalnız okunmamış sayısı var; uç hazır, küçük iş | Ata |
 | Raporlarda izin kullanımı ve yemek puanları | Sorguları [db/queries](db/queries) altında; ekranda yok. Demoda SQL ile gösterileceği raporda yazılmalı | Ata + Emre |
 
 ---

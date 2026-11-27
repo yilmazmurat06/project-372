@@ -311,7 +311,8 @@ const HoldButton: React.FC<HoldButtonProps> = ({
         </span>
       </span>
       <span id={hintId} className="hold-button__sr">
-        Press and hold for {Math.round(holdTime / 100) / 10} seconds to confirm
+        {/* WorkDesk: ekran okuyucu ipucu Türkçe */}
+        Onaylamak için {String(Math.round(holdTime / 100) / 10).replace('.', ',')} saniye basılı tutun
       </span>
     </button>
   );

@@ -148,6 +148,8 @@ fieldset.item { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 
 .chat-compose { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: end; }
 .chat-compose .primary { margin-bottom: 3px; }
 .policy-source p { white-space: pre-wrap; }
+.policy-source p.cited { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: .4rem .6rem; border-radius: 0 6px 6px 0; }
+.scroll-anchor { scroll-margin-top: 1rem; }
 
 /* İzinler, lisanslar, bildirimler, ödemeler, araç takvimi, raporlar */
 .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem; }

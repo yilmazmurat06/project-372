@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { Card, Empty, ErrorBox, Loading, Page } from "../components/ui";
 import { fmtDateTime } from "../format";
 import { errorText, useFetch } from "../hooks";
+import { useToast } from "../toast";
 import type { ChatMessage, ChatSession, PolicyChunk } from "../types";
 
 export default function Assistant() {
@@ -12,6 +13,13 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [policy, setPolicy] = useState<PolicyChunk[] | null>(null);
+  const [cited, setCited] = useState<number | null>(null);
+  const policyRef = useRef<HTMLDivElement>(null);
+  const toast = useToast();
+  // Kaynak metni sohbet panelinin altında açılır; görünür olsun diye oraya kaydırılır ve alıntılanan parça vurgulanır.
+  useEffect(() => {
+    if (policy) policyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [policy]);
   const [asking, setAsking] = useState<string | null>(null); // yanıt beklenirken gösterilen soru
 
   useEffect(() => {
@@ -66,12 +74,14 @@ export default function Assistant() {
     }
   };
 
-  const openSource = async (docId: number) => {
+  const openSource = async (docId: number, chunkNo: number) => {
     setProblem(null);
     try {
       setPolicy(await api.get<PolicyChunk[]>(`/policies/${docId}`));
+      setCited(chunkNo);
     } catch (error) {
       setProblem(errorText(error));
+      toast.error("Kaynak açılamadı", errorText(error));
     }
   };
 
@@ -112,7 +122,7 @@ export default function Assistant() {
                   <div className="sources">
                     <small>Kaynaklar:</small>
                     {row.sources.map((source) => (
-                      <button className="link" key={`${source.doc_id}-${source.chunk_no}`} onClick={() => openSource(source.doc_id)}>
+                      <button className="link" key={`${source.doc_id}-${source.chunk_no}`} onClick={() => openSource(source.doc_id, source.chunk_no)}>
                         {source.title ? `${source.title} v${source.version}` : `Doküman #${source.doc_id}`} · Parça {source.chunk_no}
                       </button>
                     ))}
@@ -147,13 +157,14 @@ export default function Assistant() {
         </Card>
       </div>
 
+      <div ref={policyRef} className="scroll-anchor" />
       {policy && (
         <Card className="policy-source">
           <div className="row spread">
             <h2>{policy[0]?.title} · v{policy[0]?.version}</h2>
             <button className="link" onClick={() => setPolicy(null)}>Kapat</button>
           </div>
-          {policy.map((chunk) => <p key={chunk.chunk_no}>{chunk.content}</p>)}
+          {policy.map((chunk) => <p key={chunk.chunk_no} className={chunk.chunk_no === cited ? "cited" : ""}>{chunk.content}</p>)}
         </Card>
       )}
     </Page>

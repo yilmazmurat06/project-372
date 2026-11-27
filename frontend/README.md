@@ -22,6 +22,14 @@ npm run dev        # http://localhost:5173 (backend CORS yalnızca bu adrese izi
 Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host portuna gider. Değiştirmek için
 `.env.example` dosyasını `.env` olarak kopyalayıp `VITE_API_URL` değerini düzenle.
 
+**BEM Asistan için Ollama:** asistan ve mevzuat araması bilgisayarda çalışan Ollama'ya bağlanır
+(`qwen3.5:4b` + `nomic-embed-text`, ayrıntılar `../backend/README.md`). Ollama kapalıysa diğer ekranlar çalışır,
+yalnızca asistan cevap veremez.
+
+**İsteğe bağlı `/api` yönlendirmesi:** Vite geliştirme sunucusu `/api/*` isteklerini `http://127.0.0.1:8000`'e iletir.
+Tarayıcı başka porta istek atamıyorsa (ör. gömülü tarayıcılar) `.env.local` içine
+`VITE_API_URL=http://localhost:5173/api` yaz. Dosya git'e girmez; normal kullanımda gerekmez.
+
 `npm run build` tip denetimi yapar (`tsc -b`) ve `dist/` üretir. `npm audit` bağımlılık güvenliğini denetler.
 
 ## Ekranlar
@@ -32,7 +40,8 @@ Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host po
 | `/` | Ana sayfa: talep durumları, onay bekleyen, izin bakiyesi, günün menüsü |
 | `/talepler` | Taleplerim (durum/tür filtresi, sayfalama) |
 | `/talepler/yeni` | Yeni talep: izin, masraf (kalemler + fiş), araç, yazılım |
-| `/talepler/:id` | Talep detayı, onay adımları, fiş görüntüleme, gönder/iptal; `?karar=1` ile karar paneli |
+| `/talepler/:id` | Talep detayı, onay adımları, fiş görüntüleme, gönder/iptal; `?karar=1` ile karar paneli (onayla, reddet, düzeltme iste; masrafta TL karşılıkları, izinde kalan bakiye, yazılımda maliyet, araçta boş araçlar). Düzeltme istenen talepte "Düzeltip yeniden başvur" |
+| `/talepler/:id/duzenle` | Taslak talebi düzenleme; kaydet veya onaya gönder |
 | `/onaylar` | Onay kutusu ve son kararlar; yalnızca onay rolü veya bekleyen vekâlet ataması olan kullanıcıların menüsünde gösterilir |
 | `/yemekhane` | Seçilen haftanın öğle/akşam yemek takvimi |
 | `/asistan` | BEM Asistan: sohbetler, menü soruları, kaynaklı mevzuat yanıtları ve kaynak metin görüntüleme |
@@ -41,9 +50,11 @@ Backend adresi varsayılan `http://127.0.0.1:8000`'dir ve Docker API'nin host po
 | `/araclar` | Araç seçimi ve haftalık doluluk takvimi (07:00–21:00) |
 | `/bildirimler` | Bildirim listesi, okundu işaretleme |
 | `/odemeler` | Finans: ödeme bekleyen masraflar ve ödeme kaydı (talep detayında da var) |
-| `/raporlar` | Yönetici/finans/departman başkanı: aylık masraf grafiği ve departman karşılaştırması |
-| `/vekalet` | İsimle vekil arama, tarih aralığı ve talep türüyle vekâlet verme; verilen ve alınan vekâletler |
-| `/yonetim` | Yönetim paneli (sekmeler izne göre görünür): çalışanlar (bilgi, hesap, roller, izin hakları), gerekçeli izin düzeltmesi, projeler ve üyeler, kataloglar (departman, unvan, izin türü, araç, yazılım, onay kuralı, masraf kategorisi, yemekhane, yemek, alerjen, menü), döviz kurları, mevzuat yükleme |
+| `/raporlar` | Yönetici/finans/departman başkanı: aylık masraf grafiği, departman karşılaştırması, onay süreleri (son 12 ay), en yüksek lisans maliyetli projeler |
+| `/vekalet` | İsimle vekil arama, tarih aralığı ve talep türüyle vekâlet verme; verilen ve alınan vekâletler, aktif vekâleti sonlandırma |
+| `/yonetim` | Yönetim paneli (sekmeler izne göre görünür): çalışanlar (bilgi, hesap, roller, izin hakları), gerekçeli izin düzeltmesi, projeler ve üyeler, onay yeniden atama (bekleyen adımı başka çalışana devretme), kataloglar (departman, unvan, izin türü, araç, yazılım, onay kuralı, masraf kategorisi, yemekhane, yemek, alerjen, menü), döviz kurları, mevzuat yükleme |
+
+Dar ekranlarda (≤ 760 px) yan menü, üst çubuktaki menü düğmesiyle açılır.
 
 Yemek takviminde geçmiş ve bugünkü yemekler 1–5 arası puanlanabilir; verilen puan `my_rating` ile geri gelir.
 
