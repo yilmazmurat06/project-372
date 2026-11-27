@@ -6,7 +6,8 @@ BEGIN;
 INSERT INTO leave_balance(employee_id, leave_type_id, year, entitled_days, used_days)
 SELECT 1042, 3, year, 20, 3
 FROM (SELECT DISTINCT EXTRACT(YEAR FROM CURRENT_DATE + delta)::smallint AS year
-      FROM unnest(ARRAY[-1,0,1]) delta) years;
+      FROM unnest(ARRAY[-1,0,1]) delta) years
+ON CONFLICT (employee_id, leave_type_id, year) DO UPDATE SET entitled_days = 20, used_days = 3;
 INSERT INTO request(request_id, requester_id, request_type, title, status) VALUES
     (950001,1042,'LEAVE','yarın','APPROVED'),
     (950002,1042,'LEAVE','bugün','APPROVED'),

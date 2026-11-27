@@ -8,11 +8,11 @@ PostgreSQL 16 + `pgvector` + `btree_gist`. Bu dizin Faz 2 (şema, kısıtlar, ro
 
 | # | Dosya | İçerik |
 |---|-------|--------|
-| 1 | [`schema.sql`](schema.sql) | 41 tablo, PK/FK/UNIQUE/CHECK, ON DELETE kuralları, EXCLUDE kısıtları, 14 indeks |
+| 1 | [`schema.sql`](schema.sql) | 41 tablo, PK/FK/UNIQUE/CHECK, ON DELETE kuralları, EXCLUDE kısıtları, 15 indeks |
 | 2 | [`integrity.sql`](integrity.sql) | Tek tabloyla ifade edilemeyen kurallar: alt tür tamlığı, durum makinesi, onay adımı/vekâlet, ödeme, denetim kaydı değişmezliği, hiyerarşi döngüleri |
 | 3 | [`functions.sql`](functions.sql) | `workdesk_apply_request_effect(...)`: izin bakiyesi (−5 sınırı, iade), araç ataması, lisans açma |
-| 4 | [`views.sql`](views.sql) | 10 view (rapor ve asistan view'ları dahil) |
-| 5 | [`indexes_analytics.sql`](indexes_analytics.sql) | Ölçümde fayda gösteren ek indeks (Q5) |
+| 4 | [`views.sql`](views.sql) | 12 view (rapor ve asistan view'ları dahil) |
+| 5 | [`indexes_analytics.sql`](indexes_analytics.sql) | Ölçümde fayda gösteren ek indeksler (Q5 ve yemek takvimi ortalama puanı) |
 | 6 | [`roles.sql`](roles.sql) | 9 PostgreSQL rolü, hedefli GRANT/REVOKE, nesne sahipliği |
 | – | [`seed_minimal.sql`](seed_minimal.sql) | İsteğe bağlı: küçük demo/test organizasyonu (11 çalışan, kurallar, kataloglar, bugünden itibaren yedi günlük menü) |
 
@@ -29,6 +29,24 @@ değerlerini doğrular.
 **Demo hesapları** (`seed_minimal.sql`): kullanıcı adları `mert.kaya`, `kerem.aydin` (proje lideri), `ayse.demir` (departman başkanı),
 `selin.ozturk` (FINANCE), `can.ozkan` (ADMIN), `zeynep.koc` (HR), `hakan.polat` (CAFETERIA), `deniz.arslan`, `aylin.celik`.
 Ortak **yalnızca yerel geliştirme** parolası `workdesk-demo-2026`. Üretimde seed yüklenmez.
+
+## Mevcut veritabanını güncelleme
+
+26 Kasım 2026 öncesi kurulan bir veritabanında (veri silinmez, yeniden çalıştırmak zararsızdır), `backend/` içinden:
+
+```sh
+cat ../db/upgrade_20261126.sql ../db/integrity.sql ../db/functions.sql ../db/views.sql ../db/indexes_analytics.sql ../db/roles.sql \
+  | docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -q -v ON_ERROR_STOP=1
+```
+
+## Demo gününden önce
+
+Menüler ve döviz kurları verinin yüklendiği güne göre üretilir; birkaç hafta sonra "bugünün menüsü" boş kalır.
+`backend/` içinden (veri silmez):
+
+```sh
+docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -q -v ON_ERROR_STOP=1 < ../db/demo_refresh.sql
+```
 
 ## Testler
 
@@ -78,4 +96,4 @@ adım 11 (indeks etkisi) → `perf/RESULTS.md`.
 - Satır düzeyi güvenlik (RLS) uygulanmadı; kayıt kapsamı backend'dedir (YETKILENDIRME_MODELI §1).
 - Kurumsal tatil/iş günü takvimi yok: `leave_request.day_count` formdan gelir.
 - `approval_delegation` çakışma kısıtı talep türünden bağımsızdır (aynı kişinin tarihleri çakışan iki vekâleti olamaz).
-- View sayısı 10'dur (belgelerdeki "11" ifadesi listeyle uyuşmuyordu; liste esas alındı).
+- View sayısı 12'dir (26 Kasım'da onay süresi ve lisans maliyeti rapor view'ları eklendi).

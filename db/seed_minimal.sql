@@ -75,6 +75,11 @@ INSERT INTO leave_balance (employee_id, leave_type_id, year, entitled_days, used
     (1043, 1, EXTRACT(YEAR FROM CURRENT_DATE)::int, 14, 0),
     (205,  1, EXTRACT(YEAR FROM CURRENT_DATE)::int, 20, 2),
     (233,  1, EXTRACT(YEAR FROM CURRENT_DATE)::int, 14, 12);
+-- Diğer çalışanlar, izin türleri ve gelecek yıl: bakiyesi olmayan izin gönderilemez.
+INSERT INTO leave_balance (employee_id, leave_type_id, year, entitled_days, used_days)
+SELECT e.employee_id, t.leave_type_id, EXTRACT(YEAR FROM CURRENT_DATE)::int + y.delta, t.annual_quota, 0
+FROM employee e CROSS JOIN leave_type t CROSS JOIN (VALUES (0), (1)) AS y(delta)
+ON CONFLICT DO NOTHING;
 INSERT INTO expense_category (category_id, name, max_per_item) VALUES
     (1, 'Yemek', 2500.00), (2, 'Ulaşım', 5000.00), (3, 'Konaklama', 10000.00);
 INSERT INTO currency (currency_code, name, symbol) VALUES

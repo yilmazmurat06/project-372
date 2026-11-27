@@ -73,9 +73,14 @@ export default function Vehicles() {
                   </div>
                   {days.map((day) => {
                     const items = (cal.data ?? []).map((b) => ({ b, s: slice(b, day) })).filter((x) => x.s);
+                    // Görünen saat aralığının tamamen dışında kalan rezervasyonlar da belirtilir.
+                    const hidden = (cal.data ?? []).filter((b) => !slice(b, day) &&
+                      new Date(b.start_at) < new Date(`${addDays(day, 1)}T00:00`) && new Date(b.end_at) > new Date(`${day}T00:00`));
                     return (
                       <div key={day} className={`week-day ${day === today ? "today" : ""}`}>
-                        <div className="week-head">{fmtWeekday(day)}</div>
+                        <div className="week-head" title={hidden.map((b) => `${fmtTime(b.start_at)} – ${fmtTime(b.end_at)}`).join(", ")}>
+                          {fmtWeekday(day)}{hidden.length > 0 && <small className="muted"> · saat dışı dolu</small>}
+                        </div>
                         <div className="week-track">
                           {hours.slice(1, -1).map((h) => <i key={h} style={{ top: `${((h - FROM) / (TO - FROM)) * 100}%` }} />)}
                           {items.map(({ b, s }, i) => (

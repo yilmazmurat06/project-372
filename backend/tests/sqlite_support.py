@@ -44,6 +44,7 @@ class SQLiteSession:
 
     def query(self, sql, params):
         sql = sql.replace(" FOR UPDATE", "").replace("now()", "CURRENT_TIMESTAMP")
+        sql = sql.replace("CURRENT_DATE", "date('now','localtime')")
         sql = sql.replace(" ILIKE ", " LIKE ")  # ASCII case folding for directory test fixtures
         # The SELECTs in this harness don't exercise reporting or vector operators.
         return self.connection.execute(
@@ -82,8 +83,11 @@ class SQLiteDatabase:
     def __init__(self):
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
+        self.connection.create_function("pg_advisory_xact_lock", 2, lambda *_: None)
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.executescript(sqlite_schema())
+        # schema.sql'deki kısmi UNIQUE indeks (CREATE TABLE dışında olduğu için ayrıca kurulur).
+        self.connection.execute("CREATE UNIQUE INDEX uq_receipt_sha256_active ON receipt_file(sha256) WHERE is_active")
         self.session = SQLiteSession(self.connection)
         self.pools_used = []
 

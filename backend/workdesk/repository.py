@@ -17,6 +17,19 @@ def leave_balances(tx, employee_id):
     )
 
 
+def employee_names(tx, ids):
+    ids = sorted({i for i in ids if i})
+    if not ids:
+        return {}
+    rows = tx.all(
+        "SELECT employee_id,first_name,last_name FROM employee WHERE employee_id IN ("
+        + ",".join("?" for _ in ids)
+        + ")",
+        *ids,
+    )
+    return {r["employee_id"]: f"{r['first_name']} {r['last_name']}" for r in rows}
+
+
 def audit(tx, user, entity, key, action, old=None, new=None):
     tx.execute(
         "INSERT INTO audit_log(actor_id,entity_name,entity_id,action,old_value,new_value) "

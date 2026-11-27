@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
 
@@ -200,6 +200,68 @@ def expense_total(tx, request_id, require_receipts=True):
     return sum((Decimal(str(i["amount"])) * Decimal(str(i["rate"])) for i in items), Decimal(0))
 
 
+def decision_context(tx, req, deciding):
+    """Karar için gereken türetilmiş bilgiler. Talebi görebilen herkese tutarlar; izin bakiyesi ve boş araçlar
+    yalnızca talep sahibine ya da o anda karar verebilen kişiye."""
+    kind, key = req["request_type"], req["request_id"]
+    if kind == "EXPENSE":
+        rows = tx.all(
+            "SELECT i.item_no,i.amount,c.max_per_item,CASE WHEN i.currency_code='TRY' THEN 1 ELSE "
+            "(SELECT rate_to_try FROM exchange_rate x WHERE x.currency_code=i.currency_code "
+            "AND x.rate_date<=i.spent_on ORDER BY x.rate_date DESC LIMIT 1) END AS rate "
+            "FROM expense_item i JOIN expense_category c USING(category_id) WHERE i.request_id=? ORDER BY i.item_no",
+            key,
+        )
+        items, total = {}, Decimal(0)
+        for row in rows:
+            amount = None if row["rate"] is None else Decimal(str(row["amount"])) * Decimal(str(row["rate"]))
+            if amount is not None:
+                total += amount
+            limit = row["max_per_item"]
+            items[row["item_no"]] = {
+                "amount_try": None if amount is None else amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                "category_limit": limit,
+                "over_limit": limit is not None and amount is not None and amount > Decimal(str(limit)),
+            }
+        return {"items": items, "total_try": total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)}
+    if kind == "SOFTWARE":
+        row = tx.one(
+            "SELECT p.monthly_cost,s.seat_count,s.duration_months FROM software_request s "
+            "JOIN software_product p USING(product_id) WHERE s.request_id=?",
+            key,
+        )
+        if not row:
+            return {}
+        monthly = Decimal(str(row["monthly_cost"])) * row["seat_count"]
+        return {"monthly_try": monthly, "total_try": monthly * row["duration_months"]}
+    if not deciding:
+        return {}
+    if kind == "LEAVE":
+        leave = tx.one("SELECT leave_type_id,start_date,day_count FROM leave_request WHERE request_id=?", key)
+        balance = leave and tx.one(
+            "SELECT entitled_days,used_days FROM leave_balance WHERE employee_id=? AND leave_type_id=? AND year=?",
+            req["requester_id"],
+            leave["leave_type_id"],
+            leave["start_date"].year,
+        )
+        if not balance:
+            return {}
+        remaining = balance["entitled_days"] - balance["used_days"]
+        # Onaylanmış talepte gün zaten düşülmüştür; "sonrası" yalnızca bekleyen talep için anlamlıdır.
+        after = remaining - leave["day_count"] if req["status"] in {"DRAFT", "PENDING"} else remaining
+        return {"year": leave["start_date"].year, "remaining_days": remaining, "remaining_after": after}
+    if kind == "VEHICLE" and req["status"] == "PENDING":
+        rows = tx.all(
+            "SELECT v.vehicle_id FROM vehicle v WHERE v.status='AVAILABLE' AND NOT EXISTS ("
+            "SELECT 1 FROM vehicle_request o JOIN vehicle_request mine ON mine.request_id=? "
+            "WHERE o.vehicle_id=v.vehicle_id AND o.is_active=TRUE AND o.request_id<>mine.request_id "
+            "AND o.start_at<mine.end_at AND o.end_at>mine.start_at) ORDER BY v.vehicle_id",
+            key,
+        )
+        return {"free_vehicle_ids": [row["vehicle_id"] for row in rows]}
+    return {}
+
+
 def activate_next(tx, req):
     step = tx.one(
         "SELECT * FROM approval_step WHERE request_id=? AND status='WAITING' "
@@ -220,7 +282,47 @@ def activate_next(tx, req):
     )
     for recipient in recipients:
         notify(tx, recipient["employee_id"], req["request_id"], "Onayınızı bekleyen yeni bir talep var.")
+    if step["approver_id"]:
+        for delegate in tx.all(
+            "SELECT delegate_id FROM approval_delegation WHERE delegator_id=? AND delegate_id<>? "
+            "AND CURRENT_DATE BETWEEN start_date AND end_date AND (request_type IS NULL OR request_type=?)",
+            step["approver_id"],
+            req["requester_id"],
+            req["request_type"],
+        ):
+            notify(
+                tx, delegate["delegate_id"], req["request_id"], "Vekil olarak onayınızı bekleyen yeni bir talep var."
+            )
     return True
+
+
+def check_leave(tx, employee_id, request_id):
+    """Son onayda takılacak (bakiye satırı yok) veya günü iki kez düşecek (çakışma) izni gönderimde reddet."""
+    # Aynı çalışanın eşzamanlı iki gönderimi birbirini görmeden çakışma kontrolünü geçmesin.
+    tx.execute("SELECT pg_advisory_xact_lock(1, CAST(? AS integer))", employee_id)
+    leave = needed(
+        tx.one("SELECT leave_type_id,start_date,end_date FROM leave_request WHERE request_id=?", request_id)
+    )
+    if not tx.one(
+        "SELECT 1 AS found FROM leave_balance WHERE employee_id=? AND leave_type_id=? AND year=?",
+        employee_id,
+        leave["leave_type_id"],
+        leave["start_date"].year,
+    ):
+        raise HTTPException(
+            409, f"{leave['start_date'].year} yılı için bu izin türünde bakiyeniz tanımlı değil; İK'ya başvurun."
+        )
+    other = tx.one(
+        "SELECT r.request_id FROM request r JOIN leave_request l USING(request_id) "
+        "WHERE r.requester_id=? AND r.request_id<>? AND r.status IN ('PENDING','APPROVED') "
+        "AND l.start_date<=? AND l.end_date>=? LIMIT 1",
+        employee_id,
+        request_id,
+        leave["end_date"],
+        leave["start_date"],
+    )
+    if other:
+        raise HTTPException(409, f"Bu tarihler #{other['request_id']} numaralı izin talebinizle çakışıyor.")
 
 
 def submit(tx, user, request_id):
@@ -230,6 +332,13 @@ def submit(tx, user, request_id):
     amount = Decimal(0)
     if req["request_type"] == "EXPENSE":
         amount = expense_total(tx, request_id)
+        if amount >= Decimal("10000000000"):  # reimbursement_payment.amount_try NUMERIC(12,2)
+            raise HTTPException(409, "Masrafın TL toplamı ödenebilecek üst sınırı aşıyor; tutarları kontrol edin.")
+    elif req["request_type"] == "LEAVE":
+        check_leave(tx, user.employee_id, request_id)
+    elif req["request_type"] == "VEHICLE":
+        if tx.one("SELECT 1 AS found FROM vehicle_request WHERE request_id=? AND end_at<=now()", request_id):
+            raise HTTPException(409, "Geçmiş bir zaman aralığı için araç istenemez.")
     elif req["request_type"] == "SOFTWARE":
         row = needed(
             tx.one(
@@ -290,6 +399,14 @@ def source_effect(tx, req, user, vehicle_id=None, cancel=False):
     return "APPROVED"
 
 
+DECISION_NOTICE = {
+    "PENDING": "Talebiniz bir onay adımını geçti; sıradaki onay bekleniyor.",
+    "APPROVED": "Talebiniz onaylandı.",
+    "REJECTED": "Talebiniz reddedildi.",
+    "FULFILLED": "Talebiniz onaylandı ve tamamlandı.",
+}
+
+
 def decide(tx, user, request_id, data):
     req = request_row(tx, request_id, True)
     user = load_user(tx, user.employee_id)
@@ -303,18 +420,26 @@ def decide(tx, user, request_id, data):
         raise HTTPException(403, "Bu adımda karar verme yetkiniz yok.")
     if data.vehicle_id is not None and (req["request_type"] != "VEHICLE" or data.decision != "APPROVED"):
         raise HTTPException(422, "Araç seçimi yalnızca araç onayında kullanılabilir.")
+    if data.vehicle_id is not None and tx.one(
+        "SELECT step_no FROM approval_step WHERE request_id=? AND status='WAITING' LIMIT 1", request_id
+    ):
+        raise HTTPException(422, "Araç yalnızca son onay adımında seçilir.")
+    # "Düzeltme iste" kayıtlarda rettir (karar geçmişi korunur); gerekçe ve bildirim düzeltme istendiğini söyler.
+    revise = data.decision == "REVISE"
+    decision = "REJECTED" if revise else data.decision
+    comment = f"Düzeltme istendi: {data.comment}" if revise else data.comment
     tx.execute(
         "UPDATE approval_step SET status=?,decided_by_id=?,delegation_id=?,decided_at=now(),comment=? "
         "WHERE request_id=? AND step_no=?",
-        data.decision,
+        decision,
         user.employee_id,
         delegation,
-        data.comment,
+        comment,
         request_id,
         step["step_no"],
     )
     status = "PENDING"
-    if data.decision == "REJECTED":
+    if decision == "REJECTED":
         status = "REJECTED"
         tx.execute(
             "UPDATE approval_step SET status='SKIPPED' WHERE request_id=? AND status='WAITING'", request_id
@@ -341,7 +466,11 @@ def decide(tx, user, request_id, data):
         "PENDING",
         {"decision": data.decision, "delegation_id": delegation},
     )
-    notify(tx, req["requester_id"], request_id, f"Talep durumu: {status}")
+    notice = f"{comment} — düzeltip yeniden başvurabilirsiniz." if revise else DECISION_NOTICE[status]
+    notify(tx, req["requester_id"], request_id, notice[:500])
+    if delegation:
+        outcome = {"APPROVED": "onay", "REJECTED": "ret", "REVISE": "düzeltme isteği"}[data.decision]
+        notify(tx, step["approver_id"], request_id, f"Vekiliniz adınıza karar verdi: {outcome}.")
     return {"request_id": request_id, "status": status}
 
 
@@ -365,6 +494,19 @@ def cancel(tx, user, request_id, hr_reason=None):
         source_effect(tx, req, user, cancel=True)
     if req["request_type"] == "VEHICLE":
         tx.execute("UPDATE vehicle_request SET is_active=FALSE WHERE request_id=?", request_id)
+    # İptali onay kutusunda bekleyen ve daha önce onaylayan kişiler de öğrenir.
+    steps = tx.all("SELECT * FROM approval_step WHERE request_id=?", request_id)
+    informed = {s["decided_by_id"] for s in steps if s["status"] == "APPROVED"}
+    for step in steps:
+        if step["status"] == "PENDING":
+            if step["approver_id"]:
+                informed.add(step["approver_id"])
+            else:
+                informed.update(
+                    m["employee_id"] for m in role_members(tx, step["approver_role_id"], req["requester_id"])
+                )
+    for person in sorted(informed - {None, req["requester_id"], user.employee_id}):
+        notify(tx, person, request_id, "Onayınızla ilgili bir talep iptal edildi.")
     tx.execute(
         "UPDATE approval_step SET status='SKIPPED' WHERE request_id=? AND status IN ('WAITING','PENDING')",
         request_id,
@@ -388,7 +530,7 @@ def pay(tx, user, request_id, data):
         raise HTTPException(409, "Yalnızca onaylanmış masraf ödenebilir.")
     if tx.one("SELECT payment_id FROM reimbursement_payment WHERE request_id=?", request_id):
         raise HTTPException(409, "Bu masraf zaten ödenmiş.")
-    amount = expense_total(tx, request_id).quantize(Decimal("0.01"))
+    amount = expense_total(tx, request_id).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     payment_id = insert(
         tx,
         "reimbursement_payment",

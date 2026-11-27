@@ -25,6 +25,19 @@ Yeni yerel demo için Python 3.12+ ve çalışan Docker ile tek komut:
 python3 setup_local.py --with-models
 ```
 
+**Model bu bilgisayarda çalışır.** Önce [Ollama](https://ollama.com) kurulu ve açık olmalıdır; API
+konteyneri ona `host.docker.internal:11434` üzerinden bağlanır ve GPU kullanılır. Apple M5 Pro'da
+`qwen3.5:4b` ile mevzuat yanıtı ortalama 2,4 sn sürdü (Docker içindeki CPU modeliyle ~45 sn).
+Modeller: `ollama pull qwen3.5:4b` ve `ollama pull nomic-embed-text`.
+
+Ollama kurulamıyorsa Docker içindeki CPU modeli yedek olarak kullanılabilir: `.env` içinde
+`WORKDESK_OLLAMA_URL=http://ollama:11434` yazın, komutlara `--profile docker-ai` ekleyin ve modelleri
+`docker compose --profile docker-ai exec ollama ollama pull …` ile indirin. Linux'ta bilgisayardaki
+Ollama konteynerden erişilebilir bir adreste dinlemelidir (`OLLAMA_HOST`).
+
+**Eski `.env` dosyası olanlar** `WORKDESK_OLLAMA_URL=http://host.docker.internal:11434` ve
+`WORKDESK_CHAT_MODEL=qwen3.5:4b` satırlarını güncellemelidir.
+
 Bu komut `workdesk-local` Compose projesini kullanır; JWT ve dokuz rol için ayrı
 rastgele parolalar üretir, gizli dosyaları 0600 izinleriyle yazar, PostgreSQL'i
 başlatır, rol parolalarını stdin üzerinden atar ve yalnızca boş DB'ye küçük demo
@@ -56,9 +69,9 @@ Yerel `db` servisiyle sekiz ODBC bağlantısının her biri ayrı sınırlı run
 API için Ollama adresini `http://ollama:11434` olarak verir; host portu açmak gerekmez.
 
 ```sh
+ollama pull qwen3.5:4b
+ollama pull nomic-embed-text
 docker compose --profile local-db up --build -d
-docker compose exec ollama ollama pull qwen2.5:7b
-docker compose exec ollama ollama pull nomic-embed-text
 ```
 
 API, sağlıklı DB ve Ollama servislerini bekler. Modeller ilk çalıştırmada indirilir ve `models`
@@ -118,6 +131,17 @@ macOS'ta `unixodbc` ve `psqlodbc` kurulmalıdır. `.env` Docker ağına göre da
 çalışan süreç için sekiz DSN'de `SERVER=localhost` kullanılmalıdır. Hostta çalışan Ollama için
 `WORKDESK_OLLAMA_URL=http://127.0.0.1:11434` gerekir; Docker Ollama'yı kullanmak yerine önerilen
 yöntem API'yi de Docker'da çalıştırmaktır.
+
+Aynı anda modele giden mevzuat sorusu sayısı `WORKDESK_AI_CONCURRENCY` ile sınırlıdır
+(varsayılan 4). Fazlası beklemeden "asistan yoğun" yanıtı alır; sınır olmadan yaklaşık
+40 eşzamanlı soru bütün API'yi yanıtsız bırakıyordu.
+
+**Mevcut veritabanında** (26 Kasım öncesi kurulum) yemek takvimi indeksini bir kez ekleyin;
+indeks yokken büyük veride `/menus` ve ana sayfa yaklaşık 0,7 sn sürer:
+
+```sh
+docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -v ON_ERROR_STOP=1 < ../db/indexes_analytics.sql
+```
 
 ## API kullanım sırası
 
@@ -232,7 +256,16 @@ yapılır. Masraf/iade gibi politika sözcükleri yemek sözcüğünden önce de
 Kapsam dışı soruya açıklayıcı sabit yanıt verilir; model/vektör araması çağrılmaz.
 Bu yönlendirme semantik bir sınıflandırıcı değildir; dolaylı ifadeler OTHER'a düşebilir.
 
-Raporlama şu anda belgelerde adı tanımlı `v_department_monthly_spend`
+`GET /reports/approval-duration` (talep sahibinin departmanı × tür, son 12 ay) ve
+`GET /reports/license-cost` (projeye göre lisans maliyeti) aynı kapsam kurallarıyla çalışır.
+
+Kararda `{"decision":"REVISE","comment":"…"}` düzeltme ister: talep gerekçesiyle kapanır, sahibi
+yeni talep açar (reddedilen/iptal edilen fiş yeniden yüklenebilir). `DELETE /delegations/{id}`
+vekâleti sonlandırır. `GET /requests/{id}` yanıtındaki `context` karar için TL toplamı, kategori
+limiti, lisans maliyeti, ilgili izin bakiyesi ve boş araçları taşır. Zaman damgaları şirket saat
+dilimi ofsetiyle döner (`WORKDESK_TIMEZONE`, varsayılan Europe/Istanbul).
+
+Aylık harcama raporu `v_department_monthly_spend`
 üzerinden çalışır. DEPT_HEAD yalnızca gerçekten başkanı olduğu departmanı
 görür; alt departmanlar otomatik dahil edilmez. Diğer analitik raporların
 sorgu/view uygulaması Emre'nin kapsamındadır.

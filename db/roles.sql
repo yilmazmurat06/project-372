@@ -109,6 +109,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON expense_item TO workdesk_app;   -- tasla
 GRANT SELECT, INSERT, UPDATE ON receipt_file TO workdesk_app;           -- kalem silinince CASCADE sahip yetkisiyle işler
 GRANT SELECT, INSERT, UPDATE ON approval_step TO workdesk_app;
 GRANT SELECT, INSERT ON approval_delegation TO workdesk_app;
+-- Vekâleti sonlandırma: kullanılmamışsa silinir, kullanılmışsa yalnız bitiş tarihi kısaltılır (geçmiş karar korunur).
+GRANT DELETE ON approval_delegation TO workdesk_app;
+GRANT UPDATE (end_date) ON approval_delegation TO workdesk_app;
 GRANT SELECT, INSERT ON notification TO workdesk_app;
 GRANT UPDATE (is_read) ON notification TO workdesk_app;
 GRANT INSERT ON audit_log TO workdesk_app;                              -- yalnızca INSERT
@@ -193,7 +196,7 @@ GRANT INSERT ON audit_log TO workdesk_management;
 -- ---------------------------------------------------------------------------
 -- 10. workdesk_reporting: yalnızca açıkça izin verilen rapor view'ı
 -- ---------------------------------------------------------------------------
-GRANT SELECT ON v_department_monthly_spend TO workdesk_reporting;
+GRANT SELECT ON v_department_monthly_spend, v_department_approval_duration, v_project_license_cost TO workdesk_reporting;
 
 -- ---------------------------------------------------------------------------
 -- 11. workdesk_chatbot: iki izinli view + dar sohbet kaydı

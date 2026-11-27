@@ -226,3 +226,39 @@ FROM policy_chunk pc
 JOIN policy_document pd ON pd.doc_id = pc.doc_id
 WHERE pd.is_active
   AND (pd.effective_date IS NULL OR pd.effective_date <= CURRENT_DATE);
+
+-- ---------------------------------------------------------------------------
+-- Rapor: onay süreleri (son 12 ay). Talep sahibinin departmanı × talep türü; süre adım sırası geldiği andan karara (Q2).
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_department_approval_duration AS
+SELECT d.dept_id,
+       d.name AS dept_name,
+       r.request_type,
+       count(*) AS decisions,
+       round((extract(epoch FROM avg(s.decided_at - s.activated_at)) / 3600)::numeric, 1) AS avg_hours,
+       round((extract(epoch FROM max(s.decided_at - s.activated_at)) / 3600)::numeric, 1) AS max_hours
+FROM approval_step s
+JOIN request r    ON r.request_id = s.request_id
+JOIN employee e   ON e.employee_id = r.requester_id
+JOIN department d ON d.dept_id = e.dept_id
+WHERE s.status IN ('APPROVED', 'REJECTED')
+  AND s.decided_at >= now() - interval '12 months'
+GROUP BY d.dept_id, d.name, r.request_type;
+
+-- ---------------------------------------------------------------------------
+-- Rapor: projeye göre lisans maliyeti (Q3). Atama anındaki birim fiyat x talep edilen süre; projesiz talepler dışarıda.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_project_license_cost AS
+SELECT p.dept_id,
+       d.name AS dept_name,
+       p.project_id,
+       p.code AS project_code,
+       p.name AS project_name,
+       count(*) AS licenses,
+       round(sum(l.unit_monthly_cost * sr.duration_months), 2) AS total_cost_try
+FROM software_license l
+JOIN software_request sr ON sr.request_id = l.request_id
+JOIN request r           ON r.request_id = sr.request_id
+JOIN project p           ON p.project_id = r.project_id
+JOIN department d        ON d.dept_id = p.dept_id
+GROUP BY p.dept_id, d.name, p.project_id, p.code, p.name;

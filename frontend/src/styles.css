@@ -42,7 +42,9 @@ code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 5
 .side nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .side nav a.active { background: var(--accent-soft); color: var(--accent); }
 .who { margin-top: auto; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; padding: 0 .6rem; }
-.main { padding: 1.6rem 2rem 3rem; max-width: 1180px; width: 100%; }
+/* min-width: 0: geniş tablo/takvim sayfayı değil kendi .scroll kutusunu kaydırsın. */
+.main { padding: 1.6rem 2rem 3rem; max-width: 1180px; width: 100%; min-width: 0; }
+.nav-toggle { display: none; }
 .page-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; gap: 1rem; flex-wrap: wrap; }
 .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; } .spread { justify-content: space-between; }
 
@@ -218,8 +220,9 @@ tr.dim td { color: var(--muted); } tr.selected td { background: var(--accent-sof
 .resource .section-head { margin-top: .4rem; }
 
 @media (max-width: 760px) {
-  .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .side nav { flex-direction: row; flex-wrap: wrap; } .who { margin: 0 0 0 auto; } .main { padding: 1rem; }
+  .shell { grid-template-columns: minmax(0, 1fr); } .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .side nav { flex-direction: row; flex-wrap: wrap; width: 100%; }
+  .nav-toggle { display: inline-block; margin-left: auto; } .side:not(.open) nav, .side:not(.open) .who { display: none; } .who { margin: 0 0 0 auto; } .main { padding: 1rem; }
   .two, .three, .menu-cols { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hbars li { grid-template-columns: 110px 1fr 70px; } .chart-plot, .col-labels { margin-left: 48px; } .col-labels span:nth-child(even) { visibility: hidden; }
   .chat-layout { grid-template-columns: 1fr; } .chat-sessions { margin-bottom: 0; }

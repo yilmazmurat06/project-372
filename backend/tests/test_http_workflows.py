@@ -331,8 +331,8 @@ RESOURCE_PAYLOADS = [
         "VEHICLE",
         {
             "vehicle": {
-                "start_at": "2026-11-01T09:00:00+03:00",
-                "end_at": "2026-11-01T18:00:00+03:00",
+                "start_at": f"{date.today() + timedelta(days=30)}T09:00:00+03:00",
+                "end_at": f"{date.today() + timedelta(days=30)}T18:00:00+03:00",
                 "destination": "Office",
             }
         },
@@ -355,6 +355,10 @@ def test_resource_workflows_against_db_function_contract(system, monkeypatch, ki
         tx.execute("INSERT INTO vehicle(vehicle_id,plate) VALUES(1,'TEST-1')")
         tx.execute(
             "INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES(?,1,'PROJECT_LEAD')", kind
+        )
+        tx.execute(
+            "INSERT INTO leave_balance(employee_id,leave_type_id,year,entitled_days) VALUES(10,1,?,14)",
+            (date.today() + timedelta(days=1)).year,
         )
     response = client.post(
         "/requests", headers=tokens[10], json={"request_type": kind, "title": "Test", **fields}
@@ -445,7 +449,7 @@ def test_policy_upload_cited_chat_and_private_history(system, monkeypatch):
     assert response.json()["sources"][0]["doc_id"] == doc_id
     history = client.get(path, headers=tokens[10]).json()
     assert [row["sender"] for row in history] == ["USER", "ASSISTANT"]
-    assert history[1]["sources"] == [{"doc_id": doc_id, "chunk_no": 1}]
+    assert history[1]["sources"] == [{"doc_id": doc_id, "chunk_no": 1, "title": "Demo İzin", "version": "1.0"}]
     assert "hr" in db.pools_used and "chatbot" in db.pools_used
 
 
@@ -797,7 +801,11 @@ class FakeDatabaseError(Exception):
             "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
         ),
         (
-            ("23505", 'ERROR:  duplicate key value violates unique constraint "receipt_file_sha256_key"'),
+            ("23505", 'ERROR:  duplicate key value violates unique constraint "uq_receipt_sha256_active"\nDETAIL: abc'),
+            "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
+        ),
+        (
+            ("23505", 'ERROR:  duplicate key value violates unique constraint "dish_name_key"'),
             "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
         ),
     ],
@@ -810,7 +818,302 @@ def test_database_rule_messages_reach_the_user_without_leaking_internals(system,
         raise FakeDatabaseError(*args)
 
     monkeypatch.setattr(workflow, "submit", boom)
-    quiet = TestClient(client.app, raise_server_exceptions=False)
-    response = quiet.post("/requests/1/submit", headers=tokens[10])
+    # Default TestClient re-raises anything that escapes the app, which is what used to drop the connection.
+    origin = "http://localhost:5173"
+    response = client.post("/requests/1/submit", headers={**tokens[10], "Origin": origin})
     assert response.status_code == 409
     assert response.json()["detail"] == expected
+    assert response.headers["access-control-allow-origin"] == origin
+
+
+@pytest.mark.parametrize(("state", "status"), [("22021", 422), ("22003", 422), ("08S01", 503)])
+def test_database_data_and_connection_errors_have_distinct_statuses(system, monkeypatch, state, status):
+    client, _, tokens, _ = system
+    from workdesk import workflow
+
+    def boom(*_):
+        raise FakeDatabaseError(state, "ERROR:  secret detail")
+
+    monkeypatch.setattr(workflow, "submit", boom)
+    response = client.post("/requests/1/submit", headers=tokens[10])
+    assert response.status_code == status
+    assert "secret" not in response.text
+
+
+def leave_request_body(start, days=2):
+    return {
+        "request_type": "LEAVE",
+        "title": "Leave",
+        "leave": {
+            "leave_type_id": 1,
+            "start_date": str(start),
+            "end_date": str(start + timedelta(days=days - 1)),
+            "day_count": days,
+        },
+    }
+
+
+def test_leave_submit_requires_balance_row_and_rejects_overlap(system):
+    client, db, tokens, _ = system
+    start = date(date.today().year + 1, 3, 10)
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE)"
+        )
+        tx.execute("INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES('LEAVE',1,'PROJECT_LEAD')")
+
+    def create(first_day):
+        response = client.post("/requests", headers=tokens[10], json=leave_request_body(first_day))
+        return client.post(f"/requests/{response.json()['request_id']}/submit", headers=tokens[10])
+
+    missing = create(start)
+    assert missing.status_code == 409 and "bakiyeniz tanımlı değil" in missing.json()["detail"]
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO leave_balance(employee_id,leave_type_id,year,entitled_days) VALUES(10,1,?,14)",
+            start.year,
+        )
+    assert create(start).status_code == 200
+    overlapping = create(start + timedelta(days=1))
+    assert overlapping.status_code == 409 and "çakışıyor" in overlapping.json()["detail"]
+    assert create(start + timedelta(days=2)).status_code == 200
+
+
+def test_past_vehicle_and_future_expense_are_rejected(system):
+    client, db, tokens, _ = system
+    past = date.today() - timedelta(days=3)
+    request = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={
+            "request_type": "VEHICLE",
+            "title": "Old trip",
+            "vehicle": {
+                "start_at": f"{past}T09:00:00+03:00",
+                "end_at": f"{past}T11:00:00+03:00",
+                "destination": "Office",
+            },
+        },
+    )
+    response = client.post(f"/requests/{request.json()['request_id']}/submit", headers=tokens[10])
+    assert response.status_code == 409 and "Geçmiş" in response.json()["detail"]
+    draft = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    response = client.put(
+        f"/requests/{draft}/items/1",
+        headers=tokens[10],
+        json={
+            "category_id": 1,
+            "spent_on": str(date.today() + timedelta(days=2)),
+            "merchant": "Cafe",
+            "amount": "10.00",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_hr_cannot_take_over_privileged_account_and_admin_cannot_lock_itself_out(system):
+    client, db, tokens, _ = system
+    enable_admin(db)  # employee 40 = ADMIN; employee 30 = FINANCE in the fixture
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(4,'HR')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(10,4)")
+    body = {"username": "taken", "password": "brand-new-password"}
+    for target in (40, 30):
+        assert client.put(f"/manage/employees/{target}/account", headers=tokens[10], json=body).status_code == 403
+    assert client.put("/manage/employees/20/account", headers=tokens[10], json=body).status_code == 200
+    assert client.delete("/manage/employees/40/roles/7", headers=tokens[40]).status_code == 409
+    assert client.get("/me", headers=tokens[40]).json()["roles"] == ["ADMIN"]
+
+
+@pytest.mark.parametrize(
+    "path", ["/requests/99999999999999999999", "/requests?offset=99999999999999999999", "/menus?start=9999-12-31"]
+)
+def test_out_of_range_values_are_client_errors(system, path):
+    client, _, tokens, _ = system
+    assert client.get(path, headers=tokens[10]).status_code == 422
+
+
+def test_nul_character_is_rejected_instead_of_truncated(system):
+    client, _, tokens, _ = system
+    body = {"request_type": "EXPENSE", "title": "a\x00b", "expense": {"business_purpose": "Visit"}}
+    assert client.post("/requests", headers=tokens[10], json=body).status_code == 422
+
+
+def test_detail_and_inbox_show_who_asked_and_who_decides(system):
+    client, _, tokens, _ = system
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{key}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "10.00"},
+    )
+    client.put(
+        f"/requests/{key}/items/1/receipt",
+        headers=tokens[10],
+        files={"file": ("a.png", image_bytes(), "image/png")},
+    )
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    inbox = client.get("/approvals", headers=tokens[20]).json()["items"]
+    assert inbox[0]["requester_name"] == "User10 Test"
+    detail = client.get(f"/requests/{key}", headers=tokens[20]).json()
+    assert detail["requester_name"] == "User10 Test"
+    assert detail["steps"][0]["approver_name"] == "User20 Test"
+    assert detail["steps"][1]["approver_role"] == "FINANCE"
+
+
+def test_missing_notification_and_expense_item_are_not_found(system):
+    client, _, tokens, _ = system
+    assert client.put("/notifications/999/read", headers=tokens[10]).status_code == 404
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    assert client.delete(f"/requests/{key}/items/55", headers=tokens[10]).status_code == 404
+
+
+def test_policy_questions_beyond_the_model_limit_get_a_busy_answer_without_blocking(system):
+    client, _, tokens, settings = system
+    provider = client.app.state.ai
+    provider.embed, provider.generate = Mock(), Mock()
+    for _ in range(settings.ai_concurrency):
+        assert provider.slots.acquire(blocking=False)
+    session_id = client.post("/chat/sessions", headers=tokens[10]).json()["session_id"]
+    response = client.post(
+        f"/chat/sessions/{session_id}/messages", headers=tokens[10], json={"message": "İzin hakkı kaç gün?"}
+    )
+    assert response.status_code == 200 and "yoğun" in response.json()["content"]
+    provider.embed.assert_not_called()
+    provider.generate.assert_not_called()
+
+
+def test_revision_request_rejects_with_reason_and_needs_a_comment(system):
+    client, db, tokens, _ = system
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{key}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "10.00"},
+    )
+    client.put(
+        f"/requests/{key}/items/1/receipt",
+        headers=tokens[10],
+        files={"file": ("a.png", image_bytes(), "image/png")},
+    )
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    path = f"/requests/{key}/decision"
+    assert client.post(path, headers=tokens[20], json={"decision": "REVISE"}).status_code == 422
+    response = client.post(path, headers=tokens[20], json={"decision": "REVISE", "comment": "Tutar hatalı"})
+    assert response.status_code == 200 and response.json()["status"] == "REJECTED", response.text
+    detail = client.get(f"/requests/{key}", headers=tokens[10]).json()
+    assert detail["steps"][0]["comment"] == "Düzeltme istendi: Tutar hatalı"
+    assert "yeniden başvurabilirsiniz" in client.get("/notifications", headers=tokens[10]).json()[0]["message"]
+
+
+def test_delegation_can_be_ended_and_past_delegations_are_rejected(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(2,'PROJECT_LEAD')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(20,2)")
+    today = date.today()
+    past = {"delegate_id": 40, "start_date": str(today - timedelta(days=9)), "end_date": str(today - timedelta(days=1))}
+    assert client.post("/delegations", headers=tokens[20], json=past).status_code == 422
+    current = {"delegate_id": 40, "start_date": str(today), "end_date": str(today + timedelta(days=3))}
+    key = client.post("/delegations", headers=tokens[20], json=current).json()["delegation_id"]
+    assert client.delete(f"/delegations/{key}", headers=tokens[40]).status_code == 404  # only the owner
+    response = client.delete(f"/delegations/{key}", headers=tokens[20])
+    assert response.status_code == 200 and response.json()["result"] == "deleted"
+    assert client.get("/delegations", headers=tokens[20]).json() == []
+
+
+def test_pending_approver_hears_about_cancellation(system):
+    client, _, tokens, _ = system
+    key = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{key}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "10.00"},
+    )
+    client.put(
+        f"/requests/{key}/items/1/receipt",
+        headers=tokens[10],
+        files={"file": ("a.png", image_bytes(), "image/png")},
+    )
+    assert client.post(f"/requests/{key}/submit", headers=tokens[10]).status_code == 200
+    assert client.post(f"/requests/{key}/cancel", headers=tokens[10]).status_code == 200
+    messages = [n["message"] for n in client.get("/notifications", headers=tokens[20]).json()]
+    assert messages[0] == "Onayınızla ilgili bir talep iptal edildi."
+
+
+def test_detail_shows_totals_limits_and_requester_balance_only_to_the_decider(system):
+    client, db, tokens, _ = system
+    with db.transaction() as tx:
+        tx.execute("UPDATE expense_category SET max_per_item=50 WHERE category_id=1")
+        tx.execute(
+            "INSERT INTO leave_type(leave_type_id,name,annual_quota,is_paid) VALUES(1,'Annual',14,TRUE)"
+        )
+        tx.execute("INSERT INTO approval_rule(request_type,step_no,approver_kind) VALUES('LEAVE',1,'PROJECT_LEAD')")
+        tx.execute(
+            "INSERT INTO leave_balance(employee_id,leave_type_id,year,entitled_days,used_days) VALUES(10,1,?,14,9)",
+            date.today().year + 1,
+        )
+    expense_id = client.post(
+        "/requests",
+        headers=tokens[10],
+        json={"request_type": "EXPENSE", "title": "Trip", "expense": {"business_purpose": "Visit"}},
+    ).json()["request_id"]
+    client.put(
+        f"/requests/{expense_id}/items/1",
+        headers=tokens[10],
+        json={"category_id": 1, "spent_on": date.today().isoformat(), "merchant": "Cafe", "amount": "80.00"},
+    )
+    context = client.get(f"/requests/{expense_id}", headers=tokens[10]).json()["context"]
+    assert context["items"]["1"]["over_limit"] is True and float(context["total_try"]) == 80
+    leave_id = client.post(
+        "/requests", headers=tokens[10], json=leave_request_body(date(date.today().year + 1, 3, 10))
+    ).json()["request_id"]
+    assert client.post(f"/requests/{leave_id}/submit", headers=tokens[10]).status_code == 200
+    context = client.get(f"/requests/{leave_id}", headers=tokens[20]).json()["context"]
+    assert (context["remaining_days"], context["remaining_after"]) == (5, 3)
+
+
+@pytest.mark.parametrize(
+    ("path", "view"),
+    [("/reports/approval-duration", "v_department_approval_duration"), ("/reports/license-cost", "v_project_license_cost")],
+)
+def test_new_reports_use_reporting_pool_and_department_scope(system, monkeypatch, path, view):
+    client, db, tokens, _ = system
+    assert client.get(path, headers=tokens[10]).status_code == 403
+    with db.transaction() as tx:
+        tx.execute("INSERT INTO app_role(role_id,code) VALUES(3,'DEPT_HEAD')")
+        tx.execute("INSERT INTO employee_role(employee_id,role_id) VALUES(20,3)")
+        tx.execute("UPDATE department SET head_employee_id=20 WHERE dept_id=1")
+    seen, original = [], db.session.all
+
+    def view_contract(sql, *params):
+        if view in sql:
+            seen.append((sql, params))
+            return []
+        return original(sql, *params)
+
+    monkeypatch.setattr(db.session, "all", view_contract)
+    assert client.get(path, headers=tokens[20]).status_code == 200
+    assert "WHERE dept_id IN (?)" in seen[0][0] and seen[0][1][0] == 1
+    assert client.get(path + "?dept_id=99", headers=tokens[20]).json() == [] and len(seen) == 1
+    assert "reporting" in db.pools_used

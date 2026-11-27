@@ -113,6 +113,20 @@ SELECT pg_temp.expect_error('aynı SHA-256 ikinci kalemde yüklenemez',
 SELECT pg_temp.expect_error('bir kalemin ikinci fişi olamaz',
     $$INSERT INTO receipt_file (request_id, item_no, storage_path, mime_type, size_bytes, sha256)
       VALUES (900002, 1, 'receipts/t3.jpg', 'image/jpeg', 1000, repeat('b', 64))$$, '23505');
+INSERT INTO request (request_id, requester_id, project_id, request_type, title, status)
+    VALUES (900090, 1042, 11, 'EXPENSE', 'iptal edilecek', 'DRAFT');
+INSERT INTO expense_request (request_id, business_purpose) VALUES (900090, 'test');
+INSERT INTO expense_item (request_id, item_no, category_id, spent_on, amount, currency_code)
+    VALUES (900090, 1, 2, CURRENT_DATE - 2, 10, 'TRY');
+INSERT INTO receipt_file (request_id, item_no, storage_path, mime_type, size_bytes, sha256)
+    VALUES (900090, 1, 'receipts/t7.jpg', 'image/jpeg', 1000, repeat('f', 64));
+UPDATE request SET status = 'CANCELLED' WHERE request_id = 900090;
+SELECT pg_temp.expect_value('iptal edilen talebin fişi pasifleşir',
+    $$SELECT count(*)::text FROM receipt_file WHERE request_id = 900090 AND NOT is_active$$, '1');
+SELECT pg_temp.expect_ok('pasif fişin dosyası başka talepte yeniden yüklenebilir',
+    $$INSERT INTO receipt_file (request_id, item_no, storage_path, mime_type, size_bytes, sha256)
+      VALUES (900002, 2, 'receipts/t8.jpg', 'image/jpeg', 1000, repeat('f', 64))$$);
+DELETE FROM receipt_file WHERE request_id = 900002 AND item_no = 2;
 SELECT pg_temp.expect_error('olmayan kaleme fiş bağlanamaz',
     $$INSERT INTO receipt_file (request_id, item_no, storage_path, mime_type, size_bytes, sha256)
       VALUES (900002, 9, 'receipts/t4.jpg', 'image/jpeg', 1000, repeat('c', 64))$$, '23503');

@@ -271,3 +271,20 @@ DROP TRIGGER IF EXISTS trg_department_cycle ON department;
 CREATE TRIGGER trg_department_cycle
     BEFORE INSERT OR UPDATE OF parent_dept_id ON department
     FOR EACH ROW EXECUTE FUNCTION public.trg_department_cycle();
+
+-- ---------------------------------------------------------------------------
+-- 8. Reddedilen veya iptal edilen masrafın fişi serbest kalır (kayıt ve dosya geçmişte korunur).
+--    Araç rezervasyonundaki is_active kalıbıyla aynıdır; ödenmiş/onaylı/bekleyen fiş tekrar kullanılamaz.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.trg_request_release_receipts() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    UPDATE public.receipt_file SET is_active = FALSE WHERE request_id = NEW.request_id AND is_active;
+    RETURN NULL;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_request_release_receipts ON request;
+CREATE TRIGGER trg_request_release_receipts
+    AFTER UPDATE OF status ON request
+    FOR EACH ROW WHEN (NEW.request_type = 'EXPENSE' AND NEW.status IN ('REJECTED', 'CANCELLED'))
+    EXECUTE FUNCTION public.trg_request_release_receipts();

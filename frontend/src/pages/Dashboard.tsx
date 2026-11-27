@@ -25,7 +25,10 @@ export default function Dashboard() {
   if (error || !data) return <ErrorBox message={error ?? "Veri alınamadı."} retry={reload} />;
 
   const waiting = data.pending_approvals.items.length;
-  const year = Math.max(0, ...data.leave_balances.map((b) => b.year));
+  // Gelecek yılın hakkı önceden tanımlanabilir; kart içinde bulunulan yılı gösterir.
+  const thisCalendarYear = new Date().getFullYear();
+  const year = data.leave_balances.some((b) => b.year === thisCalendarYear)
+    ? thisCalendarYear : Math.max(0, ...data.leave_balances.map((b) => b.year));
   const balances = data.leave_balances.filter((b) => b.year === year);
 
   const items = [

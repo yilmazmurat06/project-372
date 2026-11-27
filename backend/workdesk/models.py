@@ -12,6 +12,14 @@ RequestType = Literal["LEAVE", "EXPENSE", "VEHICLE", "SOFTWARE"]
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    @model_validator(mode="before")
+    @classmethod
+    def reject_nul(cls, data):
+        # psqlODBC metni ilk NUL baytında sessizce keser; kayıt kullanıcının yazdığından farklı olur.
+        if isinstance(data, dict) and any(isinstance(v, str) and "\x00" in v for v in data.values()):
+            raise ValueError("Metin geçersiz bir karakter içeriyor.")
+        return data
+
 
 class LeaveCorrection(Input):
     reason: str = Field(min_length=5, max_length=1000)
@@ -66,7 +74,8 @@ class Vehicle(Input):
 
 class Software(Input):
     product_id: ID
-    seat_count: int = Field(gt=0, le=32767)
+    # Lisanslar talep sahibine açılır (koltuk başına bir satır); üst sınır hatalı girişi engeller.
+    seat_count: int = Field(gt=0, le=100)
     duration_months: int = Field(gt=0, le=120)
     justification: str | None = Field(default=None, max_length=10000)
 
@@ -93,9 +102,15 @@ class RequestInput(Input):
 
 
 class Decision(Input):
-    decision: Literal["APPROVED", "REJECTED"]
-    comment: str | None = Field(default=None, max_length=500)
+    decision: Literal["APPROVED", "REJECTED", "REVISE"]
+    comment: str | None = Field(default=None, max_length=480)
     vehicle_id: ID | None = None
+
+    @model_validator(mode="after")
+    def revision_needs_reason(self):
+        if self.decision == "REVISE" and not self.comment:
+            raise ValueError("Düzeltme istemek için neyin düzeltileceğini yazın.")
+        return self
 
 
 class Delegation(Input):

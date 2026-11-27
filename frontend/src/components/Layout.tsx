@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { ROLE_LABEL } from "../format";
@@ -8,6 +9,10 @@ import type { RequestRow } from "../types";
 
 export default function Layout() {
   const { me, logout, canApprove, has, can, displayName } = useAuth();
+  // Dar ekranda menü kapalı başlar; sayfa değişince kapanır.
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(false), [pathname]);
   const pending = useFetch(() => api.get<{ items: RequestRow[] }>("/approvals", { limit: 1 }));
   const links: [string, string][] = [
     ["/", "Ana sayfa"],
@@ -29,8 +34,9 @@ export default function Layout() {
     manage.push(["/yonetim", "Yönetim paneli"]);
   return (
     <div className="shell">
-      <aside className="side">
+      <aside className={open ? "side open" : "side"}>
         <Link to="/" className="brand" aria-label="WorkDesk ana sayfa">WorkDesk</Link>
+        <button type="button" className="nav-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Kapat" : "Menü"}</button>
         <nav>
           {links.map(([to, label]) => (
             <NavLink key={to} to={to} end={to === "/" || to === "/talepler"}>

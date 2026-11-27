@@ -18,7 +18,7 @@ from .config import Settings
 from .db import Database
 from .directory import router as directory_router
 from .models import Chat, Decision, Delegation, ExpenseItem, LeaveCorrection, Payment, Rating, RequestInput
-from .repository import audit, insert, leave_balances, needed, owned_draft
+from .repository import audit, employee_names, insert, leave_balances, needed, owned_draft
 from .security import User, current_user, issue_token, load_user, require, verify_password
 from .storage import MAX_FILE, Storage
 from .throttle import LoginThrottle
@@ -43,6 +43,51 @@ def rule_message(exc):
     return message[:200]
 
 
+GENERIC_CONFLICT = "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."
+# Kullanıcının düzeltebileceği çakışmalar. Metinler sabittir; anahtar değeri (özet, kullanıcı adı) yanıta konmaz.
+CONSTRAINT_MESSAGES = {
+    "uq_receipt_sha256_active": "Bu fiş dosyası daha önce yüklenmiş; aynı fiş iki kez kullanılamaz.",
+    "vehicle_request_vehicle_id_tstzrange_excl": "Seçilen araç bu zaman aralığında başka bir talebe atanmış.",
+    "approval_delegation_delegator_id_daterange_excl": "Bu tarihlerle çakışan bir vekâletiniz zaten var.",
+    "project_member_project_id_employee_id_daterange_excl": "Çalışanın bu projede çakışan bir üyelik dönemi var.",
+    "user_account_username_key": "Bu kullanıcı adı kullanılıyor.",
+    "employee_email_key": "Bu e-posta adresi başka bir çalışanda kayıtlı.",
+    "policy_document_title_version_key": "Bu başlık ve sürümle bir doküman zaten yüklü.",
+}
+
+
+def conflict_message(exc):
+    raw = str(exc.args[1]) if len(exc.args) > 1 else ""
+    for constraint, message in CONSTRAINT_MESSAGES.items():
+        if f'"{constraint}"' in raw:
+            return message
+    return rule_message(exc) or GENERIC_CONFLICT
+
+
+def error_response(exc):
+    """Avoid leaking connection strings, SQL parameters, file paths or hashes."""
+    if type(exc).__module__ == "pyodbc":
+        state = str(exc.args[0]) if exc.args else ""
+        if state.startswith("23") or state in {"40001", "40P01", "P0001"}:
+            return JSONResponse(status_code=409, content={"detail": conflict_message(exc)})
+        if state.startswith("22"):  # data exception: NUL byte, numeric/date overflow
+            return JSONResponse(status_code=422, content={"detail": "Geçersiz veya sınır dışı bir değer gönderildi."})
+        logger.error("Database error: SQLSTATE %s", state)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Veritabanı bağlantısı, izinleri veya gerekli DB nesnesi hazır değil."},
+        )
+    if isinstance(exc, OverflowError):  # 64 bit üstü kimlik/offset, 9999 sonrası tarih
+        return JSONResponse(status_code=422, content={"detail": "Geçersiz veya sınır dışı bir değer gönderildi."})
+    if isinstance(exc, ImportError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "ODBC çalışma zamanı kurulu değil; backend kurulumunu kontrol edin."},
+        )
+    logger.error("Unhandled backend error: %s", type(exc).__name__)
+    return JSONResponse(status_code=500, content={"detail": "İşlem tamamlanamadı."})
+
+
 def create_app(settings=None, database=None, ai_client=None):
     settings = settings or Settings()
     database = database or Database(settings)
@@ -56,39 +101,25 @@ def create_app(settings=None, database=None, ai_client=None):
     app.state.settings, app.state.db = settings, database
     app.state.ai, app.state.storage = ai_client or ai.Ollama(settings), Storage(settings.storage_dir)
     login_throttle = LoginThrottle(settings.login_max_attempts, settings.login_window_seconds)
+    # app.exception_handler(Exception) Starlette'in ServerErrorMiddleware'ine gider: yanıt CORS başlığı almaz (arayüz
+    # mesajı okuyamaz) ve hata yeniden fırlatılır (bağlantı kopar, SQL ayrıntısı loga yazılır). Bu yüzden hatalar
+    # burada yakalanır; CORSMiddleware sonradan eklendiği için bu katmanı sarar.
+    @app.middleware("http")
+    async def handle_errors(request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            return error_response(exc)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Retry-After"],
     )
     app.include_router(admin_router)
     app.include_router(directory_router)
-
-    @app.exception_handler(Exception)
-    async def database_error(request, exc):
-        # Avoid leaking connection strings, SQL parameters, file paths or hashes.
-        if type(exc).__module__ == "pyodbc":
-            state = str(exc.args[0]) if exc.args else ""
-            if state.startswith("23") or state in {"40001", "40P01", "P0001"}:
-                return JSONResponse(
-                    status_code=409,
-                    content={
-                        "detail": rule_message(exc)
-                        or "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı."
-                    },
-                )
-            return JSONResponse(
-                status_code=503,
-                content={"detail": "Veritabanı bağlantısı, izinleri veya gerekli DB nesnesi hazır değil."},
-            )
-        if isinstance(exc, ImportError):
-            return JSONResponse(
-                status_code=503,
-                content={"detail": "ODBC çalışma zamanı kurulu değil; backend kurulumunu kontrol edin."},
-            )
-        logger.error("Unhandled backend error: %s", type(exc).__name__)
-        return JSONResponse(status_code=500, content={"detail": "İşlem tamamlanamadı."})
 
     @app.get("/health/live", tags=["health"])
     def live():
@@ -106,6 +137,8 @@ def create_app(settings=None, database=None, ai_client=None):
                 "request",
                 "approval_step",
                 "v_department_monthly_spend",
+                "v_department_approval_duration",
+                "v_project_license_cost",
                 "v_chatbot_menu",
                 "v_chatbot_policy",
             ):
@@ -130,15 +163,15 @@ def create_app(settings=None, database=None, ai_client=None):
                 "JOIN employee e USING(employee_id) WHERE u.username=? AND e.is_active=TRUE",
                 form.username,
             )
-            if not account or not verify_password(form.password, account["password_hash"]):
-                raise HTTPException(
-                    401, "Kullanıcı adı veya parola hatalı.", headers={"WWW-Authenticate": "Bearer"}
-                )
+        # bcrypt (~0,2 sn) bağlantı tutulurken çalışmamalı: eşzamanlı girişler küçük havuzu tüketip
+        # oturumu açık kullanıcıların isteklerini de bekletiyordu.
+        if not account or not verify_password(form.password, account["password_hash"]):
+            raise HTTPException(401, "Kullanıcı adı veya parola hatalı.", headers={"WWW-Authenticate": "Bearer"})
+        with database.transaction() as tx:
             tx.execute(
                 "UPDATE user_account SET last_login_at=now() WHERE employee_id=?", account["employee_id"]
             )
-            token = issue_token(settings, account["employee_id"])
-        return {"access_token": token, "token_type": "bearer"}
+        return {"access_token": issue_token(settings, account["employee_id"]), "token_type": "bearer"}
 
     @app.get("/me", tags=["auth"])
     def me(user: User = Depends(current_user)):
@@ -217,8 +250,22 @@ def create_app(settings=None, database=None, ai_client=None):
                 f"SELECT * FROM {tables[req['request_type']]} WHERE request_id=?", request_id
             )
             req["steps"] = tx.all(
-                "SELECT * FROM approval_step WHERE request_id=? ORDER BY step_no", request_id
+                "SELECT s.*,a.code AS approver_role FROM approval_step s "
+                "LEFT JOIN app_role a ON a.role_id=s.approver_role_id WHERE s.request_id=? ORDER BY s.step_no",
+                request_id,
             )
+            names = employee_names(
+                tx,
+                [req["requester_id"]]
+                + [step[column] for step in req["steps"] for column in ("approver_id", "decided_by_id")],
+            )
+            req["requester_name"] = names.get(req["requester_id"])
+            req["context"] = workflow.decision_context(
+                tx, req, req["can_decide"] or req["requester_id"] == user.employee_id
+            )
+            for step in req["steps"]:
+                step["approver_name"] = names.get(step["approver_id"])
+                step["decided_by_name"] = names.get(step["decided_by_id"])
             if req["request_type"] == "EXPENSE":
                 req["items"] = tx.all(
                     "SELECT * FROM expense_item WHERE request_id=? ORDER BY item_no", request_id
@@ -238,6 +285,8 @@ def create_app(settings=None, database=None, ai_client=None):
             req = owned_draft(tx, request_id, user)
             if req["request_type"] != "EXPENSE":
                 raise HTTPException(409, "Bu bir masraf talebi değil.")
+            if data.spent_on > tx.one("SELECT CURRENT_DATE AS today")["today"]:
+                raise HTTPException(422, "Harcama tarihi bugünden ileri olamaz.")
             fields = data.model_dump()
             tx.execute(
                 "INSERT INTO expense_item(request_id,item_no,"
@@ -261,7 +310,8 @@ def create_app(settings=None, database=None, ai_client=None):
             file = tx.one(
                 "SELECT storage_path FROM receipt_file WHERE request_id=? AND item_no=?", request_id, item_no
             )
-            tx.execute("DELETE FROM expense_item WHERE request_id=? AND item_no=?", request_id, item_no)
+            if not tx.execute("DELETE FROM expense_item WHERE request_id=? AND item_no=?", request_id, item_no):
+                raise HTTPException(404, "Masraf kalemi bulunamadı.")
             audit(tx, user, "expense_item", f"{request_id}/{item_no}", "DELETE")
         if file:
             app.state.storage.remove(file["storage_path"])
@@ -391,8 +441,12 @@ def create_app(settings=None, database=None, ai_client=None):
                 user.employee_id,
                 limit,
             )
+            items = [r for r in candidates if workflow.step_authority(tx, user, r, r)[0]]
+            names = employee_names(tx, [r["requester_id"] for r in items])
+            for item in items:
+                item["requester_name"] = names.get(item["requester_id"])
             return {
-                "items": [r for r in candidates if workflow.step_authority(tx, user, r, r)[0]],
+                "items": items,
                 "next_after": candidates[-1]["request_id"] if len(candidates) == limit else None,
             }
 
@@ -458,6 +512,8 @@ def create_app(settings=None, database=None, ai_client=None):
             require(user, "delegation.manage")
             if data.delegate_id == user.employee_id or not workflow.active(tx, data.delegate_id):
                 raise HTTPException(422, "Kendiniz dışında aktif bir çalışan seçin.")
+            if data.end_date < tx.one("SELECT CURRENT_DATE AS today")["today"]:
+                raise HTTPException(422, "Tamamen geçmişte kalan bir vekâlet verilemez.")
             key = insert(
                 tx,
                 "approval_delegation",
@@ -466,6 +522,37 @@ def create_app(settings=None, database=None, ai_client=None):
             )
             audit(tx, user, "approval_delegation", key, "INSERT", new=data.model_dump())
             return {"delegation_id": key}
+
+    @app.delete("/delegations/{delegation_id}", tags=["delegations"])
+    def end_delegation(delegation_id: int, user: User = Depends(current_user)):
+        with database.transaction() as tx:
+            user = load_user(tx, user.employee_id)
+            row = needed(
+                tx.one(
+                    "SELECT start_date,end_date,CURRENT_DATE AS today FROM approval_delegation "
+                    "WHERE delegation_id=? AND delegator_id=? FOR UPDATE",
+                    delegation_id,
+                    user.employee_id,
+                ),
+                "Vekâlet bulunamadı.",
+            )
+            if row["end_date"] < row["today"]:
+                raise HTTPException(409, "Bu vekâlet zaten sona ermiş.")
+            if not tx.one("SELECT 1 AS found FROM approval_step WHERE delegation_id=? LIMIT 1", delegation_id):
+                tx.execute("DELETE FROM approval_delegation WHERE delegation_id=?", delegation_id)
+                result = "deleted"
+            elif row["start_date"] < row["today"]:
+                # Bu vekâletle karar verilmiş: kayıt silinmez, dünden itibaren geçersiz olur.
+                tx.execute(
+                    "UPDATE approval_delegation SET end_date=? WHERE delegation_id=?",
+                    row["today"] - timedelta(days=1),
+                    delegation_id,
+                )
+                result = "ended"
+            else:
+                raise HTTPException(409, "Vekâlet bugün kullanıldığı için yarından itibaren sonlandırılabilir.")
+            audit(tx, user, "approval_delegation", delegation_id, "DELETE" if result == "deleted" else "UPDATE")
+        return {"delegation_id": delegation_id, "result": result}
 
     @app.get("/delegations", tags=["delegations"])
     def delegations(user: User = Depends(current_user)):
@@ -555,6 +642,9 @@ def create_app(settings=None, database=None, ai_client=None):
     def rate_meal(menu_id: int, dish_id: int, data: Rating, user: User = Depends(current_user)):
         with database.transaction() as tx:
             user = load_user(tx, user.employee_id)
+            menu = tx.one("SELECT menu_date FROM daily_menu WHERE menu_id=?", menu_id)
+            if menu and menu["menu_date"] > tx.one("SELECT CURRENT_DATE AS today")["today"]:
+                raise HTTPException(409, "Henüz sunulmamış bir yemek puanlanamaz.")
             tx.execute(
                 "INSERT INTO meal_rating(employee_id,menu_id,dish_id,rating,comment) VALUES(?,?,?,?,?) "
                 "ON CONFLICT(employee_id,menu_id,dish_id) DO UPDATE SET rating=excluded.rating,"
@@ -597,13 +687,8 @@ def create_app(settings=None, database=None, ai_client=None):
             )
             return needed(row)
 
-    @app.get("/reports/department-spend", tags=["reports"])
-    def report(
-        user: User = Depends(current_user),
-        dept_id: int | None = None,
-        limit: int = Query(100, ge=1, le=200),
-        offset: int = Query(0, ge=0),
-    ):
+    def scoped_report(user, view, order, dept_id, limit, offset):
+        """Rapor view'ı; DEPT_HEAD yalnız başkanı olduğu departmanları görür. view/order sunucu sabitidir."""
         if not any(user.can(p) for p in ("report.all", "report.finance", "report.department")):
             raise HTTPException(403, "Rapor yetkisi gerekli.")
         allowed = None
@@ -611,9 +696,7 @@ def create_app(settings=None, database=None, ai_client=None):
             with database.transaction() as tx:
                 allowed = [
                     r["dept_id"]
-                    for r in tx.all(
-                        "SELECT dept_id FROM department WHERE head_employee_id=?", user.employee_id
-                    )
+                    for r in tx.all("SELECT dept_id FROM department WHERE head_employee_id=?", user.employee_id)
                 ]
             if dept_id is not None:
                 allowed = [dept_id] if dept_id in allowed else []
@@ -624,13 +707,37 @@ def create_app(settings=None, database=None, ai_client=None):
         clause = " WHERE dept_id IN (" + ",".join("?" for _ in allowed) + ")" if allowed else ""
         with database.transaction("reporting") as tx:
             return tx.all(
-                "SELECT * FROM v_department_monthly_spend"
-                + clause
-                + " ORDER BY dept_id,month DESC LIMIT ? OFFSET ?",
-                *(allowed or []),
-                limit,
-                offset,
+                f"SELECT * FROM {view}{clause} ORDER BY {order} LIMIT ? OFFSET ?", *(allowed or []), limit, offset
             )
+
+    @app.get("/reports/department-spend", tags=["reports"])
+    def report(
+        user: User = Depends(current_user),
+        dept_id: int | None = None,
+        limit: int = Query(100, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        return scoped_report(user, "v_department_monthly_spend", "dept_id,month DESC", dept_id, limit, offset)
+
+    @app.get("/reports/approval-duration", tags=["reports"])
+    def approval_duration(
+        user: User = Depends(current_user),
+        dept_id: int | None = None,
+        limit: int = Query(200, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        return scoped_report(user, "v_department_approval_duration", "dept_id,request_type", dept_id, limit, offset)
+
+    @app.get("/reports/license-cost", tags=["reports"])
+    def license_cost(
+        user: User = Depends(current_user),
+        dept_id: int | None = None,
+        limit: int = Query(100, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        return scoped_report(
+            user, "v_project_license_cost", "total_cost_try DESC,project_id", dept_id, limit, offset
+        )
 
     @app.post("/policies", tags=["assistant"])
     def policy_upload(
@@ -709,7 +816,24 @@ def create_app(settings=None, database=None, ai_client=None):
                 row["sources"] = tx.all(
                     "SELECT doc_id,chunk_no FROM chat_message_source WHERE message_id=?", row["message_id"]
                 )
-            return rows
+        # Başlık/sürüm asistanın okuyabildiği view'dan; yürürlükten kalkan dokümanda yalnız numara kalır.
+        doc_ids = sorted({source["doc_id"] for row in rows for source in row["sources"]})
+        if doc_ids:
+            with database.transaction("chatbot") as tx:
+                titles = {
+                    d["doc_id"]: d
+                    for d in tx.all(
+                        "SELECT DISTINCT doc_id,title,version FROM v_chatbot_policy WHERE doc_id IN ("
+                        + ",".join("?" for _ in doc_ids)
+                        + ")",
+                        *doc_ids,
+                    )
+                }
+            for row in rows:
+                for source in row["sources"]:
+                    if source["doc_id"] in titles:
+                        source.update({k: titles[source["doc_id"]][k] for k in ("title", "version")})
+        return rows
 
     @app.post("/chat/sessions/{session_id}/messages", tags=["assistant"])
     def send_message(session_id: int, data: Chat, user: User = Depends(current_user)):

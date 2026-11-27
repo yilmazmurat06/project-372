@@ -22,6 +22,7 @@ export interface RequestRow {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  requester_name?: string | null; // detay ve onay kutusu yanıtlarında dolu
 }
 
 export interface Step {
@@ -33,6 +34,9 @@ export interface Step {
   delegation_id: number | null;
   decided_at: string | null;
   comment: string | null;
+  approver_name?: string | null;
+  approver_role?: string | null;
+  decided_by_name?: string | null;
 }
 
 export interface ExpenseItem {
@@ -51,6 +55,15 @@ export interface RequestDetail extends RequestRow {
   steps: Step[];
   items?: ExpenseItem[];
   receipts?: { file_id: number; item_no: number; mime_type: string; size_bytes: number }[];
+  context?: {
+    items?: Record<string, { amount_try: number | string | null; category_limit: number | string | null; over_limit: boolean }>;
+    total_try?: number | string;
+    monthly_try?: number | string;
+    year?: number;
+    remaining_days?: number;
+    remaining_after?: number;
+    free_vehicle_ids?: number[];
+  };
 }
 
 export interface Balance {
@@ -154,6 +167,9 @@ export interface SpendRow {
   missing_rate_items: number;
   total_try: number | string | null;
 }
+
+export interface ApprovalDurationRow { dept_id: number; dept_name: string; request_type: RequestType; decisions: number; avg_hours: number | string; max_hours: number | string }
+export interface LicenseCostRow { dept_id: number; dept_name: string; project_id: number; project_code: string; project_name: string; licenses: number; total_cost_try: number | string }
 
 export interface Booking { start_at: string; end_at: string }
 

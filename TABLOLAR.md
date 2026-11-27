@@ -310,11 +310,13 @@ Ek olarak: **10 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 ## 5. Fiş Dosyaları ve BEM Asistan (6 tablo)
 
 ### 5.1 `receipt_file`
-| file_id (PK) | request_id, item_no (FK, UQ) | storage_path | mime_type | size_bytes | sha256 (UQ) | uploaded_at |
-|---|---|---|---|---|---|---|
-| 80001 | 500002, 1 | receipts/2026/10/80001.jpg | image/jpeg | 412330 | 9f2c…e1 | 2026-10-14 09:29 |
-| 80002 | 500002, 2 | receipts/2026/10/80002.png | image/png | 198004 | 47ab…0c | 2026-10-14 09:29 |
-| 80003 | 500002, 3 | receipts/2026/10/80003.jpg | image/jpeg | 356120 | c1d9…7f | 2026-10-14 09:30 |
+| file_id (PK) | request_id, item_no (FK, UQ) | storage_path | mime_type | size_bytes | sha256 (aktifte UQ) | is_active | uploaded_at |
+|---|---|---|---|---|---|---|---|
+| 80001 | 500002, 1 | receipts/2026/10/80001.jpg | image/jpeg | 412330 | 9f2c…e1 | TRUE | 2026-10-14 09:29 |
+| 80002 | 500002, 2 | receipts/2026/10/80002.png | image/png | 198004 | 47ab…0c | TRUE | 2026-10-14 09:29 |
+| 80003 | 500002, 3 | receipts/2026/10/80003.jpg | image/jpeg | 356120 | c1d9…7f | TRUE | 2026-10-14 09:30 |
+
+`sha256` yalnız `is_active` kayıtlarda tekildir (kısmi UNIQUE indeks). Talep reddedilince veya iptal edilince tetikleyici `is_active = FALSE` yapar; çalışan aynı fişle yeniden başvurabilir, onaylı/ödenmiş/bekleyen fiş ikinci kez kullanılamaz.
 
 ### 5.2 `policy_document`
 | doc_id (PK) | title | category | version | effective_date | storage_path | uploaded_by (FK) | is_active |

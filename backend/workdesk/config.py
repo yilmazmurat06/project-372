@@ -27,11 +27,16 @@ class Settings(BaseSettings):
     pool_size: int = Field(default=5, ge=1, le=30)
     pool_timeout: float = Field(default=10, gt=0)
     storage_dir: Path = Path("storage")
+    # Şirket saat dilimi: CURRENT_DATE (izin, vekâlet, menü) ve API zaman damgaları buna göredir.
+    timezone: str = "Europe/Istanbul"
     cors_origins: list[str] = ["http://localhost:5173"]
     ollama_url: str = "http://127.0.0.1:11434"
-    chat_model: str = "qwen2.5:7b"
+    chat_model: str = "qwen3.5:4b"
     embedding_model: str = "nomic-embed-text"
     ai_timeout: float = Field(default=90, gt=0)
+    # Aynı anda modele giden mevzuat sorusu sayısı. Her bekleyen soru bir istek iş parçacığını tutar; sınırsız
+    # bırakılınca yaklaşık 40 soru bütün API'yi yanıtsız bırakıyordu.
+    ai_concurrency: int = Field(default=4, ge=1, le=30)
 
     def secret(self) -> str:
         secret = self.jwt_secret.get_secret_value()

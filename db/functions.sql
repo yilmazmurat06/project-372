@@ -140,6 +140,13 @@ BEGIN
             RAISE EXCEPTION 'izin bakiye satırı yok (employee=%, tür=%, yıl=%)',
                 v_req.requester_id, v_leave.leave_type_id, v_year;
         END IF;
+        -- Backend çakışmayı gönderimde reddeder; veritabanı aynı günün iki kez düşülmesine burada da izin vermez.
+        IF EXISTS (SELECT 1 FROM public.request o JOIN public.leave_request ol ON ol.request_id = o.request_id
+                   WHERE o.requester_id = v_req.requester_id AND o.request_id <> p_request_id
+                     AND o.status = 'APPROVED' AND ol.balance_applied
+                     AND ol.start_date <= v_leave.end_date AND ol.end_date >= v_leave.start_date) THEN
+            RAISE EXCEPTION 'bu tarihlerde onaylanmış başka bir izin var';
+        END IF;
         IF v_bal.entitled_days - (v_bal.used_days + v_leave.day_count) < -5 THEN
             RAISE EXCEPTION 'kalan bakiye -5 günün altına inemez (hak=%, kullanılan=%, talep=%)',
                 v_bal.entitled_days, v_bal.used_days, v_leave.day_count

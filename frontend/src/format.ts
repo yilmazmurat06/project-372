@@ -38,7 +38,7 @@ export const fmtDate = (v: string | null | undefined) => (v ? date.format(new Da
 export const fmtDateTime = (v: string | null | undefined) => (v ? dateTime.format(new Date(v)) : "—");
 export const fmtMoney = (v: number | string, currency = "TRY") =>
   new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(Number(v));
-export const fmtBytes = (n: number) => (n < 1024 * 1024 ? (n / 1024).toFixed(0) + " KiB" : (n / 1024 / 1024).toFixed(1) + " MiB");
+export const fmtBytes = (n: number) => (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KiB" : (n / 1024 / 1024).toFixed(1) + " MiB");
 
 // Takvim günü farkı (iki uç gün dahil); API day_count bundan büyük olamaz.
 export function inclusiveDays(start: string, end: string): number {

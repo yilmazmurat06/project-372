@@ -7,6 +7,7 @@ import Employees from "./Employees";
 import LeaveCorrection from "./LeaveCorrection";
 import Policies from "./Policies";
 import Projects from "./Projects";
+import Reassign from "./Reassign";
 
 // Yönetim paneli: sekmeler kullanıcının izinlerine göre görünür; her işlem backend'de ayrıca yetki denetiminden geçer.
 export default function Manage() {
@@ -15,6 +16,7 @@ export default function Manage() {
     ["calisanlar", "Çalışanlar", can("employee.manage") || can("role.assign"), <Employees />],
     ["izin-duzeltme", "İzin düzeltmesi", can("leave.manage"), <LeaveCorrection />],
     ["projeler", "Projeler", can("organization.manage"), <Projects />],
+    ["yeniden-atama", "Onay yeniden atama", can("organization.manage"), <Reassign />],
     ["kataloglar", "Kataloglar", ["organization.manage", "leave.manage", "asset.manage", "config.manage", "cafeteria.manage"].some(can), <Catalogs />],
     ["doviz", "Döviz kurları", can("config.manage"), <Currencies />],
     ["mevzuat", "Mevzuat", can("policy.upload"), <Policies />],

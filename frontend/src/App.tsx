@@ -42,6 +42,7 @@ export default function App() {
             <Route path="talepler" element={<Requests />} />
             <Route path="talepler/yeni" element={<NewRequest />} />
             <Route path="talepler/:id" element={<RequestDetail />} />
+            <Route path="talepler/:id/duzenle" element={<NewRequest key="duzenle" />} />
             <Route path="onaylar" element={<Approvals />} />
             <Route path="yemekhane" element={<Cafeteria />} />
             <Route path="asistan" element={<Assistant />} />
