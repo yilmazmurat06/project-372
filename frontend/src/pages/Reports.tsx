@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { api } from "../api";
 import CountUp from "../components/bits/CountUp";
 import { Card, Empty, ErrorBox, Loading, Page } from "../components/ui";
-import { TYPE_LABEL, fmtCompactTry, fmtMonth, fmtMoney } from "../format";
+import { TYPE_LABEL, fmtCompactTry, fmtInt, fmtMonth, fmtMoney } from "../format";
 import { useFetch } from "../hooks";
 import type { ApprovalDurationRow, LicenseCostRow, SpendRow } from "../types";
 
@@ -39,7 +39,7 @@ function ApprovalDurations({ dept }: { dept: number | "all" }) {
       {error ? <ErrorBox message={error} retry={reload} /> : !data ? <Loading /> : byType.length === 0 ? <Empty>Karar kaydı yok.</Empty> : (
         <div className="scroll"><table>
           <thead><tr><th>Talep türü</th><th className="num">Karar</th><th className="num">Ortalama bekleme</th><th className="num">En uzun</th></tr></thead>
-          <tbody>{byType.map((r) => <tr key={r.type}><td>{TYPE_LABEL[r.type]}</td><td className="num">{r.decisions}</td><td className="num">{fmt(r.avg)}</td><td className="num">{fmt(r.max)}</td></tr>)}</tbody>
+          <tbody>{byType.map((r) => <tr key={r.type}><td>{TYPE_LABEL[r.type]}</td><td className="num">{fmtInt(r.decisions)}</td><td className="num">{fmt(r.avg)}</td><td className="num">{fmt(r.max)}</td></tr>)}</tbody>
         </table></div>
       )}
     </Card>
@@ -55,7 +55,7 @@ function LicenseCosts({ dept }: { dept: number | "all" }) {
       {error ? <ErrorBox message={error} retry={reload} /> : !data ? <Loading /> : rows.length === 0 ? <Empty>Projeye bağlı lisans yok.</Empty> : (
         <div className="scroll"><table>
           <thead><tr><th>Proje</th><th>Departman</th><th className="num">Lisans</th><th className="num">Toplam maliyet</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.project_id}><td><b>{r.project_code}</b> {r.project_name}</td><td>{r.dept_name}</td><td className="num">{r.licenses}</td><td className="num">{fmtMoney(r.total_cost_try)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.project_id}><td><b>{r.project_code}</b> {r.project_name}</td><td>{r.dept_name}</td><td className="num">{fmtInt(r.licenses)}</td><td className="num">{fmtMoney(r.total_cost_try)}</td></tr>)}</tbody>
         </table></div>
       )}
     </Card>
@@ -169,7 +169,7 @@ export default function Reports() {
             <summary>Tablo görünümü</summary>
             <div className="scroll"><table>
               <thead><tr><th>Ay</th><th className="num">Talep</th><th className="num">Toplam</th></tr></thead>
-              <tbody>{[...byMonth].reverse().map((m) => <tr key={m.month}><td>{fmtMonth(m.month)}</td><td className="num">{m.requests}</td><td className="num">{fmtMoney(m.total)}</td></tr>)}</tbody>
+              <tbody>{[...byMonth].reverse().map((m) => <tr key={m.month}><td>{fmtMonth(m.month)}</td><td className="num">{fmtInt(m.requests)}</td><td className="num">{fmtMoney(m.total)}</td></tr>)}</tbody>
             </table></div>
           </details>
         </>
