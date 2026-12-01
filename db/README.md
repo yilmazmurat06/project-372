@@ -81,7 +81,7 @@ adım 11 (indeks etkisi) → `perf/RESULTS.md`.
   800k bildirim, 967k denetim kaydı). Dağılımlar: [`perf/DISTRIBUTIONS.md`](perf/DISTRIBUTIONS.md). Ata'nın `data-gen/` çalışması için referanstır.
 - [`perf/run_explain.sh`](perf/run_explain.sh) → [`perf/RESULTS.md`](perf/RESULTS.md) — her indeks ve her sorgu için indeksli/indekssiz `EXPLAIN (ANALYZE, BUFFERS)`.
 - [`indexes_analytics.sql`](indexes_analytics.sql) — ölçümde fayda sağlayan ek indeks; yorum: [`perf/ANALYSIS.md`](perf/ANALYSIS.md).
-- [`checks.sql`](checks.sql) — toplu yükleme sonrası 18 tutarlılık kuralı (salt okunur); 0 ihlal beklenir.
+- [`checks.sql`](checks.sql) — toplu yükleme sonrası 19 tutarlılık kuralı (salt okunur). Fiş etkinliği dahil tüm kurallarda 0 ihlal beklenir.
 
 ## Toplu yükleme (data-gen) notları
 

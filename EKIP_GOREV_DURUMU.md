@@ -9,6 +9,13 @@ görüntüleri ve demo provası hâlâ açıktır.
 
 ## Murat Yılmaz
 
+**27 Kasım güncellemesi.** Backend incelemesi ve düzeltmeleri tamamlandı. Teknik rapor, demo mevzuatı ve
+API menü listesi güncellendi. Ortak rapora aktarılacak mimari, backend ve AI bölümleri hazır.
+Kalan ortak girdiler ve ders sistemi teyidi [güncel listede](YAPILACAKLAR.md#2-murat-backend-ai).
+[Teknik rapor ve doğrulama](backend/REPORT.md) · [API menü kapsamı](backend/README.md#menü-ve-api-kapsamı)
+
+### 18 Kasım kaydı
+
 Ata'nın 17 Kasım tarihli beş backend isteği bu dalda tamamlandı. Vekâlet ve yönetim ekranlarında kullanılacak okuma uçları hazır. Profil, talep formu ve yemekhane için gereken alanlar da döndürülüyor. İK ve ADMIN erişimleri ayrı servis rolleriyle gerçek PostgreSQL üzerinde sınandı. Eski bir yerel veritabanını kullanan ekip üyesi kılavuzdaki `roles.sql` adımını bir kez uygulamalı. [API sözleşmesi ve kurulum](backend/README.md) · [İnceleme maddeleri 11–15](REVIEW_BACKEND.md#frontendden-istekler-ata-17-kasım-2026)
 
 Mimari, backend, AI, transaction örnekleri ve ölçülen demo ortamı son rapora aktarılmaya hazır. 120 yerel test ve 9 canlı ODBC testi geçti. Ayrıca 47 canlı HTTP kontrolü, 254 SQL kontrolü, 10 eşzamanlılık kontrolü ve frontend üretim derlemesi başarılı oldu. [Teknik rapor](backend/REPORT.md) · [Canlı akışlar](backend/tests/live_e2e.py)

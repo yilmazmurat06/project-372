@@ -62,19 +62,18 @@ def resolve_person(tx, req, kind, previous=()):
     return None
 
 
-def delegation_for(tx, person, actor, request_type):
-    row = tx.one(
+def delegation_for(tx, person, actor, request_type, *, lock=False):
+    query = (
         "SELECT delegation_id FROM approval_delegation "
         "WHERE delegator_id=? AND delegate_id=? AND CURRENT_DATE BETWEEN start_date AND end_date "
-        "AND (request_type IS NULL OR request_type=?)",
-        person,
-        actor,
-        request_type,
+        "AND (request_type IS NULL OR request_type=?)"
     )
+    # Hold the delegation until the decision commits so ending it sees the recorded decision.
+    row = tx.one(query + (" FOR SHARE" if lock else ""), person, actor, request_type)
     return row["delegation_id"] if row else None
 
 
-def step_authority(tx, user, req, step):
+def step_authority(tx, user, req, step, *, lock_delegation=False):
     """Return (authorized, delegation id); role delegation never grants role membership."""
     if req["requester_id"] == user.employee_id:
         return False, None
@@ -104,7 +103,7 @@ def step_authority(tx, user, req, step):
         return False, None  # Organization changed: explicit reassignment is required.
     if person == user.employee_id:
         return True, None
-    delegation = delegation_for(tx, person, user.employee_id, req["request_type"])
+    delegation = delegation_for(tx, person, user.employee_id, req["request_type"], lock=lock_delegation)
     return delegation is not None, delegation
 
 
@@ -415,7 +414,7 @@ def decide(tx, user, request_id, data):
     step = needed(
         tx.one("SELECT * FROM approval_step WHERE request_id=? AND status='PENDING' FOR UPDATE", request_id)
     )
-    permitted, delegation = step_authority(tx, user, req, step)
+    permitted, delegation = step_authority(tx, user, req, step, lock_delegation=True)
     if not permitted:
         raise HTTPException(403, "Bu adımda karar verme yetkiniz yok.")
     if data.vehicle_id is not None and (req["request_type"] != "VEHICLE" or data.decision != "APPROVED"):
@@ -466,8 +465,13 @@ def decide(tx, user, request_id, data):
         "PENDING",
         {"decision": data.decision, "delegation_id": delegation},
     )
-    notice = f"{comment} — düzeltip yeniden başvurabilirsiniz." if revise else DECISION_NOTICE[status]
-    notify(tx, req["requester_id"], request_id, notice[:500])
+    notice = DECISION_NOTICE[status]
+    if revise:
+        followup = " — düzeltip yeniden başvurabilirsiniz."
+        available = 255 - len(followup)  # notification.message
+        excerpt = comment if len(comment) <= available else comment[:available - 1].rstrip() + "…"
+        notice = excerpt + followup
+    notify(tx, req["requester_id"], request_id, notice)
     if delegation:
         outcome = {"APPROVED": "onay", "REJECTED": "ret", "REVISE": "düzeltme isteği"}[data.decision]
         notify(tx, step["approver_id"], request_id, f"Vekiliniz adınıza karar verdi: {outcome}.")

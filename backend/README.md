@@ -154,7 +154,8 @@ docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -v 
    aynı transaction'da kurar. Dört tür de PENDING olur; ilk onay adımı hemen açılır.
 5. `GET /approvals`; `POST /requests/{id}/decision` gövdesi
    `{"decision":"APPROVED","comment":"Uygun"}`. Son araç onayında
-   `vehicle_id` eklenir. Red için `REJECTED` kullanılır.
+   `vehicle_id` eklenir. Ret için `REJECTED`, gerekçeli düzeltme isteği için `REVISE`
+   kullanılır. Onay ve ret yorumu en fazla 500, düzeltme gerekçesi en fazla 480 karakterdir.
 6. Finans: `POST /requests/{id}/payment`, `{"bank_ref":"DEMO-001"}`.
    Ödeme tutarı istemciden alınmaz, tarihsel kurla backend'de hesaplanır.
 
@@ -178,8 +179,9 @@ Yazılım taslağı örneği:
 `project_id` opsiyoneldir; doluysa aktif proje üyeliği gerekir. İstek
 gövdesinden requester_id/status/actor/rol kabul edilmez. DRAFT düzenlenebilir;
 tür değişmez. Kalem/fiş yüklemeleri ayrı taslak transaction'larıdır; gönderim
-başarısızsa taslak korunur. Aynı SHA-256 ikinci fiş metadata kaydını rollback
-ettirir, yeni fiziksel dosya temizlenir. Aynı `/receipt` PUT çağrısı taslağın
+başarısızsa taslak korunur. Aynı SHA-256 etkin bir fişte kayıtlıysa ikinci yükleme
+geri alınır ve yeni dosya temizlenir. Reddedilen veya iptal edilen masrafın
+fişi yeni talepte tekrar kullanılabilir. Aynı `/receipt` PUT çağrısı taslağın
 mevcut fişini aynı file_id ile değiştirir. Eski dosya yalnızca başarılı commit
 sonrası temizlenir; yinelenen SHA veya DB hatasında eski fiş korunur.
 Disk ile DB arasında dağıtık transaction
@@ -202,8 +204,8 @@ Karşılaştırma DB'nin `CURRENT_DATE` değerini kullanır (yerel Compose: Euro
 ile düzeltebilir. Gerekçe zorunludur; gerçek İK aktörü kaydedilir, bildirim talep
 sahibine gider ve günler aynı transaction'da iade edilir. HR kendi başlamış iznini
 düzeltemez; başka bir İK çalışanı gerekir. Bu işlem genel talep görüntüleme yetkisini
-genişletmez; talep sahibi ilgili talep numarasını İK'ya iletir. Henüz ayrı frontend
-İK ekranı yoktur; uç Swagger/API üzerinden kullanılabilir.
+genişletmez. Talep sahibi ilgili talep numarasını İK'ya iletir, İK işlemi
+Yönetim panelindeki İzin düzeltmesi sekmesinden yapar.
 
 `/manage/*` typed OpenAPI modelleri ile organizasyon, çalışan, hesap,
 rol ataması, izin hakkı, araç/yazılım, yemek/alerjen/menü, kur ve onay
@@ -219,6 +221,22 @@ sayısını, izin bakiyelerini, bugünün menüsünü ve bekleyen onayların ilk
 ile devam edilir; sayfa uzunluğu toplam bekleyen onay sayısı değildir.
 `GET /approvals/history` yalnızca giriş yapan kişinin verdiği kararları
 limit/offset sayfalamasıyla döndürür.
+
+## Menü ve API kapsamı
+
+| Ekran | Uygulamadaki işlev ve erişim |
+|---|---|
+| Giriş ve Ana sayfa | `POST /auth/token`, `GET /me` ve `GET /dashboard`. Çalışan, talep durumlarını, izin bakiyesini, bugünün menüsünü ve okunmamış bildirim sayısını görür. |
+| Yeni talep ve Taleplerim | Sahip, dört türde taslak açar ve düzenler, durum ve türe göre listeler, detayı ve onay zincirini görür. Uygun durumlarda iptal eder veya kapanmış talepten yeni taslak açar. Araç son onayda atanır. |
+| Onay kutusu | Atanmış çalışan, geçerli rol üyesi veya vekil bekleyen talebi açar, onaylar, reddeder veya düzeltme ister. Ekran ilk 100 bekleyen talebi ve son 20 kişisel kararı gösterir. |
+| Vekâlet | Yetkili çalışan kendisine verilen ve kendisinin verdiği vekâletleri görür, kendi vekâletini oluşturur ve sonlandırabilir. |
+| Bildirimler | Çalışan kendi bildirimlerini listeler, okundu işaretler ve ilgili talebe gider. `GET /notifications`, `PUT /notifications/{id}/read`. |
+| İzinlerim, Araç takvimi ve Lisanslarım | Çalışan kendi izin bakiyesi ve geçmişini, erişilebilir araç takvimini ve kendi lisanslarını görür. |
+| Yemek takvimi | Çalışan öğünleri ve alerjen bilgisini görür, sunulmuş yemekleri puanlar. Yemekhane sorumlusu menü ve yemekhane kataloglarını Yönetim panelinden yönetir. |
+| Ödemeler | FINANCE bekleyen onaylı masrafları listeler ve ödemeyi kaydeder. |
+| Raporlar | Aylık departman harcaması, son 12 ayın onay süreleri ve en yüksek lisans maliyetli 10 proje. ADMIN ve FINANCE şirket kapsamını, DEPT_HEAD doğrudan başkanı olduğu departmanları görür. İzin kullanımı ve yemek puanı analizleri `db/queries/` altında SQL olarak bulunur. |
+| BEM Asistan | Çalışan menü ve mevzuat sorar, kendi geçmişini ve mevzuat kaynak metnini görür. |
+| Yönetim paneli | İK çalışan, hesap, izin hakkı ve gerekçeli izin düzeltmesini yönetir. ADMIN roller, projeler, araç/lisans katalogları, onay kuralları, onay yeniden atama ve döviz kurlarıyla çalışır. İK ve ADMIN mevzuat yükler. Katalog uçları listeleme, oluşturma ve güncelleme sunar. |
 
 ## Arayüz için okuma uçları
 
@@ -251,10 +269,11 @@ beş kaynak gösterilir. Kaynaklarda doc_id/chunk_no/title/version döner;
 `GET /policies/{doc_id}` kaynak metnini gösterir. Model SQL üretemez.
 Kişisel izin/masraf sorgulama asistan kapsamına eklenmemiştir.
 
-Soru yönlendirmesi Türkçe/ASCII anahtar sözcüklerle MENU, POLICY ve OTHER olarak
-yapılır. Masraf/iade gibi politika sözcükleri yemek sözcüğünden önce değerlendirilir.
-Kapsam dışı soruya açıklayıcı sabit yanıt verilir; model/vektör araması çağrılmaz.
-Bu yönlendirme semantik bir sınıflandırıcı değildir; dolaylı ifadeler OTHER'a düşebilir.
+Soru yönlendirmesi Türkçe/ASCII anahtar sözcükleriyle yapılır. Masraf ve iade gibi
+politika sözcükleri yemek sözcüklerinden önce değerlendirilir. Bugünün veya yarının
+menüsü doğrudan menü view'undan gelir. Kişisel bakiye sorusu İzinlerim ekranına
+yönlendirilir. Kapsam dışı soruya açıklayıcı sabit yanıt verilir. Bu üç akışta model
+ve vektör araması çağrılmaz. Dolaylı ifadeler kapsam dışı olarak sınıflandırılabilir.
 
 `GET /reports/approval-duration` (talep sahibinin departmanı × tür, son 12 ay) ve
 `GET /reports/license-cost` (projeye göre lisans maliyeti) aynı kapsam kurallarıyla çalışır.

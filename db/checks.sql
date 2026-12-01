@@ -19,6 +19,9 @@ INSERT INTO _checks SELECT 'GÖNDERİLMİŞ masraf talebinde en az bir kalem ve 
     OR EXISTS (SELECT 1 FROM expense_item i LEFT JOIN receipt_file f USING (request_id, item_no)
                WHERE i.request_id = r.request_id AND f.file_id IS NULL));
 
+INSERT INTO _checks SELECT 'fişin etkinliği masraf talebinin durumuyla uyumlu', count(*) FROM receipt_file f
+ JOIN request r USING (request_id) WHERE f.is_active <> (r.status NOT IN ('REJECTED', 'CANCELLED'));
+
 INSERT INTO _checks SELECT 'talep sahibi kendi talebinin onaylayıcısı/karar vereni değil', count(*) FROM approval_step s
  JOIN request r USING (request_id) WHERE s.approver_id = r.requester_id OR s.decided_by_id = r.requester_id;
 

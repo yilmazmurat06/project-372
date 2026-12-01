@@ -103,13 +103,16 @@ class RequestInput(Input):
 
 class Decision(Input):
     decision: Literal["APPROVED", "REJECTED", "REVISE"]
-    comment: str | None = Field(default=None, max_length=480)
+    comment: str | None = Field(default=None, max_length=500)
     vehicle_id: ID | None = None
 
     @model_validator(mode="after")
     def revision_needs_reason(self):
-        if self.decision == "REVISE" and not self.comment:
-            raise ValueError("Düzeltme istemek için neyin düzeltileceğini yazın.")
+        if self.decision == "REVISE":
+            if not self.comment:
+                raise ValueError("Düzeltme istemek için neyin düzeltileceğini yazın.")
+            if len(self.comment) > 480:
+                raise ValueError("Düzeltme isteği en fazla 480 karakter olabilir.")
         return self
 
 

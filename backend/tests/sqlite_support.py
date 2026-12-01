@@ -43,7 +43,7 @@ class SQLiteSession:
         self.connection = connection
 
     def query(self, sql, params):
-        sql = sql.replace(" FOR UPDATE", "").replace("now()", "CURRENT_TIMESTAMP")
+        sql = sql.replace(" FOR UPDATE", "").replace(" FOR SHARE", "").replace("now()", "CURRENT_TIMESTAMP")
         sql = sql.replace("CURRENT_DATE", "date('now','localtime')")
         sql = sql.replace(" ILIKE ", " LIKE ")  # ASCII case folding for directory test fixtures
         # The SELECTs in this harness don't exercise reporting or vector operators.

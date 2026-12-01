@@ -1,5 +1,5 @@
 BEM Software Technology — Masraf ve Seyahat Politikası (DEMO)
-Sürüm: 1.0 | Yürürlük: 2026-01-01 | Kategori: Finans
+Sürüm: 1.1 | Yürürlük: 2026-01-01 | Kategori: Finans
 Bu belge tamamen kurgusaldır; demo amaçlı limitler gerçek şirket kuralları değildir.
 
 1. İş amacı
@@ -11,8 +11,9 @@ belirtilir. Kişisel alışveriş, aile giderleri ve açıklanmayan ödemeler ö
 2. Fiş ve para birimi
 Her harcama ayrı bir kalemdir. Kategori, harcama tarihi, işletme, tutar ve
 para birimi girilir. Her kaleme tek bir JPEG, PNG veya PDF fişi eklenir.
-Fiş en fazla 10 MB olabilir. Aynı dosya özeti birden çok fiş kaydında
-kullanılamaz; reddedilen veya iptal edilen talebin fişi yeni talepte kullanılabilir. Taslak fişsiz kaydedilebilir ancak gönderim için bütün fişler gerekir.
+Fiş en fazla 10 MB olabilir. Aynı dosya özeti birden çok aktif fiş kaydında
+kullanılamaz. Reddedilen veya iptal edilen talebin fişi yeni talepte kullanılabilir.
+Taslak fişsiz kaydedilebilir ancak gönderim için bütün fişler gerekir.
 
 3. Demo yemek limiti
 Yurt dışı görevlerde kişi başı günlük yemek üst sınırı bu demo politikada

@@ -1,189 +1,240 @@
 # WorkDesk - Murat Yılmaz Teknik Katkı Raporu
 
-**Öğrenci:** Murat Yılmaz, 241101063<br>
-**Durum tarihi:** 18 Kasım 2026<br>
-**Bu güncellemenin taban commit'i:** 76bf0ac<br>
-**Kapsam:** Backend, ODBC/transaction, BEM Asistan, Docker ve rapor derleme.
+**Öğrenci** Murat Yılmaz, 241101063<br>
+**Güncelleme tarihi** 27 Kasım 2026<br>
+**İncelenen main commit'i** `c60fd72`<br>
+**Kapsam** Mimari, backend, ODBC ve transaction akışları, BEM Asistan, Docker ve doğrulama.
 
-Bu belge son raporun mimari, backend, AI ve ortam bölümlerine aktarılabilecek
-teknik içeriği ve mevcut doğrulama sınırlarını içerir. Ortak son raporun veya
-ders sistemine yapılmış teslimin yerine geçmez.
+Mimari, backend ve AI bölümleri (§2–5) ortak son rapora aktarılmak üzere hazırlanmıştır.
 
-## 1. Projenin mevcut durumu
+## 1. Projenin durumu
 
-Veritabanı şeması, bütünlük kuralları, servis rolleri, view'lar, sekiz analitik
-sorgu ve performans ölçüm belgeleri repoda bulunuyor. FastAPI backend dört talep
-türünü, onay zincirlerini, vekâletleri, masraf ödemelerini, dosya işlemlerini ve
-yerel asistanı uyguluyor. Sentetik veri üreticisi mevcut; büyük veri yüklemesi
-bu incelemede çalıştırılmadı.
+WorkDesk, çalışanların izin, masraf, araç ve yazılım taleplerini açtığı ve
+yetkili kişilerin bu talepleri karara bağladığı bir şirket içi uygulamadır.
+Veritabanında 41 tablo, 12 view ve sekiz analitik sorgu bulunur. Vekâlet ve
+yönetim ekranları profil, proje üyeliği ve kişisel yemek puanı okumalarıyla
+birlikte `main` dalındadır.
 
-Arayüzde giriş, ana sayfa, talepler, onay, yemekhane, sohbet, izin, araç,
-lisans, bildirim, finans ödemesi ve departman harcama ekranları var. Ata'nın
-beklediği vekâlet ve yönetim okumaları bu dalda tamamlandı. Bu iki ekran ile
-yeni alanların mevcut ekranlara bağlanması Ata'nın açık işleri arasındadır.
+27 Kasım güncellemesi taslak düzenlemeyi, düzeltme istemeyi, vekâlet
+sonlandırmayı, onay yeniden atamayı ve karar bağlamını arayüze taşıdı.
+Raporlara onay süresi ve proje lisans maliyeti eklendi.
+[Değişikliklerin test raporu](../TEST_RAPORU.md)
 
-## 2. Mimari ve veri erişimi
+## 2. Mimari ve ODBC veri erişimi
 
-Uygulama üç katmanlıdır: React arayüzü HTTP üzerinden FastAPI'ye, FastAPI ham
-parametreli SQL ve pyodbc üzerinden PostgreSQL'e erişir. ORM veya uygulama
-çalışma zamanında SQLite kullanılmaz. SQLite yalnızca HTTP/transaction test
-dublörüdür; PostgreSQL kilitlerini, GRANT'ları veya pgvector sıralamasını doğrulamaz.
+React arayüzü HTTP/JSON üzerinden FastAPI'ye bağlanır. API, Python 3.12
+dağıtım imajında `pyodbc` ve PostgreSQL Unicode ODBC sürücüsü (`psqlODBC`)
+ile PostgreSQL'e erişir. Veri katmanı SQL değerlerini `?` yer tutucularına
+parametre olarak bağlar. HTTP ve transaction testleri bellek içi SQLite
+dublörünü kullanır. PostgreSQL kilitleri, rol izinleri ve pgvector
+davranışı canlı DB testleriyle doğrulanır.
 
-Backend sekiz ayrı bağlantı havuzu kullanır: app, hr, finance, assets, cafeteria,
-management, reporting ve chatbot. Her havuz ayrı sınırlı DB kimliğine bağlanır.
-Kurulum/migration hesabı uygulama trafiğine verilmez. Havuz, bağlantının beklenen
-rolü kullandığını ve superuser/BYPASSRLS olmadığını kontrol eder.
+API sekiz bağlantı havuzuna ayrılır. Her havuz kendi sınırlı DB rolüyle
+açılır. Havuz adları `app`, `hr`, `finance`, `assets`, `cafeteria`,
+`management`, `reporting` ve `chatbot` şeklindedir. Bağlantı açılırken
+beklenen rol adı, superuser ve BYPASSRLS nitelikleri kontrol edilir.
+Şema kurulumu ve güncelleme ayrı DB sahibi kimliğiyle yapılır.
+DB oturumunda şirketin saat dilimi ayarlanır. API zaman damgalarını
+`WORKDESK_TIMEZONE` ayarının ofsetiyle döndürür. Varsayılan değer
+`Europe/Istanbul`'dur. [Veri erişim katmanı](workdesk/db.py) · [DB rol sözleşmesi](DB_CONTRACT.md)
 
-JWT kullanıcı kimliği taşır; güncel roller ve aktif hesap durumu veritabanından
-yeniden okunur. Uygulama rolleri DB rollerine bire bir eşlenmez: örneğin FINANCE
-kullanıcısının onayı app, ödeme işlemi finance havuzunda yürütülür. ADMIN rolü
-doğrudan finans işlemi veya kendine onay yetkisi kazanmaz.
+JWT kimliği taşır. Aktif hesap ve güncel uygulama rolleri DB'den okunur.
+Kayıt sahibi, atanmış onaycı, onay rolü ve vekâlet kapsamı API tarafından
+denetlenir. Örneğin FINANCE kullanıcısı onayda `app` havuzunu,
+ödeme işleminde `finance` havuzunu kullanır. Raporlarda ADMIN ve FINANCE
+şirket kapsamına, DEPT_HEAD başkanı olduğu departmanlara erişir.
+[Rapor kapsamı](workdesk/main.py) · [Uygulama rolleri](../YETKILENDIRME_MODELI.md)
 
-## 3. API ve transaction akışları
+## 3. Backend iş akışları ve transaction örnekleri
+
+`Database.transaction()` bir havuzdan tek bağlantı alır. İlk SQL
+ifadesi transaction'ı açar. İşlem tamamlandığında `commit()`, hata
+durumunda `rollback()` çalışır. Bağlantı temizlenip havuza döner.
+Rollback başarısız olmuşsa bağlantı kapatılır.
+
+### Talep, onay ve kaynak etkisi
+
+- **Taslak ve gönderim.** `POST /requests` üst talebi, alt türü ve denetim
+  kaydını birlikte yazar. Sahibi `PUT /requests/{id}` ile taslağı düzenler.
+  Gönderim proje üyeliğini, alt tür kurallarını ve onaylayıcıları doğrular,
+  zinciri oluşturur ve ilk adımı aynı transaction içinde açar.
+- **Karar ve düzeltme.** API, talep ile bekleyen onay adımını kilitler.
+  Yetkili kişi veya vekil karar verir. `REVISE`, gerekçesi ve denetim
+  kaydıyla mevcut talebi ret durumunda kapatır. Çalışan doldurulmuş
+  alanlarla yeni bir talep açabilir. Yorum sınırı onay ve rette 500,
+  düzeltme isteğinde 480 karakterdir. Düzeltme bildiriminde gerekçe özeti,
+  karar geçmişinde gerekçenin tamamı bulunur.
+- **Vekâlet.** Karar sırasında vekâlet kaydı kilitlenir. Aynı gün
+  kullanılmış vekâlet ertesi gün sonlandırılabilir. Daha önce kullanılmış
+  vekâlet sonlandırıldığında karar geçmişi korunur.
+- **Son onayın kaynak etkisi.** `workdesk_apply_request_effect`
+  izin bakiyesini düşer, aracı ayırır veya lisansı oluşturur.
+  Son izin onayları çalışan bazında sıraya alınır. Tarih çakışması,
+  -5 günün altına inen izin bakiyesi veya aynı araca çakışan rezervasyon
+  işlemi geri aldırır. Talep ve onay adımı beklemede kalır.
+  Başlangıçtan önce onaylı izin sahibi iptal edebilir. Başlamış izin için
+  İK, başka bir çalışanın kaydını gerekçeyle iptal eder ve bakiye iadesi
+  aynı işlemde yapılır.
+- **Masraf ve ödeme.** Kalemler harcama tarihindeki veya öncesindeki en
+  yakın kurla TL'ye çevrilir. Onaylı masrafın ödeme kaydı, talebin
+  `FULFILLED` durumuna geçişi ve bildirim tek transaction içinde yazılır.
+  Talep kilidi ve tekil ödeme kuralı çift ödemeyi önler.
+
+Fiş dosyası diskte, metadata ve SHA-256 özeti DB'de saklanır.
+`receipt_file.is_active` ile kısmi tekil indeks, bir dosya özetinin
+aynı anda tek aktif fişte kullanılmasını sağlar. Ret veya iptalde
+tetikleyici fişi pasifleştirir ve geçmiş kayıt korunur. Toplu veri
+yükleyicisi fişin aktifliğini talebin yüklenen durumundan belirler.
+Veritabanı yazması başarısız olduğunda yeni dosya temizlenir. Başarılı
+fiş değişiminde eski dosya commit'ten sonra kaldırılır. Sürecin bu iki
+adım arasında kapanması diskte sahipsiz dosya bırakabilir.
+[İş akışları](workdesk/workflow.py) · [Bütünlük kuralları](../db/integrity.sql)
+
+### Arayüzün kullandığı API'ler
 
 | Alan | API ve davranış |
 |---|---|
-| Kimlik | `/auth/token`, `/me`; JWT, güncel rol kontrolü ve giriş denemesi sınırı |
-| Talepler | `/requests`; dört alt tür, taslak düzenleme, gönderim ve durum takibi |
-| Onay | `/approvals`, karar/yeniden atama uçları; kişi, rol ve vekâlet denetimi |
-| Masraf | Kalem ve fiş yükleme, tarihsel kur hesabı, finans ödeme kaydı |
-| Kaynaklar | İzin bakiyesi, araç takvimi, lisanslar ve kataloglar |
-| Yemekhane | Menü sorgulama, yemek puanlama ve yönetim uçları |
-| Yönetim | Organizasyon, hesap, rol, izin hakkı, kur, katalog ve onay kuralları |
-| Rapor | Departman harcaması; DEPT_HEAD için başkanı olduğu departman filtresi |
-| Asistan | Doküman yükleme, sohbet, kaynak metni ve kullanıcıya özel geçmiş |
+| Kimlik ve profil | `POST /auth/token` giriş denemelerini sınırlar. `GET /me` ad, soyad ve departmanı, `GET /me/projects` aktif proje üyeliklerini döndürür. BCrypt doğrulaması DB bağlantısını tutmadan çalışır. |
+| Talepler ve onay | `GET /requests/{id}` talep sahibi ve karar bağlamını döndürür. `/approvals` yetkili onay kutusunu, `POST /requests/{id}/reassign` yönetici için onay atamasını sunar. |
+| Vekâlet ve bildirim | `GET /employees` çalışan aramasını, `GET` ve `POST /delegations` listeleme ve oluşturmayı, `DELETE /delegations/{id}` sonlandırmayı sağlar. `/notifications` bildirimleri listeler ve okundu işaretler. |
+| Kaynaklar ve yemekhane | İzin bakiyesi, araç takvimi, kişisel lisans ve katalog okumaları. `GET /menus` menü, alerjen, ortalama puan ve kullanıcının kendi puanını döndürür. |
+| Yönetim | Çalışan ve izin, proje/üyelik, rol, kur, katalog ve onay kuralı işlemleri. HR ve ADMIN mevzuat yükleyebilir. |
+| Raporlar | `GET /reports/department-spend` aylık harcama, `GET /reports/approval-duration` talep türüne göre süre, `GET /reports/license-cost` proje bazında lisans maliyeti verir. |
 
-Bir iş işlemi tek bağlantı ve tek transaction kullanır. Hata halinde tüm SQL
-yazmaları geri alınır; bağlantı temizlenerek havuza döner. Talep ve alt tür kaydı
-birlikte oluşturulur. Gönderimde masraf kalemleri, fişler, kurlar ve onaylayıcılar
-doğrulanır. Kararda talep/adım kilitlenir; son onayda kaynak etkisi aynı transaction
-içinde `workdesk_apply_request_effect` fonksiyonuna devredilir. Bakiye, araç
-çakışması ve lisans işlemlerinde DB bütünlük kuralları ikinci güvencedir.
+SQLSTATE kodları veri çakışmasında 409, sınır dışı girdide 422 ve
+bağlantı ya da şema hazırlığı sorununda 503 yanıtına çevrilir. Fiş
+tekrarı, çakışan araç ve yetersiz izin bakiyesi gibi durumlar Türkçe
+mesajla gösterilir. [API kılavuzu](README.md)
 
-Fişler diskte, metadata ve SHA-256 özeti DB'de tutulur. Yinelenen fiş veya DB
-hatasında yeni dosya temizlenir; başarılı değiştirmede eski dosya commit sonrası
-kaldırılır. Disk ile DB arasında dağıtık transaction yoktur; süreç aniden kapanırsa
-yetim dosya kalması bilinen sınırdır.
+## 4. BEM Asistan ve yapay zekâ
 
-## 4. 11 Kasım'da tamamlanan eksikler
+Varsayılan dil modeli `qwen3.5:4b`, embedding modeli
+`nomic-embed-text`'tir. API konteyneri `host.docker.internal:11434`
+üzerinden makinedeki Ollama'ya bağlanır. 26 Kasım ölçümünde model
+Apple M5 Pro'nun GPU'sunda çalıştı. Compose'taki `docker-ai` profili
+CPU tabanlı yedek seçenektir.
 
-### İzin iptali ve İK düzeltmesi
+**Mevzuat yükleme.** HR veya ADMIN, UTF-8 metin ya da metin katmanlı
+PDF yükler. Metin 1.600 karakterlik, 200 karakter örtüşmeli parçalara ayrılır.
+Embedding'lerin 768 boyutlu, sonlu ve sıfırdan farklı olduğu doğrulanır.
+Tüm model çağrıları tamamlandıktan sonra doküman ve parçaları tek
+transaction içinde yazılır.
 
-Kullanıcı kararı doğrultusunda onaylı izin başlangıç gününden itibaren çalışan
-tarafından iptal edilemez. Backend ve DB fonksiyonu aynı tarihi, DB CURRENT_DATE
-değerini kullanır. Başlangıçtan önce iptal ve gün iadesi korunur.
+**Soru yönlendirme.** Bugünün veya yarının menüsü, `v_chatbot_menu`
+üzerinden deterministik biçimde hazırlanır. Kişisel izin bakiyesi sorusu
+kullanıcıyı İzinlerim ekranına yönlendirir. Mevzuat sorusunda pgvector
+kosinüs uzaklığıyla altı aday parça bulunur. Model yapılandırılmış yanıt
+ve en fazla beş kaynak numarası döndürür. API adaylarla eşleşen kaynakları
+saklar ve arayüz belge başlığı, sürümü ve alıntılanan bölümü gösterir.
+Geçerli kaynak yoksa kullanıcıya kaynaklı yanıt oluşturulamadığı bildirilir.
 
-İK için `/manage/leave-requests/{id}/cancel` ucu eklendi. İstek zorunlu bir
-`reason` içerir. Güncel HR rolü, başka çalışana ait APPROVED izin ve kaynak
-iadesinin henüz yapılmamış olması gerekir. Kendi başlamış iznini İK rolüyle
-iptal etme yolu da kapalıdır. Gerekçe ve gerçek İK aktörü audit'e, bildirim
-talep sahibine yazılır. Yeni DB rol yetkisi verilmez; işlem app havuzundadır.
-Mevcut veritabanlarında güncel `db/functions.sql` ayrıca uygulanmalıdır.
+**İş yükü ve kapsam.** Model çağrıları açık bir DB transaction'ı
+tutmaz. API süreci aynı anda en fazla dört mevzuat sorusunu işler.
+Asistanın erişimi yetkili menü ve mevzuat view'ları ile sohbet
+kayıtlarıyla sınırlıdır. İzin, masraf ve diğer onay akışları insan
+kararı ve iş kurallarıyla yürür. Küçük model, lisans onayı veya otel
+gibi açık uçlu sorularda birden fazla kuralı karıştırabilir.
+[Asistan uygulaması](workdesk/ai.py) · [Model testleri](../TEST_RAPORU.md)
 
-### Dosya, kimlik doğrulama ve asistan
+Beş kurgusal politika `backend/examples/` dizininde tutulur. Masraf
+politikası sürüm 1.1, ret veya iptalden sonra fişin yeniden kullanılmasını
+açıklar ve günlük yurt dışı yemek limitini 60 EUR olarak verir. Demo PDF'i
+bu beş metinden üretilir. Önceki politika sürümü demo DB'sine yüklenmişse
+yeni sürüm ayrı belge olarak yüklenir ve eski sürüm DB sahibi tarafından
+pasifleştirilir. [Demo mevzuatı](../output/pdf/DEMO_MEVZUAT.pdf)
 
-- PDF fişlerinde başlık kontrolüne ek olarak belge yapısı, şifre durumu, sayfa
-  varlığı ve ilk sayfanın okunabilirliği doğrulanır. Geçersiz içerik yazılmadan reddedilir.
-- Girişte IP başına varsayılan 60 saniyede 20 deneme sınırı uygulanır. Başarılı
-  denemeler de sayılır; aşımda 429 ve Retry-After döner. Eşzamanlı sayaç erişimi
-  kilitlidir, bellek kapasitesi sınırlıdır. Sayaç tek süreç içindir.
-- Asistan MENU, POLICY ve OTHER ayrımı yapar. Politika sözcükleri yemek sözcüğünden
-  önce değerlendirilir; kapsam dışı sorular model çağrısı olmadan yanıtlanır.
+## 5. Docker kurulumu ve demo hazırlığı
 
-### Tek komutla yerel kurulum
+`python3 setup_local.py --with-models` boş yerel demo için gizli
+değerler üretir, DB rollerini hazırlar, küçük seed verisini yükler ve
+API'nin ODBC hazırlığını denetler. `--with-models`, modelleri
+bilgisayardaki Ollama'ya indirir. `GET /health/live` API sürecini,
+`GET /health/ready` sekiz havuzu ve gerekli DB nesnelerini denetler.
 
-`python3 setup_local.py --with-models` yerel demo için rastgele gizli değerleri
-üretir, 0600 izinleriyle saklar, PostgreSQL'i başlatır, dokuz rol parolasını stdin
-üzerinden atar, yalnızca boş veritabanına seed yükler ve API hazırlığını denetler.
-Ollama modelleri ayrı kalıcı volume'a indirilir. Mevcut kullanıcı ayarlarının
-üzerine yazılmaz; tekrar çalıştırmada aynı parolalar kullanılır ve seed atlanır.
-Kurulum betiği mevcut şemayı migrate etmez. Backend Docker imajı ve gerçek
-ODBC/SQL akışları doğrulandı. 18 Kasım'da bu kurulum boş ortamdan iki modeliyle birlikte çalıştırıldı.
+Mevcut DB'ler için `db/README.md` güncellemesi uygulanır. Bu adım,
+fişlerin aktiflik durumunu, ilgili kısıtları, fonksiyonları, view'ları,
+indeksleri ve rol izinlerini kapsar. Demo öncesinde menü ve döviz kurları
+`db/demo_refresh.sql` ile yenilenir. Beş mevzuat belgesinin ve 1.1 masraf
+politikasının yayındaki sürümü kontrol edilir.
+[Kurulum kılavuzu](README.md) · [DB güncellemesi ve demo](../db/README.md)
 
-## 5. BEM Asistan ve demo mevzuatı
+## 6. Ölçümler ve doğrulama
 
-Dil modeli qwen2.5:7b, embedding modeli nomic-embed-text olarak yapılandırılmıştır.
-Backend yalnızca yapılandırılmış yerel Ollama adresine bağlanır; model SQL
-üretemez. Yemek yanıtı güncel menü view'undan deterministik olarak oluşturulur.
-Mevzuat yanıtı pgvector ile getirilen altı aday parçadan üretilir ve en fazla beş
-geçerli kaynak kaydedilir. Model/embedding çağrıları DB transaction'ı dışında yapılır.
+26 Kasım'da `test/bug-duzeltmeleri` dalı izole Docker ortamında
+sınandı. Aynı ağaç 27 Kasım'da `main` dalına alındı.
+[Test raporu §1–2](../TEST_RAPORU.md)
 
-HR/ADMIN UTF-8 metin veya metin katmanlı PDF yükleyebilir. Metin 1.600 karakterlik,
-200 karakter örtüşmeli parçalara ayrılır; 768 boyutlu sonlu ve sıfır olmayan
-embedding'ler doğrulanır. Tüm embedding'ler hazır olduktan sonra belge ve parçalar
-atomik yazılır. Kaynaksız yanıt politika bilgisi gibi sunulmaz; servis hatası
-kontrollü mesajla ele alınır. Sözcük temelli niyet ayrımı dolaylı ifadeleri kaçırabilir.
-
-`examples/` altında izin, masraf, araç, yazılım ve onay/asistan politikalarını
-içeren beş kurgusal belge vardır. Bunlar gerçek şirket politikası değildir.
-İzin örneği yeni iptal kuralına göre güncellendi. Önceden yüklenen demo dokümanını
-güncellemek için yeni sürüm yüklenmeli, eski sürüm DB sahibi tarafından pasifleştirilmelidir.
-Beş belge `output/pdf/DEMO_MEVZUAT.pdf` içinde 5 sayfa olarak derlendi;
-plandaki 5-10 sayfa hedefi karşılandı.
-
-18 Kasım provasındaki beş örnek belge 10 parçaya ayrıldı. Veritabanındaki
-10 embedding'in her biri 768 boyutluydu. CPU üzerinde ilk mevzuat çağrısı
-90 saniyelik zaman aşımına uğradı. Compose süresi 300 saniyeye çıkarıldı
-ve modelden kullanılan parçaların numaralarını açıkça döndürmesi istendi.
-Menü sorusu 2 ms'de günün yemeklerini getirdi. Günlük yurt dışı yemek sınırı
-sorusu 91,4 saniyede “60 EUR” yanıtını verdi. Atıf, Masraf ve Seyahat
-Politikası 1.0'ın ilk parçasındaki tutarla eşleşti ve sohbet geçmişine yazıldı.
-
-## 6. Arayüz için tamamlanan API'ler
-
-| Kullanım | Sorgu ve yetki |
+| 26 Kasım kontrolü | Raporlanan sonuç |
 |---|---|
-| Başlık ve proje seçimi | `GET /me` ad, soyad ve departmanı döndürür. `GET /me/projects` ile talep oluşturmada aynı aktif üyelik koşulu kullanılır. |
-| Vekil seçimi | `GET /employees` ad, soyad veya kullanıcı adıyla en çok 50 çalışan bulur. Arama sonucunda departman ve unvan gösterilir. |
-| Çalışan ve izin yönetimi | İK ve ADMIN çalışanı, hesabını ve atanmış rollerini görür. İletişim ve istihdam ayrıntıları ile başka çalışanın izin bakiyeleri İK'ya açıktır. |
-| Proje yönetimi | ADMIN proje listesini ve seçilen projedeki üyelik dönemlerini okuyabilir. |
-| Yemek takvimi | `GET /menus` genel ortalama ve kullanıcının o menüdeki yemeğe verdiği puanı ayrı alanlarda döndürür. |
+| Backend ve ODBC | 150 backend testi ve 9 canlı ODBC bağlantı testi geçti. |
+| SQL ve eşzamanlılık | 278 SQL kontrolü ve eşzamanlılık kontrolleri geçti. |
+| Uçtan uca | Temiz ortam ve `setup_local.py` kurulumunda 47/47 canlı akış, 25/25 yeni özellik ve 72/74 sınır senaryosu. Kalan iki sınır senaryosu ürün davranışı olarak korundu. |
+| Toplu veri | 4,76 milyon satırla `db/checks.sql` test raporundaki 18 kuralda sıfır ihlal bildirdi. |
+| Asistan | Mevzuat sorularında ortalama 1,9 sn, doğru kaynak belge 17/17. |
 
-Eski kurulumlarda DB sahibi güncel `db/roles.sql` dosyasını bir transaction içinde
-uygular. Ek izinler unvan, çalışan kimliği ve hesap bilgileri için sütun düzeyinde
-verilir. İK ve yönetim servis rolleri parola özetini okuyamaz.
+Backend kurulum kılavuzu ortalama 2,4 sn ve önceki Docker CPU modeli
+için yaklaşık 45 sn bildiriyor. 1,9 ve 2,4 sn, belgelerdeki ayrı
+özet değerlerdir. [Kurulum ölçümü](README.md) · [Test raporu §5](../TEST_RAPORU.md)
 
-## 7. Doğrulama ve ortam
+### Yük testi
 
-| 18 Kasım 2026 kontrolü | Gözlenen sonuç |
+Test 10–700 sanal kullanıcıyla, her aşama 60 saniye olacak şekilde
+yürütüldü. İstek üreten araç ve servisler aynı Apple M5 Pro
+(15 çekirdek) makinede çalıştı. Docker'a 7,7 GB ayrıldı. Aşağıdaki p95
+değeri, isteklerin %95'inin tamamlandığı süreyi gösterir.
+[Test raporu §2 ve §5](../TEST_RAPORU.md)
+
+| Sanal kullanıcı | Önce istek/sn | Önce p95 | Sonra istek/sn | Sonra p95 |
+|---:|---:|---:|---:|---:|
+| 10 | 4,6 | 0,75 sn | 5,0 | 0,04 sn |
+| 50 | 16 | 2,2 sn | 24 | 0,03 sn |
+| 100 | 16 | 6,7 sn | 47 | 0,04 sn |
+| 200 | - | - | 94 | 0,03 sn |
+| 400 | - | - | 187 | 0,06 sn |
+| 700 | - | - | 301 | 0,46 sn |
+
+Test raporu tüm yük aşamalarını hatasız kaydetti. 700 kullanıcılık ölçüm
+ikinci tur eklemelerinden önce alındı. Yemek puanı sorgusu
+`idx_meal_rating_menu_dish` ile 761 ms'den 1,3 ms'ye indi.
+150 eşzamanlı girişte BCrypt kontrolü havuz dışında çalışınca
+diğer isteklerin süresi 5,2 sn'den 47 ms'ye düştü. 45 eşzamanlı
+mevzuat sorusunda model sınırıyla diğer istekler en çok 66 ms sürdü.
+
+### Ortam kayıtları
+
+| Ortam | Ölçüm ve yapılandırma |
 |---|---|
-| Backend | 120 yerel pytest ve dağıtım imajında 9 canlı PostgreSQL/ODBC testi geçti. Ruff temiz. |
-| SQL ve eşzamanlılık | Ayrı PostgreSQL konteynerinde 254 SQL kontrolü ve 10 kilit/eşzamanlılık kontrolü geçti. |
-| Canlı API | `tests/live_e2e.py` ile 47 kontrol geçti. Yeni okumalar, İK ve ADMIN yetkileri, iki çalışanın farklı yemek puanları, izin iadesi, ödeme, lisans ve araç çakışması sınandı. |
-| Frontend | Kilit dosyasındaki bağımlılıklarla TypeScript ve Vite üretim derlemesi başarılı. |
-| Yerel demo | `setup_local.py --with-models` boş veritabanından küçük demo verisini kurdu. API, PostgreSQL ve Ollama hazırlık kontrollerinden geçti. |
+| 26 Kasım yük testi | Apple M5 Pro, 15 çekirdek, Docker için 7,7 GB. Yerel Ollama ve GPU üzerinde `qwen3.5:4b`. |
+| 18 Kasım kişisel prova | Apple M5, 10 mantıksal çekirdek, 24 GiB RAM, macOS 27.0.1 arm64. PostgreSQL 16.15 ve pgvector 0.8.7. Docker Engine 29.4.3, Compose 5.1.4. API Python 3.12.16 ve pyodbc 5.5.0. |
+| 18 Kasım asistan örneği | Önceki Docker CPU modelinde 60 EUR yanıtı, kaynağı ve sohbet geçmişi doğrulandı. |
+| Sunum makinesi | Ekip demo makinesini seçtiğinde prova ortamındaki model, donanım ve sürümler kaydedilecek. |
 
-Üç kalemli EUR/TRY masraf provasında yinelenen fiş 409 ile reddedildi. Taslak
-ve ilk fiş korundu. Çalışan eksik fişi tamamlayıp talebi gönderdiğinde vekil
-talebi kendi kutusunda gördü. Ret sonrasında adımda hem asıl onaylayıcı,
-hem işlemi yapan vekil hem de kullanılan vekâlet kaydı doğrulandı.
+27 Kasım inceleme düzeltmelerinden sonra 153 yerel backend testi, Ruff,
+TypeScript ve Vite üretim derlemesi geçti. İzole Docker ortamındaki
+PostgreSQL 16.15 ve pgvector 0.8.7 üzerinde 279 SQL, 14 eşzamanlılık,
+9/9 canlı ODBC ve 47/47 HTTP kontrolü geçti. API'nin `/health/ready`
+ucu HTTP 200 döndürdü. Güncellenen yerel seed veritabanı kopyasında
+19 tutarlılık kuralının her biri sıfır ihlal bildirdi. Veri üreticisi
+kontrolünde altı talep durumu için fiş aktifliği doğrulandı. Yük ve asistan
+performans ölçümleri 26 Kasım koşusuna aittir.
 
-| Çalışan yerel demo makinesi | Ölçülen sürüm veya donanım |
-|---|---|
-| İşlemci ve bellek | Apple M5, 10 mantıksal çekirdek, 24 GiB RAM |
-| İşletim sistemi | macOS 27.0.1, arm64 |
-| Backend | Python 3.12.16, pyodbc 5.5.0 ve PostgreSQL Unicode sürücüsü. Host testlerinde Python 3.14.5. |
-| Veritabanı | PostgreSQL 16.15, pgvector 0.8.7 |
-| Docker | Engine 29.4.3 ve Compose 5.1.4 |
-| Yerel asistan | Ollama 0.6.8, qwen2.5:7b ve nomic-embed-text. Docker içindeki model CPU üzerinde çalıştı. |
-| Frontend derlemesi | Node 26.0.0, npm 11.12.1, Vite 8.3.7 |
+## 7. Ortak rapora aktarım
 
-## 8. Normalizasyon incelemesi ve ortak teslim
+Normalizasyon incelemesinde `software_product` için `product_id`
+ve `(vendor, name)` ayrı aday anahtarlardır. `expense_item` anahtarı
+`(request_id, item_no)` olduğundan aynı sıra numarası ayrı taleplerde
+kullanılabilir. Dört alt tür tablosundaki sabit `request_type` alanı,
+bileşik FK ile talep türü bütünlüğünü korur. Emre'nin tablo bazındaki
+analizi bu noktaları ve izin bakiyesinin transaction tutarlılığını
+birlikte ele alacak.
 
-Ara rapor §4.7, `TABLOLAR.md` ve çalışan DDL karşılaştırıldı. Örneğin
-`software_product` içinde `product_id` ve `(vendor, name)` ayrı aday
-anahtarlardır. `expense_item` anahtarı `(request_id, item_no)` olduğu için
-aynı fiş sıra numarası ayrı taleplerde kullanılabilir. Dört alt tabloda
-`request_type`, CHECK ile tablo başına tek bir değere sabitlenir. Bu sabit
-alanın oluşturduğu bağımlılık ve bileşik FK ile sağladığı tür güvencesi,
-Emre'nin tablo bazındaki normalizasyon değerlendirmesinde açıklanmalıdır.
+Mimari, backend ve asistan bölümleri ekip raporuna aktarılmaya hazırdır.
+Bölüm birleştirme, Emre'nin veritabanı ve performans bölümleri, Ata'nın
+arayüz ve veri üretimi bölümleri ile dersin özgün yönergesi üzerinden
+yapılacak. Proje planında kod ve son rapor teslimi 3 Aralık 2026
+saat 23.59 olarak kayıtlıdır. [Ekip teslim planı](../YAPILACAKLAR.md)
 
-Ata'nın uygulama ekran görüntüleri ve veri üretimi bölümü ile Emre'nin şema,
-normalizasyon ve performans bölümleri hazır olduğunda Murat ortak raporu
-derleyecek. Ekip sunum makinesini ve ders yönergesindeki sekiz başlığı son
-okumada teyit edecek. Ara rapor PDF'i repoda mevcut. Ders sistemindeki
-yükleme kaydı ekip tarafından kontrol edilmeli. Final teslim tarihi proje
-planına göre 3 Aralık 2026 saat 23.59.
-
-Bu çalışma sırasında Codex kod inceleme, uygulama, test ve belge derlemede
-yardımcı olarak kullanılmıştır.
+**Yapay zekâ kullanım beyanı.** Murat, Codex'i backend, ODBC ve
+transaction kodunu inceleme ve düzenlemede, testleri yürütüp sonuçlarını
+kontrol etmede ve rapor ile PDF'leri hazırlamada yardımcı olarak
+kullandı. Kod ve belge değişiklikleri ekip incelemesine sunulur.

@@ -238,10 +238,11 @@ UPDATE expense_item SET amount = 1 WHERE amount < 1;
 -- Kur tarihi: hafta sonu harcamaları için kur önceki iş gününden gelir (LATERAL); 2022-10-25 öncesi yok
 UPDATE expense_item SET spent_on = date '2022-10-28' WHERE spent_on < date '2022-10-28';
 
-INSERT INTO receipt_file (request_id, item_no, storage_path, mime_type, size_bytes, sha256, uploaded_at)
+INSERT INTO receipt_file (request_id, item_no, storage_path, mime_type, size_bytes, sha256, uploaded_at, is_active)
 SELECT i.request_id, i.item_no, 'receipts/' || to_char(r.created_at, 'YYYY/MM') || '/' || i.request_id || '-' || i.item_no || '.jpg',
        (ARRAY['image/jpeg','image/jpeg','image/png','application/pdf'])[1 + floor(random() * 4)::int], 50000 + floor(random() * 900000)::int,
-       encode(sha256(convert_to('receipt-' || i.request_id || '-' || i.item_no, 'UTF8')), 'hex'), r.created_at + interval '1 minute'
+       encode(sha256(convert_to('receipt-' || i.request_id || '-' || i.item_no, 'UTF8')), 'hex'),
+       r.created_at + interval '1 minute', r.status NOT IN ('REJECTED', 'CANCELLED')
 FROM expense_item i JOIN rq r USING (request_id)
 WHERE r.status <> 'DRAFT' OR random() < 0.6;
 

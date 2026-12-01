@@ -176,10 +176,10 @@ export default function RequestDetail() {
               </select>
             </Field>
           )}
-          <Field label="Yorum" hint="Düzeltme isterken neyin düzeltileceğini yazman gerekir."><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+          <Field label="Yorum" hint="Düzeltme isteği için en fazla 480 karakterlik bir gerekçe yaz."><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
           <div className="row">
             <button className="primary" disabled={busy} onClick={() => decide("APPROVED")}>Onayla</button>
-            <button disabled={busy || !comment.trim()} onClick={() => decide("REVISE")}>Düzeltme iste</button>
+            <button disabled={busy || !comment.trim() || [...comment.trim()].length > 480} onClick={() => decide("REVISE")}>Düzeltme iste</button>
             <HoldToConfirm disabled={busy} onConfirm={() => decide("REJECTED")}>Reddetmek için basılı tut</HoldToConfirm>
           </div>
         </Card>
