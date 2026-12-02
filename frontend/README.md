@@ -37,13 +37,13 @@ Tarayıcı başka porta istek atamıyorsa (ör. gömülü tarayıcılar) `.env.l
 | Yol | Ekran |
 |---|---|
 | `/giris` | Giriş (demo hesaplar listelenir) |
-| `/` | Ana sayfa: talep durumları, onay bekleyen, izin bakiyesi, günün menüsü |
+| `/` | Ana sayfa: talep durumları, onay bekleyen, okunmamış sayısı ve son 5 bildirim, izin bakiyesi, günün menüsü |
 | `/talepler` | Taleplerim (durum/tür filtresi, sayfalama) |
 | `/talepler/yeni` | Yeni talep: izin, masraf (kalemler + fiş), araç, yazılım |
-| `/talepler/:id` | Talep detayı, onay adımları, fiş görüntüleme, gönder/iptal; `?karar=1` ile karar paneli (onayla, reddet, düzeltme iste; masrafta TL karşılıkları, izinde kalan bakiye, yazılımda maliyet, araçta boş araçlar). Düzeltme istenen talepte "Düzeltip yeniden başvur" |
+| `/talepler/:id` | Talep detayı, onay adımları, fiş görüntüleme, gönder/iptal; `?karar=1` ile karar paneli (onayla, reddet, düzeltme iste; masrafta TL karşılıkları, izinde kalan bakiye, yazılımda maliyet, araçta boş araçlar). Düzeltme istenen talepte "Düzeltip yeniden başvur"; ödenen masrafta ödeme bilgisi (tutar, tarih, banka referansı) |
 | `/talepler/:id/duzenle` | Taslak talebi düzenleme; kaydet veya onaya gönder |
 | `/onaylar` | Onay kutusu ve son kararlar; yalnızca onay rolü veya bekleyen vekâlet ataması olan kullanıcıların menüsünde gösterilir |
-| `/yemekhane` | Seçilen haftanın öğle/akşam yemek takvimi |
+| `/yemekhane` | Seçilen haftanın öğle/akşam yemek takvimi; alerjen filtresi (seçilen alerjeni içeren yemekleri gizler) |
 | `/asistan` | BEM Asistan: sohbetler, menü soruları, kaynaklı mevzuat yanıtları ve kaynak metin görüntüleme |
 | `/izinler` | İzin bakiyeleri (bu yıl ve geçmiş yıllar), son izin talepleri |
 | `/lisanslar` | Üzerime atanmış yazılım lisansları, aktif lisansların aylık maliyeti |

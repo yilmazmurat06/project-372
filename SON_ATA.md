@@ -35,8 +35,8 @@ Emre'nin değişikliği: talep detayında, masraf ödendikten sonra **"Ödeme"**
 
 Karar (Emre): backend gerektirmeyen **iki** küçük özellik eklensin, kalanı raporda "arayüzde yoktur" diye açıklansın (rapor cümlen zaten hazır).
 
-- [ ] **Yemekhane: alerjen filtresi.** Veri zaten geliyor (`/menus` satırlarında `allergens`). Bir alerjen seçildiğinde o alerjeni içeren yemekleri gizle ya da işaretle.
-- [ ] **Ana sayfada "son bildirimler" listesi.** Uç hazır: `GET /notifications?limit=5`. Okunmamış sayısı kartının altına en son 5 bildirim.
+- [x] **Yemekhane: alerjen filtresi.** Veri zaten geliyor (`/menus` satırlarında `allergens`). Bir alerjen seçildiğinde o alerjeni içeren yemekleri gizle ya da işaretle.
+- [x] **Ana sayfada "son bildirimler" listesi.** Uç hazır: `GET /notifications?limit=5`. Okunmamış sayısı kartının altına en son 5 bildirim.
 - Eklenmeyecekler (raporda açıklandı): Taleplerim'de tarih filtresi (API'de parametre yok), Admin'in lisans atamaları ekranı, raporlarda izin kullanımı ve yemek puanı tabloları (demoda SQL ile gösterilir: `db/queries`).
 - Eklemeyi **yapmazsan** bu iki hücreyi [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) ve [docs/MENU_KARSILASTIRMA.md](docs/MENU_KARSILASTIRMA.md) içinde "arayüzde yoktur" listesine ekle.
 - Yaparsan: [frontend/README.md](frontend/README.md) ekran tablosuna ve menü tablosuna ("Ana Sayfa", "Yemekhane" satırları) işle. Yeni ekran görüntüsü gerekmez.
@@ -63,11 +63,11 @@ Demo makinesi kimin bilgisayarıysa (K3) o makinede. Neden: "son 4 haftada puan�
 
 Dosyada 4 `TODO` yorumu var; hepsini kapat ve yorumları sil:
 
-- [ ] **`checks.sql` paragrafı** ("19 kontrolden 18'i 0 ihlal … #299192"): neden bulundu ve nasıl çözüldü yaz. Özet: #299192 taslakken iptal edilen bir masraftı; durum makinesi `DRAFT → CANCELLED`'a izin verir, kural ise gönderilmiş taleplerde her kalemin fişini arıyordu. Kural daraltıldı. Demo makinesinde yenilenen verinin **19/19, 0 ihlal** sonucunu yaz.
+- [x] **`checks.sql` paragrafı** ("19 kontrolden 18'i 0 ihlal … #299192"): neden bulundu ve nasıl çözüldü yaz. Özet: #299192 taslakken iptal edilen bir masraftı; durum makinesi `DRAFT → CANCELLED`'a izin verir, kural ise gönderilmiş taleplerde her kalemin fişini arıyordu. Kural daraltıldı. Demo makinesinde yenilenen verinin **19/19, 0 ihlal** sonucunu yaz.
 - [ ] **Hacim tablosu:** §3'te yenilediysen sayıları ve tarihi güncelle (ya da "1 Aralık" tablosu kalsın ve altına demo makinesinin yeni sayılarını ekle).
-- [ ] **K1 hücreleri** (iki `TODO(K1)`): §2'deki karara göre menü tablosunu ve "ara rapordan farklar" paragrafını düzelt.
+- [x] **K1 hücreleri** (iki `TODO(K1)`): §2'deki karara göre menü tablosunu ve "ara rapordan farklar" paragrafını düzelt.
 - [ ] **Yapay zekâ kullanım beyanı** (`TODO(Ata): kendi kullanımına göre düzelt`): taslak metin Claude (uygulama ve Claude Code) için yazılmış. **Sen gerçekte neyi kullandıysan** onu yaz; yanlış beyan olmasın.
-- [ ] Ekran görüntüleri yerinde mi (`docs/ekran/*.png`, 24 dosya)? Yeniden çekmek gerekmez; yalnızca demo makinesinde ekranlar farklıysa (ör. toplu veride ana sayfa) güncelle.
+- [x] Ekran görüntüleri yerinde mi (`docs/ekran/*.png`, 24 dosya)? Yeniden çekmek gerekmez; yalnızca demo makinesinde ekranlar farklıysa (ör. toplu veride ana sayfa) güncelle.
 
 ## 5. Kutular ve bildirim (10 dk)
 

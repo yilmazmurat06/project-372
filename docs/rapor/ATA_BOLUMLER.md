@@ -107,12 +107,14 @@ geçerli bir vekâlet bulunması, durum ile onay adımlarının tutarlılığı,
 eşit olması, izin bakiyesinin −5'in altına düşmemesi, aynı aracın aktif rezervasyonlarının çakışmaması ve
 hiyerarşilerde döngü olmaması.
 
-1 Aralık'ta yerel veritabanında çalıştırılan 19 kontrolden 18'i 0 ihlal verdi. Kalan 1 ihlal, yüklemeden sonra
-7 Kasım'da iptal edilen tek bir masraf talebidir (#299192: 3 kalem, 1 fiş). Taslakta fiş zorunlu olmadığından,
-taslakken iptal edilen bir talebin bu kuralı ihlal ettiği görünüyor; demo veritabanı yeniden üretildiğinde
-kontrol tekrarlanacaktır.
+Kontroller bir kural hatasını da ortaya çıkardı. 1 Aralık'ta yerel veritabanında 19 kontrolden 18'i 0 ihlal verdi;
+kalan 1 ihlal #299192 numaralı masraf talebiydi (3 kalem, 1 fiş). Talep hiç onaya gönderilmeden, taslakken iptal
+edilmişti. Durum makinesi `DRAFT → CANCELLED` geçişine izin verir ve taslakta fiş zorunlu değildir; kural ise
+"taslak olmayan" her masrafta her kalemin fişini arıyordu. Yani veri değil kural hatalıydı. Kural, onay adımı hiç
+açılmamış (gönderilmemiş) iptal taslaklarını kapsam dışı bırakacak şekilde daraltıldı; aynı düzeltme döviz kuru
+kuralına da uygulandı. Düzeltilmiş kurallarla aynı veritabanında 2 Aralık'taki sonuç: 19 kontrol, 0 ihlal.
 
-<!-- TODO(Ata): demo makinesinde datagen sonrası checks.sql sonucu (0 ihlal beklenir); #299192 nedeni Emre/Murat ile netleşecek -->
+<!-- TODO(A7): demo makinesinde datagen --reset sonrası sonucu ve tarihini yaz -->
 
 ### Örnek kullanım
 
@@ -157,11 +159,10 @@ yapılır. Rol gerektiren bir sayfanın adresine (ör. `/odemeler`) doğrudan gi
 Ara rapordaki menü listesi uygulamayla tek tek karşılaştırıldı ([karşılaştırma](../MENU_KARSILASTIRMA.md)).
 Aşağıdaki tablo uygulamanın son halidir.
 
-<!-- TODO(K1): eksik özellik eklenirse ilgili hücre güncellenecek -->
 | Menü | Fonksiyonlar | Kim görür |
 |------|--------------|-----------|
 | **Giriş** | Kullanıcı adı ve şifre ile giriş | Herkes |
-| **Ana Sayfa** | Talep durumlarım (sayılar), onayımı bekleyenler, okunmamış bildirim sayısı, izin bakiyem, bugünün menüsü, yeni talep kısayolları | Herkes (onay kartı onay rolü veya bekleyen işi olana) |
+| **Ana Sayfa** | Talep durumlarım (sayılar), onayımı bekleyenler, okunmamış bildirim sayısı ve son 5 bildirim, izin bakiyem, bugünün menüsü, yeni talep kısayolları | Herkes (onay kartı onay rolü veya bekleyen işi olana) |
 | **Yeni Talep** | Tür seçimi, isteğe bağlı proje. İzin: tür, tarih aralığı. Masraf: fiş kalemi ekleme/çıkarma, para birimi, fiş görseli yükleme/kaldırma. Araç: tarih-saat, varış yeri, amaç. Yazılım: katalogdan ürün, koltuk, süre. Taslak kaydetme ve taslağı düzenleme | Herkes |
 | **Taleplerim** | Listeleme, durum/tür filtresi, sayfalama, detay, onay adımları, fiş görüntüleme, iptal; düzeltme istenen/reddedilen talebi düzeltip yeniden başvurma | Herkes |
 | **Onay Kutusu** | Bekleyen talepler (vekâleten gelenler dahil), detay, fiş görseli, TL karşılıkları, izinde kalan bakiye, yazılımda maliyet, araçta boş araçlar; onayla / reddet / düzeltme iste ve yorum; son kararlar | Atanmış kişiler, atanmış role sahip çalışanlar ve geçerli vekiller |
@@ -172,14 +173,16 @@ Aşağıdaki tablo uygulamanın son halidir.
 | **Lisanslarım** | Üzerime atanmış lisanslar, aktif lisansların aylık maliyeti | Herkes |
 | **Bildirimler** | Bildirim listesi, okundu işaretleme | Herkes |
 | **Ödemeler** | Ödeme bekleyen onaylı masraflar, ödeme kaydı girme | Finans |
-| **Yemekhane** | Haftalık menü (öğle/akşam), alerjen bilgisi, 1–5 puanlama | Herkes |
+| **Yemekhane** | Haftalık menü (öğle/akşam), alerjen bilgisi ve alerjen filtresi (seçilen alerjeni içeren yemekleri gizler), 1–5 puanlama | Herkes |
 | **Raporlar** | Aylık departman harcamaları, departman karşılaştırması, onay süreleri, lisans maliyetleri | Departman Başkanı, Finans, Admin |
 | **Yönetim** | Çalışan (bilgi, hesap, rol, izin hakkı), gerekçeli izin düzeltmesi, proje ve üyeler, onay yeniden atama; departman, unvan, izin türü, onay kuralı, masraf kategorisi, araç, yazılım ürünü, yemekhane, yemek, alerjen, menü kataloğu; para birimi ve kur; mevzuat yükleme | Sekmeler izne göre: Admin organizasyon/rol/yapılandırma/araç-lisans; İK çalışan/izin; Yemekhane Sorumlusu menü; Admin ve İK mevzuat |
 
 Ara rapordan farklar: Bildirimler ve Lisanslarım ayrı ekran oldu; taslak düzenleme, "düzeltme iste" kararı, vekâlet
-sonlandırma, onay yeniden atama ve gerekçeli izin düzeltmesi eklendi. Taleplerim'deki tarih filtresi, yemekhanedeki
-alerjen filtresi, araç talebinde müsaitlik kontrolü ve raporlardaki izin kullanımı ile yemek puanı tabloları
-<!-- TODO(K1) --> arayüzde yoktur; izin kullanımı ve yemek puanı raporları demoda SQL sorgusu (`db/queries`) olarak gösterilir.
+sonlandırma, onay yeniden atama, gerekçeli izin düzeltmesi ve ödenen masrafta ödeme bilgisi eklendi. Taleplerim'deki
+tarih filtresi (API'de tarih parametresi yok), araç talebinde müsaitlik kontrolü (müsaitlik Araçlar takviminden ve
+onay ekranından görülür; çakışma onayda veritabanı kısıtıyla engellenir), Admin'in bütün lisans atamalarını gördüğü
+ekran ve raporlardaki izin kullanımı ile yemek puanı tabloları arayüzde yoktur; bu iki rapor demoda SQL sorgusu
+(`db/queries`) olarak gösterilir.
 
 ### Kullanılabilirlik kararları
 
@@ -302,9 +305,8 @@ Görüntüler yerel demo veritabanından alındı (sentetik veri; gerçek kişi 
 
 ## Yapay zekâ kullanım beyanı (Ata)
 
-<!-- TODO(Ata): kendi kullanımına göre düzelt -->
-Veri üretici (`data-gen/`) ve arayüz (`frontend/`) yazılırken Anthropic'in **Claude** aracı (Claude uygulaması ve
-Claude Code) kullanıldı: kodun yazılması ve düzenlenmesi, hata ayıklama, arayüzün tarayıcıda denenmesi, ekran
+Veri üretici (`data-gen/`) ve arayüz (`frontend/`) yazılırken Anthropic'in Claude aracı
+kullanıldı: kodun yazılması ve düzenlenmesi, hata ayıklama, arayüzün tarayıcıda denenmesi, ekran
 görüntülerinin alınması ve bu bölümlerin taslağının hazırlanması. Veri dağılımları ve kurallar ekibin
 şartnamesinden ([`DISTRIBUTIONS.md`](../../db/perf/DISTRIBUTIONS.md)) gelir; ekran ve işlev kararları Ata'ya aittir.
 Üretilen kod ve metin Ata tarafından incelendi, çalıştırılarak denendi ve gerektiğinde düzeltildi.

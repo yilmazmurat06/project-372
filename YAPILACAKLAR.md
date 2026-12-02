@@ -115,7 +115,7 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 - [x] **A3. Ara rapordaki menü listesini ([§6](ARA_RAPOR.md)) gerçek ekranlarla karşılaştır** (§5 tablosu
       başlangıç noktası).
       **Bitti sayılır:** son rapordaki menü listesi uygulamayla birebir aynı.
-- [ ] **A4. K1'de ekleme kararı çıkarsa** eksik ekran özelliklerini ekle.
+- [x] **A4. K1'de ekleme kararı çıkarsa** eksik ekran özelliklerini ekle. (2 Aralık: yemekhanede alerjen filtresi ve ana sayfada son 5 bildirim eklendi; kalanlar raporda "arayüzde yoktur" olarak açıklandı.)
 - [x] **A5. Uygulama ekran görüntüleri** (repoda henüz yok): her rol için temel ekranlar ve demo akışı.
       Gerçek kişisel veri içermesin.
 - [ ] **A6. Son raporun arayüz ve veri üretimi bölümleri** (taslak [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) teslim edildi; kalan `TODO`'lar [SON_ATA.md](SON_ATA.md)'de): kullanılan veri hacimleri, yükleme yöntemi

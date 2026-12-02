@@ -204,6 +204,15 @@ tr.expand td { background: var(--surface-2); }
 .tabs a:hover { color: var(--text); text-decoration: none; } .tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
 .subnav { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .6rem; } .subnav .tile-label { min-width: 120px; }
 .chip-btn { padding: .3rem .75rem; border-radius: 999px; font-size: .85rem; } .chip-btn.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.allergen-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 1rem; }
+.allergen-filter .tile-label { margin-right: .2rem; }
+.recent-notes { display: grid; gap: .3rem; overflow: auto; min-height: 0; flex: 1; container-type: inline-size; }
+.recent-notes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: baseline; font-size: .85rem; }
+.recent-notes .note-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-notes li.unread .note-text { font-weight: 600; }
+.recent-notes li.unread .note-text::before { content: "• "; color: var(--accent); }
+/* Dar kartta (onay kutusu kartı da görünürken) tarih mesajın altına iner ki mesaj okunabilsin. */
+@container (max-width: 300px) { .recent-notes li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 .8rem; }
 .check { display: flex; align-items: center; gap: .4rem; font-weight: 400; } .check input { width: auto; }
 .nowrap { white-space: nowrap; } .nowrap .link + .link, .nowrap .link + button { margin-left: .8rem; }

@@ -4,9 +4,9 @@ import { useAuth } from "../auth";
 import Bento from "../components/Bento";
 import CountUp from "../components/bits/CountUp";
 import { Empty, ErrorBox, Loading, Page } from "../components/ui";
-import { STATUS_LABEL, TYPE_LABEL } from "../format";
+import { STATUS_LABEL, TYPE_LABEL, fmtDateTime } from "../format";
 import { useFetch } from "../hooks";
-import type { Dashboard as Data, MenuRow, RequestType, Status } from "../types";
+import type { Dashboard as Data, MenuRow, Notification, RequestType, Status } from "../types";
 
 const ORDER: Status[] = ["DRAFT", "PENDING", "APPROVED", "REJECTED", "FULFILLED", "CANCELLED"];
 const HINT: Record<RequestType, string> = {
@@ -21,6 +21,8 @@ export default function Dashboard() {
   const nav = useNavigate();
   const { canApprove } = useAuth();
   const { data, error, loading, reload } = useFetch(() => api.get<Data>("/dashboard"));
+  // Son bildirimler ayrı uçtan gelir; yüklenemezse kart yalnızca okunmamış sayısını gösterir.
+  const recent = useFetch(() => api.get<Notification[]>("/notifications", { limit: 5 }));
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? "Veri alınamadı."} retry={reload} />;
 
@@ -66,9 +68,22 @@ export default function Dashboard() {
       id: "notifications", colSpan: canApprove || waiting > 0 ? 1 : 2, title: "Bildirimler", onClick: () => nav("/bildirimler"),
       content: (
         <div className="tile">
-          <span className="tile-label">Okunmamış bildirim</span>
-          <b className="big"><Num v={data.unread_notifications} /></b>
-          <span className="muted">Bildirimlere git →</span>
+          <div className="row spread">
+            <span className="tile-label">Bildirimler</span>
+            <span className="muted"><b><Num v={data.unread_notifications} /></b> okunmamış</span>
+          </div>
+          {recent.data && recent.data.length > 0 ? (
+            <ul className="plain recent-notes">
+              {recent.data.map((n) => (
+                <li key={n.notification_id} className={n.is_read ? "" : "unread"} title={n.message}>
+                  <span className="note-text">{n.message}</span>
+                  <small className="muted">{fmtDateTime(n.created_at)}</small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="muted">Bildirimlere git →</span>
+          )}
         </div>
       ),
     },

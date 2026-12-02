@@ -24,6 +24,10 @@ Yerel demo beş mevzuat belgesiyle kuruldu. BEM Asistan günlük yurt dışı ye
 
 ## Bekir Ata Yıldırım
 
+**2 Aralık güncellemesi.** K1 kararındaki iki özellik eklendi: yemekhanede alerjen filtresi ve ana sayfada son 5 bildirim.
+Rapor bölümleri ([ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md)) ölçülen satır sayıları, `checks.sql` bulgusunun nedeni ve
+çözümü, güncel menü tablosu ve 24 ekran görüntüsüyle hazır. Kalan: demo makinesinde veri yenileme ve doğrulama (A7).
+
 | Açık iş | Tamamlanma ölçütü |
 |---|---|
 | Vekâlet ekranı | Kullanıcı çalışanı ad veya kullanıcı adıyla bulur, tarih ve talep türünü seçerek vekâlet verir. Kendi verdiği ve aldığı vekâletleri tarihleriyle görür. `GET /employees`, `POST /delegations`, `GET /delegations` hazır. |
