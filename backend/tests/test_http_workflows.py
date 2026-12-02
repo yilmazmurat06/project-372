@@ -239,13 +239,10 @@ def test_expense_http_lifecycle_without_ai_dependency(system):
     )
     first = client.post(f"/requests/{key}/decision", headers=tokens[20], json={"decision": "APPROVED"})
     assert first.json()["status"] == "PENDING", first.text
-    # First approver cannot decide the newly activated finance step.
-    assert (
-        client.post(
-            f"/requests/{key}/decision", headers=tokens[20], json={"decision": "APPROVED"}
-        ).status_code
-        == 403
-    )
+    # First approver cannot decide the newly activated finance step; the response says the step is already handled (409),
+    # not "no authority" (403), because the same person was the approver of the earlier step.
+    again = client.post(f"/requests/{key}/decision", headers=tokens[20], json={"decision": "APPROVED"})
+    assert again.status_code == 409 and "zaten işlendi" in again.json()["detail"], again.text
     final = client.post(f"/requests/{key}/decision", headers=tokens[30], json={"decision": "APPROVED"})
     assert final.json()["status"] == "APPROVED", final.text
     paid = client.post(f"/requests/{key}/payment", headers=tokens[30], json={"bank_ref": "DEMO"})
@@ -806,7 +803,7 @@ class FakeDatabaseError(Exception):
         ),
         (
             ("23505", 'ERROR:  duplicate key value violates unique constraint "dish_name_key"'),
-            "İşlem veri kısıtıyla çakıştı; değişiklikler geri alındı.",
+            "Bu adla bir yemek zaten var.",
         ),
     ],
 )

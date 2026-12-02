@@ -133,7 +133,8 @@ macOS'ta `unixodbc` ve `psqlodbc` kurulmalıdır. `.env` Docker ağına göre da
 yöntem API'yi de Docker'da çalıştırmaktır.
 
 Aynı anda modele giden mevzuat sorusu sayısı `WORKDESK_AI_CONCURRENCY` ile sınırlıdır
-(varsayılan 4). Fazlası beklemeden "asistan yoğun" yanıtı alır; sınır olmadan yaklaşık
+(**işçi başına**, Compose varsayılanı 4; API 2 işçiyle çalıştığı için en çok 8). `WEB_CONCURRENCY` (varsayılan 2) uvicorn işçi sayısıdır;
+yük testinde tek işçi ≈ 350, iki işçi ≈ 460 istek/sn verdi ([yük testi raporu](../YUK_TESTI_RAPORU.md)). Giriş sınırı da işçi başınadır. Fazlası beklemeden "asistan yoğun" yanıtı alır; sınır olmadan yaklaşık
 40 eşzamanlı soru bütün API'yi yanıtsız bırakıyordu.
 
 **Mevcut veritabanında** (26 Kasım öncesi kurulum) yemek takvimi indeksini bir kez ekleyin;

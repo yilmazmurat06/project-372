@@ -220,6 +220,7 @@ def decision_context(tx, req, deciding):
             items[row["item_no"]] = {
                 "amount_try": None if amount is None else amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
                 "category_limit": limit,
+                "rate_to_try": None if row["rate"] is None else Decimal(str(row["rate"])),  # karar veren kuru görür (finans ajanı bulgusu)
                 "over_limit": limit is not None and amount is not None and amount > Decimal(str(limit)),
             }
         return {"items": items, "total_try": total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)}
@@ -416,6 +417,19 @@ def decide(tx, user, request_id, data):
     )
     permitted, delegation = step_authority(tx, user, req, step, lock_delegation=True)
     if not permitted:
+        # Kullanıcı bu talebin önceki bir adımında onaylayıcıydıysa (kişi ya da rol olarak) talep, karar ekranı açıkken başka bir
+        # onaylayıcıyla (ya da kendi kararıyla) sıradaki adıma geçmiş demektir; "yetkiniz yok" yerine durumu söyleyen 409 döner.
+        earlier = tx.one(
+            "SELECT 1 AS found FROM approval_step s WHERE s.request_id=? AND s.step_no<? AND (s.approver_id=? OR s.decided_by_id=? "
+            "OR s.approver_role_id IN (SELECT role_id FROM employee_role WHERE employee_id=?)) LIMIT 1",
+            request_id,
+            step["step_no"],
+            user.employee_id,
+            user.employee_id,
+            user.employee_id,
+        )
+        if earlier:
+            raise HTTPException(409, "Bu talepteki adımınız zaten işlendi; talep sıradaki adıma geçti.")
         raise HTTPException(403, "Bu adımda karar verme yetkiniz yok.")
     if data.vehicle_id is not None and (req["request_type"] != "VEHICLE" or data.decision != "APPROVED"):
         raise HTTPException(422, "Araç seçimi yalnızca araç onayında kullanılabilir.")
@@ -466,6 +480,8 @@ def decide(tx, user, request_id, data):
         {"decision": data.decision, "delegation_id": delegation},
     )
     notice = DECISION_NOTICE[status]
+    if status == "REJECTED" and not revise and comment:
+        notice = f"{notice[:-1]}: {comment}"[:255]  # ret gerekçesi bildirimde de görünür (lider ajanı bulgusu)
     if revise:
         followup = " — düzeltip yeniden başvurabilirsiniz."
         available = 255 - len(followup)  # notification.message
@@ -530,7 +546,13 @@ def pay(tx, user, request_id, data):
     user = load_user(tx, user.employee_id)
     require(user, "expense.pay")
     req = request_row(tx, request_id, True)
-    if req["request_type"] != "EXPENSE" or req["status"] != "APPROVED":
+    if req["request_type"] != "EXPENSE":
+        raise HTTPException(409, "Yalnızca masraf talepleri ödenir.")
+    if req["status"] == "FULFILLED":
+        raise HTTPException(409, "Bu masraf zaten ödenmiş.")
+    if req["status"] == "PENDING":
+        raise HTTPException(409, "Onay zinciri tamamlanmadan ödeme yapılamaz.")
+    if req["status"] != "APPROVED":
         raise HTTPException(409, "Yalnızca onaylanmış masraf ödenebilir.")
     if tx.one("SELECT payment_id FROM reimbursement_payment WHERE request_id=?", request_id):
         raise HTTPException(409, "Bu masraf zaten ödenmiş.")

@@ -55,6 +55,7 @@ export interface RequestDetail extends RequestRow {
   steps: Step[];
   items?: ExpenseItem[];
   receipts?: { file_id: number; item_no: number; mime_type: string; size_bytes: number }[];
+  payment?: { amount_try: number | string; paid_at: string; bank_ref: string | null } | null;
   context?: {
     items?: Record<string, { amount_try: number | string | null; category_limit: number | string | null; over_limit: boolean }>;
     total_try?: number | string;

@@ -110,6 +110,7 @@ export default function RequestDetail() {
           <dt>Talep eden</dt><dd>{data.requester_name ?? `#${data.requester_id}`}</dd>
           <dt>Oluşturma</dt><dd>{fmtDateTime(data.created_at)}</dd>
           {data.project_id && (<><dt>Proje</dt><dd>#{data.project_id}</dd></>)}
+          {data.payment && (<><dt>Ödeme</dt><dd>{fmtMoney(data.payment.amount_try)} · {fmtDateTime(data.payment.paid_at)}{data.payment.bank_ref ? ` · ref ${data.payment.bank_ref}` : ""}</dd></>)}
           {data.context?.monthly_try != null && (<><dt>Maliyet</dt><dd>{fmtMoney(data.context.monthly_try)} / ay · toplam {fmtMoney(data.context.total_try!)}</dd></>)}
           {data.context?.remaining_days != null && (<><dt>{data.context.year} izin bakiyesi</dt><dd>
             {data.context.remaining_days} gün kalan

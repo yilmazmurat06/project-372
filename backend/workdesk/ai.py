@@ -152,14 +152,18 @@ MEAL = {"LUNCH": "Öğle", "DINNER": "Akşam"}
 
 def menu_answer(db, message):
     """Deterministik menü yanıtı: bugün, ya da soruda "yarın" geçiyorsa ertesi gün."""
-    tomorrow = "yarin" in message.casefold().replace("ı", "i")
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", message.casefold().replace("ı", "i")) if not unicodedata.combining(ch))
+    tomorrow = "yarin" in folded
+    # "akşam yemeği" / "öğle menüsü" soruları yalnız ilgili öğünü listeler; öğün belirtilmezse ikisi de gelir.
+    asked = [code for code, words in (("DINNER", ("aksam",)), ("LUNCH", ("ogle", "ogleden", "oglen"))) if any(w in re.findall(r"[a-z]+", folded) for w in words)]
+    period_sql = f" AND meal_period IN ({','.join(repr(code) for code in asked)})" if len(asked) == 1 else ""
     day, label, heading = (
         ("CURRENT_DATE + 1", "Yarın", "Yarının") if tomorrow else ("CURRENT_DATE", "Bugün", "Bugünün")
     )
     with db.transaction("chatbot") as tx:
         rows = tx.all(
             "SELECT cafeteria_name,menu_date,meal_period,dish_name,allergens "
-            f"FROM v_chatbot_menu WHERE menu_date={day} "
+            f"FROM v_chatbot_menu WHERE menu_date={day}{period_sql} "
             "ORDER BY cafeteria_name,meal_period DESC,dish_name"
         )
     if not rows:

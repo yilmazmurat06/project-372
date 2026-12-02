@@ -1,11 +1,11 @@
 """Explicit management resources; no arbitrary SQL/table/column input."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .models import ID, Input, RequestType
 from .repository import audit, insert, needed
@@ -46,6 +46,13 @@ class Employee(Input):
     job_title_id: ID
     employment_type: Literal["FULL_TIME", "PART_TIME", "INTERN", "CONTRACTOR"]
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def hire_date_is_plausible(self):
+        # İşe başlayacak çalışan en fazla bir yıl önceden kaydedilebilir; 2031 gibi yazım hataları veri kirletir (yük testi ajanı bulgusu).
+        if self.hire_date > date.today() + timedelta(days=366):
+            raise ValueError("İşe giriş tarihi en fazla bir yıl sonrası olabilir.")
+        return self
 
 
 class LeaveType(Input):
@@ -89,6 +96,12 @@ class Menu(Input):
     cafeteria_id: ID
     menu_date: date
     meal_period: Literal["LUNCH", "DINNER"]
+
+    @model_validator(mode="after")
+    def date_is_plausible(self):
+        if abs((self.menu_date - date.today()).days) > 366:
+            raise ValueError("Menü tarihi bugünden en fazla bir yıl önce ya da sonra olabilir.")
+        return self
 
 
 class Rule(Input):
@@ -171,7 +184,14 @@ def register(table, pk, model, permission, pool):
             old = needed(tx.one(f"SELECT * FROM {table} WHERE {pk}=? FOR UPDATE", key))
             if table == "department" and (data.parent_dept_id == key):
                 raise HTTPException(422, "Departman kendisine bağlanamaz.")
-            values = data.model_dump()
+            if table == "employee" and key == user.employee_id and not data.is_active:
+                # Tek İK/ADMIN hesabı kendini pasife alırsa kurtarma yalnızca başka bir yetkiliyle mümkün olur (yük testinde yaşandı).
+                raise HTTPException(409, "Kendi hesabınızı pasife alamazsınız; başka bir yetkili yapmalıdır.")
+            # Gönderilmeyen alanlar korunur: tam gövde zorunluluğu olmayan alanlarda kısmi PUT veriyi (ör. yemeğin kalorisi,
+            # vejetaryen bilgisi) sessizce sıfırlıyordu (yemekhane ajanı bulgusu).
+            values = data.model_dump(exclude_unset=True)
+            if not values:
+                raise HTTPException(422, "Güncellenecek en az bir alan gönderin.")
             tx.execute(
                 f"UPDATE {table} SET " + ",".join(f"{column}=?" for column in values) + f" WHERE {pk}=?",
                 *values.values(),
@@ -240,7 +260,8 @@ def change_role(employee_id, role_id, request, user, remove):
                 "SELECT 1 AS found FROM app_role WHERE role_id=? AND code='ADMIN'", role_id
             ):
                 raise HTTPException(409, "Kendi ADMIN rolünüzü kaldıramazsınız; başka bir ADMIN yapmalı.")
-            tx.execute("DELETE FROM employee_role WHERE employee_id=? AND role_id=?", employee_id, role_id)
+            if not tx.execute("DELETE FROM employee_role WHERE employee_id=? AND role_id=?", employee_id, role_id):
+                raise HTTPException(404, "Bu çalışanda böyle bir rol ataması yok.")
         else:
             tx.execute(
                 "INSERT INTO employee_role(employee_id,role_id) VALUES(?,?) ON CONFLICT DO NOTHING",
@@ -261,8 +282,9 @@ def entitlement(
     user: User = Depends(current_user),
 ):
     require(user, "leave.manage")
-    if not 1900 <= year <= 9999:
-        raise HTTPException(422, "Geçersiz yıl.")
+    this_year = date.today().year
+    if not this_year - 5 <= year <= this_year + 5:
+        raise HTTPException(422, f"İzin hakkı yılı {this_year - 5}–{this_year + 5} aralığında olmalı.")
     with request.app.state.db.transaction("hr") as tx:
         user = load_user(tx, user.employee_id)
         require(user, "leave.manage")
@@ -288,6 +310,10 @@ def entitlement(
 @router.put("/currencies/{code}/rates/{rate_date}")
 def rate(code: str, rate_date: date, data: Rate, request: Request, user: User = Depends(current_user)):
     require(user, "config.manage")
+    if code == "TRY":
+        raise HTTPException(422, "TRY için kur girilmez; TL karşılığı her zaman 1'dir.")
+    if rate_date > date.today() + timedelta(days=7):
+        raise HTTPException(422, "Kur tarihi en fazla bir hafta sonrası olabilir.")
     with request.app.state.db.transaction("management") as tx:
         user = load_user(tx, user.employee_id)
         require(user, "config.manage")
@@ -355,7 +381,8 @@ def register_relation(table, left, right):
             user = load_user(tx, user.employee_id)
             require(user, "cafeteria.manage")
             if request.method == "DELETE":
-                tx.execute(f"DELETE FROM {table} WHERE {left}=? AND {right}=?", left_id, right_id)
+                if not tx.execute(f"DELETE FROM {table} WHERE {left}=? AND {right}=?", left_id, right_id):
+                    raise HTTPException(404, "İlişki bulunamadı.")
             else:
                 tx.execute(
                     f"INSERT INTO {table}({left},{right}) VALUES(?,?) ON CONFLICT DO NOTHING",
