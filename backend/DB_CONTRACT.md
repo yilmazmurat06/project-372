@@ -120,4 +120,4 @@ Yetki testleri WHERE FALSE ile veri değiştirmeden izin reddini ölçer.
 
 Veritabanı tarafında doğrulanan kabul maddeleri (`db/tests/run.sh`): eşzamanlı iki izin onayında
 −5 kilitlemesi, gerçek araç exclusion ihlali, son onay fonksiyonu ve lisans etkileri, tüm GRANT
-sınırları. Python tarafının canlı ODBC üzerinden uçtan uca doğrulaması (`WORKDESK_INTEGRATION=1`) henüz yapılmadı.
+sınırları. Python tarafının canlı ODBC üzerinden uçtan uca doğrulaması (`WORKDESK_INTEGRATION=1`, 9 test ve `tests/live_e2e.py`) 10 Kasım 2026'dan beri geçmektedir.

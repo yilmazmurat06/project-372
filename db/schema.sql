@@ -1,4 +1,4 @@
--- WorkDesk: ilk DDL taslağı (PostgreSQL 16 + pgvector)
+-- WorkDesk: veritabanı şeması (PostgreSQL 16 + pgvector)
 -- Kaynak: ARA_RAPOR.md §4 ve PROJE_PLANI.md §5. Rol/GRANT ve view dosyaları ayrıdır (roles.sql, views.sql).
 -- Doğrulama: PostgreSQL 16 + pgvector üzerinde hatasız çalışır (db/tests/run.sh). Tablolar arası kurallar integrity.sql içindedir.
 
@@ -381,7 +381,7 @@ CREATE TABLE policy_chunk (
     doc_id     INT NOT NULL REFERENCES policy_document(doc_id) ON DELETE CASCADE,
     chunk_no   SMALLINT NOT NULL,
     content    TEXT NOT NULL,
-    embedding  VECTOR(768),   -- boyut, seçilecek embedding modeline göre kesinleşecek
+    embedding  VECTOR(768),   -- nomic-embed-text'in çıktı boyutu
     PRIMARY KEY (doc_id, chunk_no)
 );
 

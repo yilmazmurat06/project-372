@@ -20,7 +20,7 @@ Bu belge, [PROJE_PLANI.md](PROJE_PLANI.md) ve [ARA_RAPOR.md](ARA_RAPOR.md) için
 | 6. İzlenebilirlik | 2 |
 | **Toplam** | **41 tablo** |
 
-Ek olarak: **10 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indeksleri hariç).
+Ek olarak: **12 view**, **9 veritabanı rolü**, **18 indeks** (15'i `schema.sql`, 1'i `integrity.sql`, 2'si `indexes_analytics.sql`; PK ve tablo düzeyindeki UNIQUE/EXCLUDE indeksleri hariç).
 
 ### Tablo türlerine göre dağılım
 
@@ -366,7 +366,7 @@ Ek olarak: **10 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 
 ---
 
-## 7. View'lar (10)
+## 7. View'lar (12)
 
 | View | Ne gösterir |
 |------|-------------|
@@ -380,6 +380,8 @@ Ek olarak: **10 view**, **9 veritabanı rolü**, ~**15 indeks** (PK/UNIQUE indek
 | v_department_monthly_spend | Departman bazlı aylık harcama |
 | v_chatbot_menu | Asistanın okuyabildiği menü verisi |
 | v_chatbot_policy | Asistanın okuyabildiği aktif mevzuat parçaları |
+| v_department_approval_duration | Departman × talep türü bazında onay süreleri (son 12 ay; adım sırası geldiği andan karara) |
+| v_project_license_cost | Projeye göre lisans maliyeti (atama anındaki birim fiyat × talep edilen süre) |
 
 ## 8. Veritabanı Rolleri (9)
 

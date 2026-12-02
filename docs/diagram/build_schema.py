@@ -278,7 +278,8 @@ table("ai", "receipt_file", None, "~250K", [
     ("storage_path", "VARCHAR(255)", "", None),
     ("mime_type", "VARCHAR(50)", "", None),
     ("size_bytes", "INT", "", None),
-    ("sha256", "CHAR(64)", "U", None),
+    ("sha256", "CHAR(64)", "u", None),   # kısmi UNIQUE: yalnız is_active kayıtlarda tekil
+    ("is_active", "BOOLEAN", "", None),  # red/iptalde FALSE: fiş yeni talepte kullanılabilir
     ("uploaded_at", "TIMESTAMPTZ", "", None),
 ])
 table("ai", "policy_document", None, None, [
@@ -401,16 +402,16 @@ LEGEND = """
   <div class="lg">
     <div><span class="b pk">PK</span> Birincil anahtar (satır vurgulu)</div>
     <div><span class="b fk">FK</span> Yabancı anahtar, <b>→ tablo</b> hedefi gösterir. Rengi hedef tablonun grubudur</div>
-    <div><span class="b uq">UQ</span> Tekil değer &nbsp; <span class="b uq">UQ*</span> Bileşik tekil kısıtın parçası</div>
+    <div><span class="b uq">UQ</span> Tekil değer &nbsp; <span class="b uq">UQ*</span> Bileşik ya da koşullu tekil kısıtın parçası (receipt_file.sha256 yalnız is_active kayıtlarda tekildir)</div>
     <div><span class="kind">weak entity</span> Kesikli çerçeve: zayıf varlık (kısmi anahtar + sahibinin PK'si)</div>
     <div><span class="kind">subclass</span> request alt türü (PK aynı zamanda FK)</div>
     <div><span class="vol">~300K</span> Sentetik veri hedefi (250K+ şartı)</div>
   </div>
   <div class="stats">
     <div><b>41</b><span>tablo</span></div>
-    <div><b>11</b><span>view</span></div>
-    <div><b>6</b><span>DB rolü</span></div>
-    <div><b>~15</b><span>indeks</span></div>
+    <div><b>12</b><span>view</span></div>
+    <div><b>9</b><span>DB rolü</span></div>
+    <div><b>18</b><span>indeks</span></div>
   </div>
 </section>
 """

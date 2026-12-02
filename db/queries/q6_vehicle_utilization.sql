@@ -13,8 +13,8 @@ SELECT v.plate,
                  / extract(epoch FROM mo.month_end - mo.month_start), 2) AS utilization_pct
 FROM vehicle v
 CROSS JOIN months mo
-LEFT JOIN vehicle_request vr ON vr.vehicle_id = v.vehicle_id AND vr.is_active
-                            AND vr.start_at < mo.month_end AND vr.end_at > mo.month_start
-LEFT JOIN request r ON r.request_id = vr.request_id AND r.status = 'APPROVED'
+LEFT JOIN (vehicle_request vr JOIN request r ON r.request_id = vr.request_id AND r.status = 'APPROVED')
+       ON vr.vehicle_id = v.vehicle_id AND vr.is_active
+      AND vr.start_at < mo.month_end AND vr.end_at > mo.month_start
 GROUP BY v.vehicle_id, v.plate, mo.month_start, mo.month_end
 ORDER BY v.plate, mo.month_start;

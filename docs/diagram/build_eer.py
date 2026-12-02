@@ -65,7 +65,7 @@ E = {
     "prod": (2190, 330, "SoftwareProduct", "strong", ["_product_id", "vendor", "name", "license_model", "monthly_cost"]),
     "lic": (2750, 330, "SoftwareLicense", "strong", ["_license_id", "start_date", "end_date", "unit_monthly_cost"]),
     # AI
-    "rfile": (550, 330, "ReceiptFile", "strong", ["_file_id", "storage_path", "mime_type", "size_bytes", "sha256 (UQ)"]),
+    "rfile": (550, 330, "ReceiptFile", "strong", ["_file_id", "storage_path", "mime_type", "size_bytes", "sha256 (UQ, aktifte)", "is_active"]),
     "pdoc": (2650, 1650, "PolicyDocument", "strong", ["_doc_id", "title", "category", "version", "is_active"]),
     "pchk": (2650, 1950, "PolicyChunk", "weak", ["_chunk_no (kısmi)", "content", "embedding"]),
     "csess": (2000, 1700, "ChatSession", "strong", ["_session_id", "started_at", "last_message_at"]),

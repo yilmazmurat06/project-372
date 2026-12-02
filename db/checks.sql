@@ -13,9 +13,13 @@ INSERT INTO _checks SELECT 'her talebin türüne uygun tam bir alt kaydı var', 
         WHEN 'VEHICLE'  THEN EXISTS (SELECT 1 FROM vehicle_request  WHERE request_id = r.request_id)
         WHEN 'SOFTWARE' THEN EXISTS (SELECT 1 FROM software_request WHERE request_id = r.request_id) END;
 
+-- Hiç onaya gönderilmemiş (onay adımı açılmamış) iptal edilen taslak kapsam dışıdır: durum makinesi DRAFT -> CANCELLED'a
+-- izin verir ve taslakta kalem/fiş tamamlığı aranmaz.
 INSERT INTO _checks SELECT 'GÖNDERİLMİŞ masraf talebinde en az bir kalem ve her kalemin fişi var', count(*) FROM request r
  JOIN expense_request e USING (request_id)
- WHERE r.status <> 'DRAFT' AND (NOT EXISTS (SELECT 1 FROM expense_item i WHERE i.request_id = r.request_id)
+ WHERE r.status <> 'DRAFT'
+   AND NOT (r.status = 'CANCELLED' AND NOT EXISTS (SELECT 1 FROM approval_step s WHERE s.request_id = r.request_id))
+   AND (NOT EXISTS (SELECT 1 FROM expense_item i WHERE i.request_id = r.request_id)
     OR EXISTS (SELECT 1 FROM expense_item i LEFT JOIN receipt_file f USING (request_id, item_no)
                WHERE i.request_id = r.request_id AND f.file_id IS NULL));
 
@@ -74,7 +78,11 @@ INSERT INTO _checks SELECT 'adım zamanları tutarlı (karar >= aktivasyon)', co
 
 INSERT INTO _checks SELECT 'yönetici zincirinde kendi kendinin yöneticisi yok', count(*) FROM employee WHERE manager_id = employee_id;
 
-INSERT INTO _checks SELECT 'döviz kalemlerinin harcama tarihinde/öncesinde kuru var', count(*) FROM v_expense_item_try WHERE rate_to_try IS NULL;
+-- Taslakta (ve hiç gönderilmeden iptal edilen taslakta) kuru olmayan kalem olabilir; gönderim bunu reddeder.
+INSERT INTO _checks SELECT 'gönderilmiş talepte döviz kalemlerinin harcama tarihinde/öncesinde kuru var', count(*) FROM v_expense_item_try t
+ JOIN request r USING (request_id)
+ WHERE t.rate_to_try IS NULL AND r.status <> 'DRAFT'
+   AND NOT (r.status = 'CANCELLED' AND NOT EXISTS (SELECT 1 FROM approval_step s WHERE s.request_id = r.request_id));
 
 SELECT rule AS "kural", violations AS "ihlal" FROM _checks ORDER BY 2 DESC, 1;
 SELECT CASE WHEN sum(violations) = 0 THEN 'OK: tüm tutarlılık kuralları sağlanıyor' ELSE 'FAILED: ' || sum(violations) || ' ihlal' END AS "sonuç" FROM _checks;

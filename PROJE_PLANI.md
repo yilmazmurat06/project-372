@@ -520,7 +520,7 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Gereksinim analizi metni (§2, §3) · **Murat** (yazım), Ata (ekran/menü gereksinimleri), Emre (gözden geçirme)
 - [x] EER diyagramı (`docs/eer.png`, `docs/diagram/build_eer.py`): superclass/subclass, weak entity, recursive ve ternary ilişkiler · **Emre**
 - [x] EER'den ilişkisel şemaya geçiş ve şema diyagramı (`ARA_RAPOR.md` §4 ve `docs/sema.png`) · **Emre**
-- [ ] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre** (tablo bazında), Murat (gözden geçirme)
+- [x] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre** (tablo bazında, [`docs/rapor/EMRE_NORMALIZASYON.md`](docs/rapor/EMRE_NORMALIZASYON.md)), Murat (gözden geçirme bekliyor)
 - [x] Tablo, anahtar ve kısıt listesi (§5, `TABLOLAR.md`, `db/schema.sql`) · **Emre**
 - [ ] Menü ve fonksiyon listesi (§8.2) (Murat API listesi: `backend/README.md`, `backend/REPORT.md` ve `/openapi.json` hazır; ortak ekran listesinin son okuması bekliyor) · **Ata** (menü/ekranlar), Murat (API fonksiyonları)
 - [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (30 Ekim'de PostgreSQL 16 + pgvector üzerinde çalıştırılıp doğrulandı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir · **Emre**
@@ -530,7 +530,7 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 ### Faz 2: Veritabanı Uyarlaması (21 Ekim – 2 Kasım) · Sorumlu: Emre (veri üretimi: Ata, Docker ortamı: Murat)
 - [x] `schema.sql`: tablolar, PK/FK, CHECK, UNIQUE, ON DELETE kuralları, exclusion constraint · `integrity.sql` ile tablolar arası kurallar (`db/README.md`)
 - [x] `roles.sql`: 9 DB rolü, hedefli GRANT/REVOKE ve dar kapsamlı iş akışı fonksiyonları (`functions.sql`); `db/tests/run.sh` ile 271 SQL + 10 eşzamanlılık kontrolü (19 Kasım: vekâlet/yönetim okuma uçlarının sütun izinleri ve İK verisinin yönetim rolüne kapalılığı dahil; ayrıntı [yetkilendirme modelinde](YETKILENDIRME_MODELI.md))
-- [x] `views.sql` (10 view)
+- [x] `views.sql` (12 view)
 - [x] `data-gen/`: Python ile sentetik veri üretimi ve `COPY` ile toplu yükleme (250k+ satır tabloları) · **Ata** (Emre veri dağılımlarını ve kısıt kurallarını verir) — ≈4,75M satır, `db/checks.sql` 0 ihlal
 - [x] Docker Compose ile Postgres ortamı, tek komutla sıfırdan kurulum · **Murat**
 
@@ -566,8 +566,8 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 ### Faz 5: Analitik Sorgular ve Performans (17 – 27 Kasım) · Sorumlu: Emre
 - [x] Q1–Q8 sorgularının yazılması (`db/queries/`)
 - [x] İndeksli ve indekssiz `EXPLAIN ANALYZE` karşılaştırmaları (`db/perf/RESULTS.md`)
-- [ ] Sonuçların ekran görüntüsü ve tablo olarak rapora aktarılması (tablolar `db/perf/RESULTS.md` içinde hazır)
-- [ ] Ölçüm ortamının rapora ayrıca yazılması · **Emre**. Performans ölçümleri 30 Ekim'de PostgreSQL **16.14** (Docker Desktop, varsayılan `shared_buffers`, tek bağlantı) üzerinde ve `db/perf/gen_perf_data.sql` scale=1 verisiyle (≈300 bin talep) yapıldı. Bu değerler Faz 6'daki demo ortamıyla (PostgreSQL 16.15) ve `data-gen` toplu yükleme hacmiyle (≈4,75M satır) karıştırılmamalı; ölçüm yeniden alınırsa iki ortam eşitlenir.
+- [x] Sonuçların tablo ve örnek yürütme planı olarak rapora aktarılması ([`docs/rapor/EMRE_BOLUMLER.md`](docs/rapor/EMRE_BOLUMLER.md) §7)
+- [x] Ölçüm ortamının rapora ayrıca yazılması · **Emre** ([`EMRE_BOLUMLER.md`](docs/rapor/EMRE_BOLUMLER.md) §7.1). Performans ölçümleri 30 Ekim'de PostgreSQL **16.14** (Docker Desktop, varsayılan `shared_buffers`, tek bağlantı) üzerinde ve `db/perf/gen_perf_data.sql` scale=1 verisiyle (≈300 bin talep) yapıldı. Bu değerler Faz 6'daki demo ortamıyla (PostgreSQL 16.15) ve `data-gen` toplu yükleme hacmiyle (≈4,75M satır) karıştırılmamalı; ölçüm yeniden alınırsa iki ortam eşitlenir.
 
 ### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık) · Ortak (madde başına sorumlu belirtilmiştir)
 - [x] Murat’ın mimari/backend/AI teknik katkı raporu (`backend/REPORT.md`); ortak son rapora birleştirilecek
