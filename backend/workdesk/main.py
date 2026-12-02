@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -662,10 +663,10 @@ def create_app(settings=None, database=None, ai_client=None):
         with database.transaction() as tx:
             if start is None:
                 start = tx.one("SELECT CURRENT_DATE AS today")["today"]
-            return tx.all(
+            rows = tx.all(
                 "SELECT m.menu_id,m.menu_date,m.meal_period,c.name AS cafeteria_name,d.*,"
-                "(SELECT string_agg(a.name,', ' ORDER BY a.name) FROM dish_allergen da "
-                "JOIN allergen a USING(allergen_id) WHERE da.dish_id=d.dish_id) AS allergens,"
+                "(SELECT CAST(json_agg(a.name ORDER BY a.name) AS text) FROM dish_allergen da "
+                "JOIN allergen a USING(allergen_id) WHERE da.dish_id=d.dish_id) AS allergen_names,"
                 "(SELECT AVG(rating) FROM meal_rating r WHERE r.menu_id=m.menu_id AND r.dish_id=d.dish_id) AS rating, "
                 "mine.rating AS my_rating "
                 "FROM daily_menu m JOIN cafeteria c USING(cafeteria_id) JOIN menu_item mi USING(menu_id) "
@@ -676,6 +677,11 @@ def create_app(settings=None, database=None, ai_client=None):
                 start,
                 start + timedelta(days=6),
             )
+        for row in rows:
+            names = json.loads(row["allergen_names"] or "[]")
+            row["allergen_names"] = names
+            row["allergens"] = ", ".join(names) if names else None
+        return rows
 
     @app.put("/menus/{menu_id}/dishes/{dish_id}/rating", tags=["cafeteria"])
     def rate_meal(menu_id: int, dish_id: int, data: Rating, user: User = Depends(current_user)):

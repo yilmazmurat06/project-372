@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLinkClickHandler, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Bento from "../components/Bento";
@@ -19,6 +19,7 @@ const Num = ({ v }: { v: number }) => <CountUp to={v} duration={1.2} separator="
 
 export default function Dashboard() {
   const nav = useNavigate();
+  const openNotifications = useLinkClickHandler<HTMLElement>("/bildirimler");
   const { canApprove } = useAuth();
   const { data, error, loading, reload } = useFetch(() => api.get<Data>("/dashboard"));
   // Son bildirimler ayrı uçtan gelir; yüklenemezse kart yalnızca okunmamış sayısını gösterir.
@@ -65,7 +66,7 @@ export default function Dashboard() {
         }]
       : []),
     {
-      id: "notifications", colSpan: canApprove || waiting > 0 ? 1 : 2, title: "Bildirimler", onClick: () => nav("/bildirimler"),
+      id: "notifications", colSpan: canApprove || waiting > 0 ? 1 : 2, href: "/bildirimler", onClick: openNotifications,
       content: (
         <div className="tile">
           <div className="row spread">
@@ -73,7 +74,7 @@ export default function Dashboard() {
             <span className="muted"><b><Num v={data.unread_notifications} /></b> okunmamış</span>
           </div>
           {recent.data && recent.data.length > 0 ? (
-            <ul className="plain recent-notes">
+            <ul className="plain recent-notes" role="list">
               {recent.data.map((n) => (
                 <li key={n.notification_id} className={n.is_read ? "" : "unread"} title={n.message}>
                   <span className="note-text">{n.message}</span>

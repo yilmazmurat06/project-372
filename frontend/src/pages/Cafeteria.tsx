@@ -25,10 +25,10 @@ export default function Cafeteria() {
   // Alerjen listesi menü verisinden çıkarılır (ayrı katalog ucu yok); seçilen alerjeni içeren yemekler gizlenir.
   const [excluded, setExcluded] = useState<string[]>([]);
   const allergens = useMemo(
-    () => [...new Set([...(data ?? []).flatMap((row) => allergenList(row)), ...excluded])].sort((a, b) => a.localeCompare(b, "tr")),
+    () => [...new Set([...(data ?? []).flatMap((row) => row.allergen_names), ...excluded])].sort((a, b) => a.localeCompare(b, "tr")),
     [data, excluded],
   );
-  const visible = (data ?? []).filter((row) => !allergenList(row).some((a) => excluded.includes(a)));
+  const visible = (data ?? []).filter((row) => !row.allergen_names.some((a) => excluded.includes(a)));
   const hidden = (data?.length ?? 0) - visible.length;
   const toggle = (name: string) => setExcluded((cur) => (cur.includes(name) ? cur.filter((a) => a !== name) : [...cur, name]));
 
@@ -81,10 +81,6 @@ export default function Cafeteria() {
       )}
     </Page>
   );
-}
-
-function allergenList(row: MenuRow): string[] {
-  return row.allergens ? row.allergens.split(",").map((a) => a.trim()).filter(Boolean) : [];
 }
 
 function Meal({ title, rows, canRate }: { title: string; rows: MenuRow[]; canRate: boolean }) {

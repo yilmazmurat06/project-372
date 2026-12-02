@@ -1,11 +1,11 @@
 # WorkDesk - Murat Yılmaz Teknik Katkı Raporu
 
 **Öğrenci** Murat Yılmaz, 241101063<br>
-**Güncelleme tarihi** 27 Kasım 2026<br>
-**İncelenen main commit'i** `c60fd72`<br>
+**Güncelleme tarihi** 2 Aralık 2026<br>
+**İncelenen main commit'i** `a930564`<br>
 **Kapsam** Mimari, backend, ODBC ve transaction akışları, BEM Asistan, Docker ve doğrulama.
 
-Mimari, backend ve AI bölümleri (§2–5) ortak son rapora aktarılmak üzere hazırlanmıştır.
+Mimari, backend ve AI bölümleri (§2–5) [ortak son rapora](../docs/rapor/SON_RAPOR.md) aktarıldı.
 
 ## 1. Projenin durumu
 
@@ -19,6 +19,15 @@ birlikte `main` dalındadır.
 sonlandırmayı, onay yeniden atamayı ve karar bağlamını arayüze taşıdı.
 Raporlara onay süresi ve proje lisans maliyeti eklendi.
 [Değişikliklerin test raporu](../TEST_RAPORU.md)
+
+2 Aralık güncellemesi onay kutusunun sorgusunu ve API süreç
+yapılandırmasını değiştirdi. Ödeme bekleyen masraflar en yeniden
+başlayarak sıralanır. Talep detayında ödeme tutarı, tarihi ve banka
+referansı, karar bağlamında kullanılan kur görünür. Geçersiz durum ve
+tür filtreleri 422, menüde bulunmayan yemeği puanlama 404 döndürür.
+Yönetim güncellemeleri yalnız gönderilen alanları değiştirir. Yemek
+takviminde alerjen filtresi ve ana sayfada son beş bildirim bulunur.
+[2 Aralık değişiklikleri ve yük raporu](../YUK_TESTI_RAPORU.md#6-düzeltmeler)
 
 ## 2. Mimari ve ODBC veri erişimi
 
@@ -44,6 +53,15 @@ denetlenir. Örneğin FINANCE kullanıcısı onayda `app` havuzunu,
 ödeme işleminde `finance` havuzunu kullanır. Raporlarda ADMIN ve FINANCE
 şirket kapsamına, DEPT_HEAD başkanı olduğu departmanlara erişir.
 [Rapor kapsamı](workdesk/main.py) · [Uygulama rolleri](../YETKILENDIRME_MODELI.md)
+
+Compose varsayılan olarak iki Uvicorn işçisi çalıştırır. IP başına
+dakikada 20 giriş denemesi sınırı ve aynı anda dört mevzuat sorusu
+sınırı her işçinin kendi sürecinde uygulanır. HTTP keep-alive süresi
+30 saniyedir. Onay kutusu adaylarını kişi, rol ve vekâlet için
+ayrı indeks dostu sorgu dallarından alır. Adayların güncel onay
+yetkisi ayrıca denetlenir. 200 sanal kullanıcılı aynı ortamda bir
+işçi 335, iki işçi 433 istek/sn verdi. Beş hesapta önceki aday
+listesiyle eşleşme doğrulandı. [2 Aralık yük ölçümü](../YUK_TESTI_RAPORU.md)
 
 ## 3. Backend iş akışları ve transaction örnekleri
 
@@ -124,12 +142,14 @@ transaction içinde yazılır.
 üzerinden deterministik biçimde hazırlanır. Kişisel izin bakiyesi sorusu
 kullanıcıyı İzinlerim ekranına yönlendirir. Mevzuat sorusunda pgvector
 kosinüs uzaklığıyla altı aday parça bulunur. Model yapılandırılmış yanıt
-ve en fazla beş kaynak numarası döndürür. API adaylarla eşleşen kaynakları
+ve en fazla beş kaynak numarası döndürür. İstem JSON çıktısının örneğini
+içerir ve model yanıtı şemayla doğrulanır. Kaynak numaraları 1'den
+başlar. API adaylarla eşleşen kaynakları
 saklar ve arayüz belge başlığı, sürümü ve alıntılanan bölümü gösterir.
 Geçerli kaynak yoksa kullanıcıya kaynaklı yanıt oluşturulamadığı bildirilir.
 
 **İş yükü ve kapsam.** Model çağrıları açık bir DB transaction'ı
-tutmaz. API süreci aynı anda en fazla dört mevzuat sorusunu işler.
+tutmaz. Her API işçisi aynı anda en fazla dört mevzuat sorusunu işler.
 Asistanın erişimi yetkili menü ve mevzuat view'ları ile sohbet
 kayıtlarıyla sınırlıdır. İzin, masraf ve diğer onay akışları insan
 kararı ve iş kurallarıyla yürür. Küçük model, lisans onayı veya otel
@@ -147,8 +167,8 @@ pasifleştirilir. [Demo mevzuatı](../output/pdf/DEMO_MEVZUAT.pdf)
 
 `python3 setup_local.py --with-models` boş yerel demo için gizli
 değerler üretir, DB rollerini hazırlar, küçük seed verisini yükler ve
-API'nin ODBC hazırlığını denetler. `--with-models`, modelleri
-bilgisayardaki Ollama'ya indirir. `GET /health/live` API sürecini,
+API'nin ODBC hazırlığını denetler. `--with-models`, bilgisayardaki
+Ollama'ya yalnızca eksik modelleri indirir. `GET /health/live` API sürecini,
 `GET /health/ready` sekiz havuzu ve gerekli DB nesnelerini denetler.
 
 Mevcut DB'ler için `db/README.md` güncellemesi uygulanır. Bu adım,
@@ -160,25 +180,21 @@ politikasının yayındaki sürümü kontrol edilir.
 
 ## 6. Ölçümler ve doğrulama
 
-26 Kasım'da `test/bug-duzeltmeleri` dalı izole Docker ortamında
-sınandı. Aynı ağaç 27 Kasım'da `main` dalına alındı.
-[Test raporu §1–2](../TEST_RAPORU.md)
-
-| 26 Kasım kontrolü | Raporlanan sonuç |
+| Kontrol | Sonuç |
 |---|---|
-| Backend ve ODBC | 150 backend testi ve 9 canlı ODBC bağlantı testi geçti. |
-| SQL ve eşzamanlılık | 278 SQL kontrolü ve eşzamanlılık kontrolleri geçti. |
-| Uçtan uca | Temiz ortam ve `setup_local.py` kurulumunda 47/47 canlı akış, 25/25 yeni özellik ve 72/74 sınır senaryosu. Kalan iki sınır senaryosu ürün davranışı olarak korundu. |
-| Toplu veri | 4,76 milyon satırla `db/checks.sql` test raporundaki 18 kuralda sıfır ihlal bildirdi. |
-| Asistan | Mevzuat sorularında ortalama 1,9 sn, doğru kaynak belge 17/17. |
+| Backend | 154 test ve Ruff başarılı. Varsayılan koşu 9 canlı bağlantı testini atlar. |
+| PostgreSQL | 279 SQL ve 14 eşzamanlılık kontrolü başarılı. |
+| Canlı servis | 9/9 ODBC ve 47/47 HTTP kontrolü. |
+| Arayüz | TypeScript ve Vite üretim derlemesi başarılı. |
+| Fonksiyonel paket | 2 Aralık teslim doğrulamasında 289/289 kontrol başarılı. Kaynak metninin açılması ayrı sayıldı. İlk ekip koşusu 288/288. |
+| Toplu veri | 4.762.559 satır ve 300.000 taleple 19 bütünlük kuralı sıfır ihlal bildirdi. |
+| Yerel model | Son izole koşuda Ollama 0.40.18 ile 31/31 kontrol ve 11/11 soru geçti. 12 eşzamanlı soruda 8 kaynaklı yanıt ve 4 yoğunluk yanıtı alındı. |
 
-Backend kurulum kılavuzu ortalama 2,4 sn ve önceki Docker CPU modeli
-için yaklaşık 45 sn bildiriyor. 1,9 ve 2,4 sn, belgelerdeki ayrı
-özet değerlerdir. [Kurulum ölçümü](README.md) · [Test raporu §5](../TEST_RAPORU.md)
+[SQL koşucusu](../db/tests/run.sh) · [Canlı HTTP senaryoları](tests/live_e2e.py) · [Fonksiyonel paket ve yük testi](../YUK_TESTI_RAPORU.md)
 
 ### Yük testi
 
-Test 10–700 sanal kullanıcıyla, her aşama 60 saniye olacak şekilde
+26 Kasım'daki ilk test 10–700 sanal kullanıcıyla, her aşama 60 saniye olacak şekilde
 yürütüldü. İstek üreten araç ve servisler aynı Apple M5 Pro
 (15 çekirdek) makinede çalıştı. Docker'a 7,7 GB ayrıldı. Aşağıdaki p95
 değeri, isteklerin %95'inin tamamlandığı süreyi gösterir.
@@ -200,12 +216,19 @@ ikinci tur eklemelerinden önce alındı. Yemek puanı sorgusu
 diğer isteklerin süresi 5,2 sn'den 47 ms'ye düştü. 45 eşzamanlı
 mevzuat sorusunda model sınırıyla diğer istekler en çok 66 ms sürdü.
 
+2 Aralık ölçümünde iki işçi ve çok süreçli istek üreticisiyle 200
+sanal kullanıcıda p95 245 ms, 400 kullanıcıda 969 ms ölçüldü.
+100 kullanıcıyla 25 dakikada 451.599 istek hata kaydedilmeden
+tamamlandı. İstek üreticisinin yapısı ve yığın yapılandırması ilk
+testten farklıdır. [İkinci yük koşusu](../YUK_TESTI_RAPORU.md#5-yük-sonuçları)
+
 ### Ortam kayıtları
 
 | Ortam | Ölçüm ve yapılandırma |
 |---|---|
 | 26 Kasım yük testi | Apple M5 Pro, 15 çekirdek, Docker için 7,7 GB. Yerel Ollama ve GPU üzerinde `qwen3.5:4b`. |
-| 18 Kasım kişisel prova | Apple M5, 10 mantıksal çekirdek, 24 GiB RAM, macOS 27.0.1 arm64. PostgreSQL 16.15 ve pgvector 0.8.7. Docker Engine 29.4.3, Compose 5.1.4. API Python 3.12.16 ve pyodbc 5.5.0. |
+| 2 Aralık yük testi | Apple M5 Pro, 15 çekirdek, Docker için 7,7 GB. İki API işçisi ve ana makinede Ollama. |
+| 2 Aralık kişisel doğrulama | Apple M5, 10 çekirdek, 24 GB birleşik bellek, arm64. Docker Compose 5.1.4, PostgreSQL 16.15 ve pgvector 0.8.7. İzole model tekrarında Ollama 0.40.18, Metal. |
 | 18 Kasım asistan örneği | Önceki Docker CPU modelinde 60 EUR yanıtı, kaynağı ve sohbet geçmişi doğrulandı. |
 | Sunum makinesi | Ekip demo makinesini seçtiğinde prova ortamındaki model, donanım ve sürümler kaydedilecek. |
 
@@ -215,8 +238,7 @@ PostgreSQL 16.15 ve pgvector 0.8.7 üzerinde 279 SQL, 14 eşzamanlılık,
 9/9 canlı ODBC ve 47/47 HTTP kontrolü geçti. API'nin `/health/ready`
 ucu HTTP 200 döndürdü. Güncellenen yerel seed veritabanı kopyasında
 19 tutarlılık kuralının her biri sıfır ihlal bildirdi. Veri üreticisi
-kontrolünde altı talep durumu için fiş aktifliği doğrulandı. Yük ve asistan
-performans ölçümleri 26 Kasım koşusuna aittir.
+kontrolünde altı talep durumu için fiş aktifliği doğrulandı.
 
 ## 7. Ortak rapora aktarım
 
@@ -224,15 +246,15 @@ Normalizasyon incelemesinde `software_product` için `product_id`
 ve `(vendor, name)` ayrı aday anahtarlardır. `expense_item` anahtarı
 `(request_id, item_no)` olduğundan aynı sıra numarası ayrı taleplerde
 kullanılabilir. Dört alt tür tablosundaki sabit `request_type` alanı,
-bileşik FK ile talep türü bütünlüğünü korur. Emre'nin tablo bazındaki
-analizi bu noktaları ve izin bakiyesinin transaction tutarlılığını
-birlikte ele alacak.
+bileşik FK ile talep türü bütünlüğünü korur. Tablo bazında aday
+anahtarlar, koşullu bağımlılıklar ve izin bakiyesi güncellemesi
+[normalizasyon analizinde](../docs/rapor/EMRE_NORMALIZASYON.md) incelendi.
 
-Mimari, backend ve asistan bölümleri ekip raporuna aktarılmaya hazırdır.
-Bölüm birleştirme, Emre'nin veritabanı ve performans bölümleri, Ata'nın
-arayüz ve veri üretimi bölümleri ile dersin özgün yönergesi üzerinden
-yapılacak. Proje planında kod ve son rapor teslimi 3 Aralık 2026
-saat 23.59 olarak kayıtlıdır. [Ekip teslim planı](../YAPILACAKLAR.md)
+Mimari, backend ve asistan bölümleri Emre'nin veritabanı ve
+performans bölümleri ile Ata'nın arayüz ve veri üretimi metinleriyle
+[son raporda](../docs/rapor/SON_RAPOR.md) birleştirildi. Ders
+yönergesiyle birebir başlık karşılaştırması ekip teslim planında
+takip ediliyor. [Ekip teslim planı](../YAPILACAKLAR.md)
 
 **Yapay zekâ kullanım beyanı.** Murat, Codex'i backend, ODBC ve
 transaction kodunu inceleme ve düzenlemede, testleri yürütüp sonuçlarını

@@ -10,6 +10,7 @@ import io
 import random
 import sys
 import uuid
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -18,7 +19,7 @@ from workdesk.main import app
 
 PW = "workdesk-demo-2026"
 OFFSET = random.randint(10, 3000)  # her koşuda farklı araç günü: tekrar çalıştırılabilir
-today = dt.date.today()
+today = dt.datetime.now(ZoneInfo(app.state.settings.timezone)).date()
 
 
 def ok(label, cond, extra=""):
@@ -111,7 +112,12 @@ with TestClient(app, raise_server_exceptions=False) as c:
     )
 
     # --- İzin: gönder, iki onay (kerem, ayse), bakiye düşer, iptalde iade
-    before = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
+    def used_leave_days(year):
+        balances = c.get("/leave-balances", headers=m).json()
+        return next(b["used_days"] for b in balances if b["year"] == year and b["leave_type_id"] == 1)
+
+    leave_start = today + dt.timedelta(days=20)
+    before = used_leave_days(leave_start.year)
     r = c.post(
         "/requests",
         headers=m,
@@ -121,8 +127,8 @@ with TestClient(app, raise_server_exceptions=False) as c:
             "project_id": 11,
             "leave": {
                 "leave_type_id": 1,
-                "start_date": str(today + dt.timedelta(days=20)),
-                "end_date": str(today + dt.timedelta(days=21)),
+                "start_date": str(leave_start),
+                "end_date": str(leave_start + dt.timedelta(days=1)),
                 "day_count": 2,
             },
         },
@@ -145,14 +151,15 @@ with TestClient(app, raise_server_exceptions=False) as c:
         r.status_code == 200 and r.json()["status"] == "APPROVED",
         r.text[:150],
     )
-    after = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
+    after = used_leave_days(leave_start.year)
     ok("bakiye 2 gün düştü", after == before + 2, f"{before}->{after}")
     r = c.post(f"/requests/{k}/cancel", headers=m)
     ok("onaylı izin iptali", r.status_code == 200 and r.json()["status"] == "CANCELLED", r.text[:100])
-    back = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
+    back = used_leave_days(leave_start.year)
     ok("günler iade edildi", back == before, f"{back}")
 
     # --- Başlamış izin: çalışan iptal edemez; gerekçeli İK düzeltmesi bir kez iade eder.
+    correction_before = used_leave_days(today.year)
     r = c.post(
         "/requests", headers=m,
         json={
@@ -168,23 +175,21 @@ with TestClient(app, raise_server_exceptions=False) as c:
         assert r.status_code == 200, r.text
     r = c.post(f"/requests/{correction_id}/cancel", headers=m)
     ok("başlangıç günü çalışan iptali reddedilir", r.status_code == 409, r.text[:100])
-    used = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
-    ok("reddedilen iptal gün iade etmez", used == before + 1)
+    ok("reddedilen iptal gün iade etmez", used_leave_days(today.year) == correction_before + 1)
     correction_path = f"/manage/leave-requests/{correction_id}/cancel"
     reason = {"reason": "İzin kullanılmadı; İK doğruladı."}
     ok("ADMIN İK düzeltmesi yapamaz", c.post(correction_path, headers=tok["can.ozkan"], json=reason).status_code == 403)
     ok("İK gerekçesi zorunlu", c.post(correction_path, headers=tok["zeynep.koc"], json={"reason": " "}).status_code == 422)
     r = c.post(correction_path, headers=tok["zeynep.koc"], json=reason)
     ok("İK başlayan izni iptal eder", r.status_code == 200 and r.json().get("status") == "CANCELLED", r.text[:100])
-    restored = {b["leave_type_id"]: b["used_days"] for b in c.get("/leave-balances", headers=m).json()}[1]
-    ok("İK düzeltmesi günleri iade eder", restored == before)
+    ok("İK düzeltmesi günleri iade eder", used_leave_days(today.year) == correction_before)
     ok("İK ikinci kez iade edemez", c.post(correction_path, headers=tok["zeynep.koc"], json=reason).status_code == 409)
     notifications = c.get("/notifications", headers=m).json()
     ok("İK düzeltmesi talep sahibine bildirilir", any(
         n["request_id"] == correction_id and "İK düzeltmesi" in n["message"] for n in notifications
     ))
 
-    # --- Bakiye -5 altı: deniz (14 hak, 12 kullanılan) 8 günlük izin -> son onayda DB mesajı kullanıcıya
+    # --- Bakiye -5 altı: Deniz'in 14 hak, 12 kullanılan seed bakiyesi başlangıç yılına aittir.
     dz = tok["deniz.arslan"]
     r = c.post(
         "/requests",
@@ -195,33 +200,33 @@ with TestClient(app, raise_server_exceptions=False) as c:
             "project_id": 12,
             "leave": {
                 "leave_type_id": 1,
-                "start_date": str(today + dt.timedelta(days=30)),
-                "end_date": str(today + dt.timedelta(days=37)),
+                "start_date": str(today),
+                "end_date": str(today + dt.timedelta(days=7)),
                 "day_count": 8,
             },
         },
     )
     k2 = r.json()["request_id"]
-    c.post(f"/requests/{k2}/submit", headers=dz)
+    c.post(f"/requests/{k2}/submit", headers=dz).raise_for_status()
     r = c.post(f"/requests/{k2}/decision", headers=tok["ayse.demir"], json={"decision": "APPROVED"})
     print("   adım1:", r.status_code, r.text[:90])
     steps = c.get(f"/requests/{k2}", headers=dz).json()["steps"]
     print("   adımlar:", [(s["step_no"], s["approver_id"], s["status"]) for s in steps])
     nxt = [s for s in steps if s["status"] == "PENDING"]
-    if nxt:
-        who = {101: "ayse.demir", 205: "kerem.aydin", 310: "selin.ozturk", None: "can.ozkan"}[
-            nxt[0]["approver_id"]
-        ]
-        r = c.post(f"/requests/{k2}/decision", headers=tok[who], json={"decision": "APPROVED"})
-        ok(
-            "-5 altı onay reddedilir (409 + anlamlı mesaj)",
-            r.status_code == 409 and "-5" in r.json()["detail"],
-            r.text[:140],
-        )
-        ok(
-            "reddedilen onayda talep PENDING kaldı",
-            c.get(f"/requests/{k2}", headers=dz).json()["status"] == "PENDING",
-        )
+    assert len(nxt) == 1, steps
+    who = {101: "ayse.demir", 205: "kerem.aydin", 310: "selin.ozturk", None: "can.ozkan"}[nxt[0]["approver_id"]]
+    r = c.post(f"/requests/{k2}/decision", headers=tok[who], json={"decision": "APPROVED"})
+    ok(
+        "-5 altı onay reddedilir (409 + anlamlı mesaj)",
+        r.status_code == 409 and "-5" in r.json()["detail"],
+        r.text[:140],
+    )
+    ok(
+        "reddedilen onayda talep PENDING kaldı",
+        c.get(f"/requests/{k2}", headers=dz).json()["status"] == "PENDING",
+    )
+    if r.status_code == 409:
+        c.post(f"/requests/{k2}/cancel", headers=dz).raise_for_status()
 
     # --- Masraf: EUR + TRY, fiş, 3 adım, ödeme
     png = io.BytesIO()

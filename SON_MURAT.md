@@ -1,19 +1,17 @@
 # SON_MURAT: Murat'ın bitirmesi gerekenler (son rapor ve teslim)
 
-**Sıra:** Emre her şeyi `main`'e birleştirdi → Ata işlerini bitirip kendisi `main`'e birleştirir ([SON_ATA.md](SON_ATA.md), hedef 3 Aralık 12:00) → **sen `main`'i çekip** kendi işlerini yapar ve teslim edersin. Teslim **3 Aralık Perşembe 23:59**; hedefin 22:00 (son saate bırakma).
-
-**Ata'yı bekleme (isteğe bağlı):** §1–§4'ü Emre'nin birleştirmesinden hemen sonra, Ata'dan bağımsız başlayabilirsin (`main`'i çekince). Yalnızca §5 (birleştirme) Ata'nın `main`'e birleştirmesini ister; Ata bitirince tekrar `git pull`.
+**2 Aralık durumu.** Ata'nın `a930564` değişikliği ve Emre'nin son backend değişiklikleri incelendi. [Birleşik son rapor](docs/rapor/SON_RAPOR.md), [PDF](output/pdf/SON_RAPOR.pdf) ve [teknik rapor](backend/REPORT.md) hazır. Ders sistemi teslimi **3 Aralık Perşembe 23:59**.
 
 Elinde hazır olan parçalar:
 
 | Parça | Dosya | Durum |
 |---|---|---|
-| Mimari, backend, AI, transaction, ortam | [backend/REPORT.md](backend/REPORT.md) | senin; güncellenecek (§2) |
+| Mimari, backend, AI, transaction, ortam | [backend/REPORT.md](backend/REPORT.md) | güncellendi |
 | Veritabanı: tasarım, kısıtlar, indeksler, roller, view, Q1–Q8, performans, ara rapordan farklar | [docs/rapor/EMRE_BOLUMLER.md](docs/rapor/EMRE_BOLUMLER.md) | hazır |
-| Normalizasyon (41 tablo) | [docs/rapor/EMRE_NORMALIZASYON.md](docs/rapor/EMRE_NORMALIZASYON.md) | hazır, **senin incelemeni bekliyor** (§3) |
-| Arayüz, veri üretimi, ekran görüntüleri | [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) | Ata kapatacak |
+| Normalizasyon (41 tablo) | [docs/rapor/EMRE_NORMALIZASYON.md](docs/rapor/EMRE_NORMALIZASYON.md) | incelendi |
+| Arayüz, veri üretimi, ekran görüntüleri | [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) | son rapora aktarıldı |
 | Test, yük, ajan, yerel model | [YUK_TESTI_RAPORU.md](YUK_TESTI_RAPORU.md) | hazır |
-| Proje tanımı, gereksinimler, EER, tablo listesi | [ARA_RAPOR.md](ARA_RAPOR.md) §1–4 | **uyarlanacak**, kimseye atanmamıştı |
+| Proje tanımı, gereksinimler, EER, tablo listesi | [SON_RAPOR.md](docs/rapor/SON_RAPOR.md) §1–3 | güncel EER ve şemaya uyarlandı |
 | Demo senaryosu | [YAPILACAKLAR.md](YAPILACAKLAR.md) §7 | hazır |
 
 ---
@@ -35,26 +33,28 @@ Emre yük testinde backend'de şunları değiştirdi. **Backend senin alanın**,
 | [ai.py](backend/workdesk/ai.py) | Menü yanıtı öğüne göre süzülür ("akşam yemeği") |
 | [compose.yaml](backend/compose.yaml) | `WEB_CONCURRENCY=2`, işçi başına `WORKDESK_AI_CONCURRENCY=4`, `UVICORN_TIMEOUT_KEEP_ALIVE=30` |
 
-- [ ] `cd backend && .venv/bin/pytest -q && .venv/bin/ruff check --config pyproject.toml .` (**153 geçti, 9 atlandı** beklenir).
-- [ ] **Canlı ODBC testleri** (9 test, Emre bu oturumda koşamadı): [README](backend/README.md) "Doğrulama" bölümündeki `WORKDESK_INTEGRATION=1 .venv/bin/pytest -m integration -q`, ve `backend/tests/live_e2e.py` (47 kontrol). İkisi de geçmeli.
-- [ ] `db/tests/run.sh` (279 SQL + 14 eşzamanlılık) geçmeli.
-- [ ] İsteğe bağlı: [loadtest/](loadtest/README.md) ile kendi makinende yük testini bir kez çalıştır (`stack.py up/data`, `functional.py`); 288 kontrol geçmeli.
+- [x] `pytest` 154 geçti, varsayılan koşuda 9 canlı test atlandı. Ruff temiz.
+- [x] Canlı PostgreSQL'de 9 ODBC ve 47 HTTP kontrolü geçti. Yıl değişimine denk gelen izin testi düzeltildi.
+- [x] `db/tests/run.sh` ile 279 SQL ve 14 eşzamanlılık kontrolü geçti.
+- [x] Taze izole toplu veride [fonksiyonel paket](loadtest/README.md) 289/289 geçti. Kaynak metninin açılması ayrıca doğrulandı.
+- [x] Ollama 0.40.18 ile 31/31 model kontrolü ve 11/11 asistan sorusu geçti.
+- [x] Mevcut yerel yığın yeniden derlendi. API hazır, 19 kontrolde sıfır ihlal, beş aktif mevzuat ve 60 EUR kaynaklı yanıt doğrulandı.
 
 ## 2. Teknik raporunu güncelle: [backend/REPORT.md](backend/REPORT.md) (M2/M4, 1 saat)
 
-- [ ] Test sayıları: **153 backend testi + 9 canlı ODBC**, **279 SQL + 14 eşzamanlılık**, canlı HTTP 47, fonksiyonel paket 288 (eski 150/278/10 yazıyor).
-- [ ] Mimari bölümüne: API **2 uvicorn işçisi** (yük testi: tek işçi ≈ 350, iki işçi ≈ 430 istek/sn), giriş sınırı ve model sınırı **işçi başına**, onay kutusu sorgusu ([YUK_TESTI_RAPORU §6](YUK_TESTI_RAPORU.md)). Bir paragraf ve [YUK_TESTI_RAPORU.md](YUK_TESTI_RAPORU.md)'ye atıf yeter.
+- [x] Test sayıları [teknik raporda](backend/REPORT.md#6-ölçümler-ve-doğrulama) güncellendi.
+- [x] Mimari bölümü iki Uvicorn işçisini, işçi başına sınırları ve onay kutusu sorgusunu açıklıyor.
 - [ ] Donanım tablosu **demo makinesiyle** aynı olsun (K3). Farklıysa Apple M5 / 24 GB değerlerini güncelle.
-- [ ] Yapay zekâ beyanın (Claude Code ve Codex kullanımın) duruyor; güncel kullanımla uyumlu mu kontrol et.
-- [ ] PDF'i yeniden üret: `backend/.venv/bin/python docs/diagram/build_report_pdf.py backend/REPORT.md --output output/pdf/MURAT_TEKNIK_RAPOR.pdf` (komut dosyanın başında).
+- [x] Murat'ın Codex kullanımı ve ekipteki Claude Code rol ajanları son rapora işlendi. Emre'nin kişisel beyan onayı O3'te açık.
+- [x] [Teknik rapor PDF'i](output/pdf/MURAT_TEKNIK_RAPOR.pdf) yeniden üretildi.
 
 ## 3. Emre'nin normalizasyonunu incele (M5, 30 dk)
 
 [docs/rapor/EMRE_NORMALIZASYON.md](docs/rapor/EMRE_NORMALIZASYON.md): 41 tablonun aday anahtarı, bağımlılığı, normal formu. Özellikle şunlara bak (kendi ön incelemen [REPORT.md §7](backend/REPORT.md)'de):
 
-- [ ] `request_type` sütunu dört alt tabloda sabit (∅ → request_type) ve bileşik FK gerekçesi mantıklı mı?
-- [ ] `approval_step`'te `delegation_id → approver_id, decided_by_id` (vekâletli satırlar) tespiti doğru mu? Backend bu iki alanı gerçekten böyle yazıyor (`decide()`).
-- [ ] `software_license` için "koltuk başına satır" notu, `receipt_file.sha256`, `leave_balance.used_days`: backend davranışıyla uyumlu mu?
+- [x] Dört alt tablodaki sabit `request_type` ve bileşik FK doğrulandı.
+- [x] Vekâletli karar bağımlılığının koşulu `decide()` ve DB tetikleyicisiyle karşılaştırıldı.
+- [x] Koltuk satırları, fiş özeti ve izin bakiyesi backend ve DDL ile karşılaştırıldı.
 - Yanlış ya da eksik gördüğün yeri Emre'ye söyle ya da dosyada düzelt; "Murat inceledi" notunu bölüm sonuna ekle. YAPILACAKLAR **M5** kutusunu işaretle.
 
 ## 4. Bağımsız işler (bugün/yarın sabah)
@@ -62,7 +62,7 @@ Emre yük testinde backend'de şunları değiştirdi. **Backend senin alanın**,
 - [ ] **O2: Dersin özgün yönergesini aç.** Son rapordaki **8 zorunlu başlığı** [YAPILACAKLAR.md](YAPILACAKLAR.md) O2'ye yaz; her başlığın hangi dosyadan geleceğini tabloya çevir. Proje planındaki [14 gereksinimi](PROJE_PLANI.md) de tek tek işaretle. (Yönerge repoda yok; bu iş yalnızca sende ya da Emre'de.)
 - [ ] **K6: Hocaya soru** (Emre ile kararlaştırın, kim yazar): B2E ürün kapsamı kabul mü; 250.000 satır koşulu hangi tablolar için? Cevap geldiyse rapora, gelmediyse "varsayım" olarak yaz ([PROJE_PLANI §1 notu](PROJE_PLANI.md)).
 - [ ] **M7: Ara raporun ders sisteminde yüklü olduğunu doğrula** (20 Ekim). Teslim kaydının ekran görüntüsünü al.
-- [ ] **K5: Rapor biçimi ve iskeleti.** `docs/rapor/SON_RAPOR.md` aç; başlıkları O2'deki 8 başlığa göre kur ve her başlığın altına kaynak dosyayı yaz. Öneri eşleme:
+- [x] **K5: Rapor biçimi ve iskeleti.** [Sekiz bölümlü rapor](docs/rapor/SON_RAPOR.md) ve [kaynak eşlemesi](YAPILACAKLAR.md#6-ortak-işler) hazır. Özgün yönerge teyidi O2'de açık.
   - Proje tanımı, gereksinimler, kullanıcı rolleri → [ARA_RAPOR.md](ARA_RAPOR.md) §1–2 (uyarla; hâlâ geçerli, tek fark yük/test bölümleri)
   - Kavramsal tasarım (EER) → ARA_RAPOR §3 + [docs/eer.png](docs/eer.png) (**Emre'nin yeni diyagramı**, `receipt_file.is_active` var)
   - Mantıksal tasarım, normalizasyon → [EMRE_NORMALIZASYON.md](docs/rapor/EMRE_NORMALIZASYON.md); ARA_RAPOR §4.7'nin BCNF cümlesi yerine onun §6 metni
@@ -71,39 +71,28 @@ Emre yük testinde backend'de şunları değiştirdi. **Backend senin alanın**,
   - Arayüz, veri üretimi, ekranlar → [ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md)
   - Test ve yük → [YUK_TESTI_RAPORU.md](YUK_TESTI_RAPORU.md) (özet + §7 bilinen sınırlar)
   - Demo senaryosu → [YAPILACAKLAR §7](YAPILACAKLAR.md)
-- [ ] **Resim yolları:** `docs/rapor/` içindeki dosyalar `../ekran/…`, `../eer.png` gibi göreli yollar kullanıyor. Tek dosyada birleştirirsen aynı klasörde (`docs/rapor/`) tut ve PDF'te resimlerin geldiğini kontrol et.
+- [x] PDF'de 24 ekran, EER ve ilişkisel şema doğrulandı.
 
 ## 5. Birleştir ve PDF'i derle (M9, Ata push ettikten sonra, 2 saat)
 
-- [ ] Ata `main`'e birleştirdikten sonra tekrar `git pull`; [ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md)'de `TODO` kalmadığını doğrula (`grep -rn TODO docs/rapor`).
+- [x] Yerel ve uzak `main` Ata'nın `a930564` commit'inde eşleşti. Ata bölümü alındı ve sunum makinesi doğrulaması A7'de izlendi.
 - [ ] **Yapay zekâ beyanı (O3):** üç beyanı tek bölümde birleştir: Murat (Codex + Claude), Ata ([ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) sonu), Emre ([EMRE_BOLUMLER.md §11](docs/rapor/EMRE_BOLUMLER.md)). Emre'nin metninde `TODO(Emre)` yorumu var: Emre'den onay iste, yorumu sil. Bu yük testi ajanları da (Claude alt ajanları) beyana dahil.
-- [ ] Rapordaki **sayılar tek yerde tutarlı** olsun: 41 tablo, **12 view**, 9 DB rolü, **18 indeks**, 8 sorgu, 153 + 9 backend testi, 279 SQL + 14 eşzamanlılık, 288 fonksiyonel kontrol.
-- [ ] **Bilinen sınırlar** bölümü: [YUK_TESTI_RAPORU §7](YUK_TESTI_RAPORU.md) (REVISE = ret, −5 yalnız son onayda, gün sayısı formdan, vb.) ve [TEST_RAPORU §6](TEST_RAPORU.md).
-- [ ] PDF: `backend/.venv/bin/python docs/diagram/build_report_pdf.py docs/rapor/SON_RAPOR.md --output output/pdf/SON_RAPOR.pdf`. PDF'i aç: sayfa kırılmaları, resimler, tablolar, Türkçe karakterler. **8 başlık eksiksiz** olmalı.
-- [ ] [output/pdf/DEMO_MEVZUAT.pdf](output/pdf/DEMO_MEVZUAT.pdf) güncel mi (masraf politikası 1.1 var; `backend/examples` değişmediyse tamam).
+- [x] Şema sayıları ve son test sonuçları doğrulandı. Önceki ölçümler kaynakları ve ortamlarıyla belirtildi.
+- [x] Bilinen sınırlar [son rapor §7.3'e](docs/rapor/SON_RAPOR.md) aktarıldı.
+- [x] [Son rapor PDF'i](output/pdf/SON_RAPOR.pdf) derlendi ve görsel doğrulaması yapıldı. Resmî sekiz başlığın teyidi O2'de açık.
+- [x] [Demo mevzuatı](output/pdf/DEMO_MEVZUAT.pdf) beş sayfa. Masraf politikası 1.1 ve 60 EUR metni doğrulandı.
 
 ## 6. Demo ve son okuma (2 saat)
 
-- [ ] **Demo provası (O4)** en az iki kez, demo makinesinde, [YAPILACAKLAR §7](YAPILACAKLAR.md) tablosuyla. Toplu veri (`datagen --reset` aynı gün) ve gerçek embedding'li 5 mevzuat yüklü olmalı. Dikkat: toplu veride 5.000 TL üstü masrafın başkanı `derya.tevetoglu`'dur. Adım 8'de izin son onayda reddedilir; adım 9–11 Emre'nin ([db/demo_db.sql](db/demo_db.sql)).
-- [ ] **Son okuma (O5):** raporu baştan sona oku, üçünüz de. Tutarsız sayı, eski ifade ("10 view", "tüm tablolar BCNF", "120 test") kalmasın.
+- [ ] **Demo provası (O4).** Murat'ın makinesindeki iki otomatik akış ve SQL demo tekrarları tamamlandı. Üç üyeli sunum provası ve seçilecek sunum makinesinde aynı gün veri hazırlığı açık. [Demo senaryosu](YAPILACAKLAR.md#7-demo-senaryosu)
+- [ ] **Son okuma (O5).** Murat'ın son okuması tamamlandı. Emre ve Ata'nın ortak okuması bekleniyor.
 
 ## 7. Teslim öncesi kontrol (YAPILACAKLAR §9) ve teslim (1 saat)
 
-- [ ] `pytest`, `ruff`, `db/tests/run.sh`, `npm run build` hepsi geçiyor.
-- [ ] **Sıfırdan kurulum** bir kez, ekipten başka birinin bilgisayarında ya da temiz bir klasörde (`backend/setup_local.py --with-models` yolu).
-- [ ] Repoda **`.env`, parola dosyası, veritabanı yedeği yok** (`git ls-files | grep -E '\.env|password|\.sql\.gz'`; `loadtest/.stack` `.gitignore`'da).
-- [ ] [PROJE_PLANI.md](PROJE_PLANI.md) faz kutuları (Faz 1 teslim, Faz 6 prova/rapor/teslim) ve [EKIP_GOREV_DURUMU.md](EKIP_GOREV_DURUMU.md) güncel; [YAPILACAKLAR.md](YAPILACAKLAR.md)'deki kutular işaretli.
-- [ ] PDF'ler güncel: `SON_RAPOR.pdf`, `MURAT_TEKNIK_RAPOR.pdf`, `DEMO_MEVZUAT.pdf`.
+- [x] `pytest`, `ruff`, `db/tests/run.sh`, `npm run build` geçti.
+- [x] Ayrı temiz klasörde `backend/setup_local.py --with-models` ve API hazırlığı doğrulandı. İki modelin sıfırdan indirilmesi güncel Ollama ile boş model dizininde ayrıca denendi.
+- [x] İzlenen dosyalar incelendi. Gerçek `.env`, parola ve DB yedek dosyaları depoda izlenmiyor.
+- [x] [Proje planı](PROJE_PLANI.md), [ekip durumu](EKIP_GOREV_DURUMU.md) ve [kapanış listesi](YAPILACAKLAR.md) güncellendi.
+- [x] Son rapor, teknik rapor ve demo mevzuatı PDF'leri güncel.
 - [ ] Teslim edilen kod `main` ile aynı (`git status` temiz, `git log origin/main` son commit'in). Son rapor ve PDF'ler de `main`'e push edilmiş olsun.
 - [ ] **O7: 3 Aralık 23:59'dan önce teslim et.** Teslim kaydının ekran görüntüsünü sakla.
-
-## Önerilen saatler (3 Aralık)
-
-| Saat | İş |
-|---|---|
-| Bugün | §1, §2, §3, §4 (O2, K6, M7, iskelet) |
-| 12:00 | Ata'nın `main`'e birleştirmesi (SON_ATA); sonra `git pull` |
-| 12:00–15:00 | §5 birleştirme, PDF |
-| 15:00–18:00 | §6 prova ×2, son okuma |
-| 18:00–21:00 | düzeltmeler, §7 kontrol |
-| 22:00 | teslim |

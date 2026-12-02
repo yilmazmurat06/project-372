@@ -9,6 +9,8 @@ görüntüleri ve demo provası hâlâ açıktır.
 
 ## Murat Yılmaz
 
+**2 Aralık güncellemesi.** Ata'nın alerjen filtresi ve bildirim kartı, Emre'nin backend ve SQL değişiklikleri incelendi. Virgüllü alerjen adları ve bildirim kartının erişilebilirliği düzeltildi. Normalizasyon incelemesi tamamlandı. [Ortak son rapor](docs/rapor/SON_RAPOR.md), [son rapor PDF'i](output/pdf/SON_RAPOR.pdf) ve [teknik rapor](backend/REPORT.md) hazır. Ders yönergesi, üye beyanı teyidi ve ders sistemi teslim kaydı ortak takipte.
+
 **27 Kasım güncellemesi.** Backend incelemesi ve düzeltmeleri tamamlandı. Teknik rapor, demo mevzuatı ve
 API menü listesi güncellendi. Ortak rapora aktarılacak mimari, backend ve AI bölümleri hazır.
 Kalan ortak girdiler ve ders sistemi teyidi [güncel listede](YAPILACAKLAR.md#2-murat-backend-ai).
@@ -39,7 +41,7 @@ Rapor bölümleri ([ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md)) ölçülen sat
 
 ## Emre İnci
 
-**2 Aralık güncellemesi.** Normalizasyon analizi, şema/EER diyagramları, veritabanı rapor bölümleri ve DB demo komutları hazır ([normalizasyon](docs/rapor/EMRE_NORMALIZASYON.md) · [rapor bölümleri](docs/rapor/EMRE_BOLUMLER.md) · [demo](db/demo_db.sql)). `checks.sql` taslakken iptal edilen masrafı ihlal saymıyordu; düzeltildi. Kalan: Murat'ın incelemesi, demo makinesinde deneme.
+**2 Aralık güncellemesi.** Normalizasyon, şema/EER, veritabanı raporu ve demo komutları hazır ([normalizasyon](docs/rapor/EMRE_NORMALIZASYON.md) · [rapor bölümleri](docs/rapor/EMRE_BOLUMLER.md) · [demo](db/demo_db.sql)). `checks.sql` taslakken iptal edilen masrafı yanlışlıkla ihlal sayıyordu. Kural düzeltildi ve Murat'ın normalizasyon okuması tamamlandı. SQL demo betiği 300.000 talepli izole veride sınandı. Ekip sunum provası açık.
 
 | Açık iş | Tamamlanma ölçütü |
 |---|---|
@@ -51,10 +53,10 @@ Rapor bölümleri ([ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md)) ölçülen sat
 
 ## Ortak teslim
 
-- **Son plan (2 Aralık).** Sıra: Emre `main`'e birleştirdi → Ata ([SON_ATA.md](SON_ATA.md), kendisi `main`'e birleştirir, hedef 3 Aralık 12:00) → Murat `main`'i çeker ([SON_MURAT.md](SON_MURAT.md), son rapor ve teslim, hedef 22:00). Teslim 3 Aralık 23:59.
+- **Son durum (2 Aralık).** Emre ve Ata'nın değişiklikleri `main`'de incelendi. Murat [son raporu](output/pdf/SON_RAPOR.pdf) derledi. Açık teslim kalemleri [SON_MURAT.md](SON_MURAT.md) üzerinden izleniyor. Teslim 3 Aralık 23:59.
 
 - **2 Aralık yük ve işlevsellik testi.** Kural tabanlı paket (288 kontrol), yerel model testi, 400 eşzamanlı kullanıcıya kadar yük ve 7 rol ajanı. Bulunan sorunların çoğu düzeltildi; API artık 2 işçiyle çalışır (`backend/compose.yaml`), onay kutusu sorgusu yeniden yazıldı. Açık ürün kararları raporun §7'sinde: [YUK_TESTI_RAPORU.md](YUK_TESTI_RAPORU.md). Güncellemeden sonra `cd backend && docker compose --profile local-db up --build -d` ile API'yi yeniden kurun.
 
 - **Menü kapsamı.** Çalışan rapor ekranı aylık departman harcamasını gösteriyor. Ara rapordaki onay süresi, izin kullanımı, lisans maliyeti ve yemek puanı analizlerinin SQL karşılıkları mevcut. Emre ve Ata, demoda hangi sonuçların SQL üzerinden gösterileceğini son raporda belirtmeli. [Rapor ekranı](frontend/src/pages/Reports.tsx) · [Analitik sorgular](db/queries)
-- **Son okuma ve prova.** Emre ve Ata kendi rapor bölümlerini teslim edince Murat bölümleri birleştirip PDF'i derleyecek. Üç üye sekiz zorunlu başlığı dersin özgün yönergesiyle karşılaştıracak ve proje planı §11'deki senaryoyu birlikte oynayacak. Farklı demo makinesi seçilirse ölçülen ortam bilgileri güncellenecek. [Faz planı ve demo senaryosu](PROJE_PLANI.md#10-faz-planı)
+- **Son okuma ve prova.** Birleşik raporun Murat kapsamındaki okuması tamamlandı. Üç üyeli son okuma, özgün yönergeyle başlık karşılaştırması ve ekip provası açık. Sunum makinesi seçildiğinde donanım ve yazılım ölçümleri kaydedilecek. [Faz planı ve demo senaryosu](PROJE_PLANI.md#10-faz-planı)
 - **Ders teyitleri.** Ekip, B2E ürün kapsamının kabulünü ve 250.000 satır koşulunun hangi işlem tablolarına uygulandığını hocanın yönergesiyle teyit etmeli. Ara rapor PDF'i repoda var. 20 Ekim yükleme kaydını Murat ders sisteminden doğrulayacak. Son rapor ve kodun teslimi proje planına göre **3 Aralık 2026 saat 23.59**. [Ders gereksinimleri](PROJE_PLANI.md#1-ders-yönergesinden-çıkan-zorunlu-maddeler)

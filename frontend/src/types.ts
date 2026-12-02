@@ -87,6 +87,7 @@ export interface MenuRow {
   calories: number | null;
   is_vegetarian: boolean;
   allergens: string | null;
+  allergen_names: string[];
   rating: number | null;
   my_rating?: number | null;
 }

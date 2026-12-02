@@ -37,6 +37,25 @@ Aşağıdaki liste, hocanın PDF'indeki zorunlu maddelerin özetidir. Plandaki h
 | 13 | **Ara rapor: 20 Ekim 2026, 23:59** | §10, Faz 1 |
 | 14 | **Son rapor: 3 Aralık 2026, 23:59** ve dönem sonu demo | §10, Faz 6 |
 
+2 Aralık uygulama ve rapor kontrolü, yukarıdaki özet üzerinden yapıldı. Resmî yönerge O2'de teyit edilecek.
+
+| # | Teslim kanıtı |
+|---:|---|
+| 1 | ✓ Miniworld, ihtiyaç ve roller [son rapor §1](docs/rapor/SON_RAPOR.md) |
+| 2 | ✓ [EER ve yapısal ilişkiler](docs/eer.png), rapor §2 |
+| 3 | ✓ [41 tablonun normalizasyonu](docs/rapor/EMRE_NORMALIZASYON.md), rapor §3 |
+| 4 | ✓ [DDL](db/schema.sql), [bütünlük kuralları](db/integrity.sql), rapor §4.1 |
+| 5 | ✓ 18 açık indeks ve ölçümler, rapor §4.2 ve §4.6 |
+| 6 | ✓ [9 DB rolü ve sütun izinleri](db/roles.sql), rapor §4.3 |
+| 7 | ✓ [COPY ve ölçülen hacimler](docs/rapor/ATA_BOLUMLER.md), rapor §6. Eşiğin hangi tablolara uygulandığı K6'da açık. |
+| 8 | ✓ Üç katmanlı uygulama ve ODBC, rapor §5.1 |
+| 9 | ✓ Commit ve rollback örnekleri, rapor §5.2 |
+| 10 | ✓ [12 view](db/views.sql), rapor §4.4 |
+| 11 | ✓ [Q1–Q8](db/queries), rapor §4.5 |
+| 12 | ✓ [EXPLAIN ölçümleri](db/perf/RESULTS.md) ve [demo betiği](db/demo_db.sql), rapor §4.6. Sunum provası O4'te açık. |
+| 13 | Açık. Ara rapor PDF'i hazır. Ders sistemi yükleme kaydı M7'de bekleniyor. |
+| 14 | Açık. [Son rapor PDF'i](output/pdf/SON_RAPOR.pdf) hazır. Ders teslimi ve dönem sonu demo henüz teyit edilmedi. |
+
 > ⚠️ **Miniworld notu:** Yönerge B2C ürün/hizmet üreten bir domain ya da "kendi startup fikrimiz" olmasını istiyor. Bizim sistem şirket içi kullanılıyor (B2E). Raporda bunu bir **startup ürünü** olarak sunacağız (bkz. §2.1): ürünü şirketlere ve KOBİ'lere satıyoruz, son kullanıcı ise o şirketlerin çalışanları. Konuyu hocayla kısaca teyit etmekte fayda var.
 
 ---
@@ -520,9 +539,9 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Gereksinim analizi metni (§2, §3) · **Murat** (yazım), Ata (ekran/menü gereksinimleri), Emre (gözden geçirme)
 - [x] EER diyagramı (`docs/eer.png`, `docs/diagram/build_eer.py`): superclass/subclass, weak entity, recursive ve ternary ilişkiler · **Emre**
 - [x] EER'den ilişkisel şemaya geçiş ve şema diyagramı (`ARA_RAPOR.md` §4 ve `docs/sema.png`) · **Emre**
-- [x] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre** (tablo bazında, [`docs/rapor/EMRE_NORMALIZASYON.md`](docs/rapor/EMRE_NORMALIZASYON.md)), Murat (gözden geçirme bekliyor)
+- [x] Fonksiyonel bağımlılıklar ve normalizasyon (1NF → BCNF) · **Emre**, [tablo bazında analiz](docs/rapor/EMRE_NORMALIZASYON.md), **Murat**, 2 Aralık incelemesi
 - [x] Tablo, anahtar ve kısıt listesi (§5, `TABLOLAR.md`, `db/schema.sql`) · **Emre**
-- [ ] Menü ve fonksiyon listesi (§8.2) (Murat API listesi: `backend/README.md`, `backend/REPORT.md` ve `/openapi.json` hazır; ortak ekran listesinin son okuması bekliyor) · **Ata** (menü/ekranlar), Murat (API fonksiyonları)
+- [x] Menü ve fonksiyon listesi · **Ata** (menü/ekranlar), **Murat** (API). [Güncel karşılaştırma](docs/MENU_KARSILASTIRMA.md) ve son rapor §5.5.
 - [x] İlk DDL taslağı (`db/schema.sql`) yazıldı (30 Ekim'de PostgreSQL 16 + pgvector üzerinde çalıştırılıp doğrulandı), ara raporla birlikte "o ana kadarki uyarlama" olarak teslim edilir · **Emre**
 - [x] Ara rapor PDF derlemesi: `output/pdf/ARA_RAPOR.pdf` (teslim teyidi değildir)
 - [ ] **Ara rapor PDF teslimi: 20 Ekim 23:59** · derleme ve teslim: **Murat**, son okuma: hepsi
@@ -570,11 +589,11 @@ Faz tarihleri proje takvimini, işaretli kutular repodaki çıktıları gösteri
 - [x] Ölçüm ortamının rapora ayrıca yazılması · **Emre** ([`EMRE_BOLUMLER.md`](docs/rapor/EMRE_BOLUMLER.md) §7.1). Performans ölçümleri 30 Ekim'de PostgreSQL **16.14** (Docker Desktop, varsayılan `shared_buffers`, tek bağlantı) üzerinde ve `db/perf/gen_perf_data.sql` scale=1 verisiyle (≈300 bin talep) yapıldı. Bu değerler Faz 6'daki demo ortamıyla (PostgreSQL 16.15) ve `data-gen` toplu yükleme hacmiyle (≈4,75M satır) karıştırılmamalı; ölçüm yeniden alınırsa iki ortam eşitlenir.
 
 ### Faz 6: Son Rapor ve Demo (27 Kasım – 3 Aralık) · Ortak (madde başına sorumlu belirtilmiştir)
-- [x] Murat’ın mimari/backend/AI teknik katkı raporu (`backend/REPORT.md`); ortak son rapora birleştirilecek
-- [ ] Son rapor (yönergedeki 8 başlık eksiksiz) · veritabanı tasarımı, kısıt, indeks ve sorgu bölümleri **Emre**; mimari, backend ve AI bölümleri **Murat**; arayüz ve veri üretimi bölümleri **Ata**
+- [x] Murat’ın mimari/backend/AI teknik katkı raporu [ortak son rapora](docs/rapor/SON_RAPOR.md) aktarıldı.
+- [ ] Son raporun ders yönergesi teyidi · [Sekiz bölümlü PDF](output/pdf/SON_RAPOR.pdf) hazır ve özgün yönerge karşılaştırması O2'de açık.
 - [x] Çalışan yerel demo ortamının donanımı, yazılımı ve VTYS sürümü · **Murat**. Ölçümler [teknik raporda](backend/REPORT.md). Ekip farklı bir sunum makinesi seçerse değerleri orada güncelleyecek. Performans ölçüm ortamı ayrıdır (Faz 5).
 - [x] Raporlar ekranı kapsamı: (b) seçildi (26 Kasım). Onay süreleri (`v_department_approval_duration`, Q2 mantığı) ve lisans maliyeti (`v_project_license_cost`, Q3 mantığı) view, GRANT, uç ve ekranla eklendi. Demo adım 11'de `EXPLAIN ANALYZE` ayrıca psql ile gösterilir.
-- [ ] Uygulama tanıtımı ve örnek kullanım ekran görüntüleri · **Ata**
+- [x] Uygulama tanıtımı ve 24 örnek kullanım ekran görüntüsü · **Ata**. Son rapor §5.5.
 - [ ] Demo senaryosu provası (§11) · hepsi. Senaryo adımları: 1–5 ve 8 Murat/Ata (uygulama akışı), 9–11 Emre (DB kısıtları, roller, `EXPLAIN ANALYZE`), 6–7 Murat/Ata
 - [ ] **Son rapor ve kod teslimi: 3 Aralık 23:59**
 

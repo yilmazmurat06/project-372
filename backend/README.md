@@ -28,7 +28,9 @@ python3 setup_local.py --with-models
 **Model bu bilgisayarda çalışır.** Önce [Ollama](https://ollama.com) kurulu ve açık olmalıdır; API
 konteyneri ona `host.docker.internal:11434` üzerinden bağlanır ve GPU kullanılır. Apple M5 Pro'da
 `qwen3.5:4b` ile mevzuat yanıtı ortalama 2,4 sn sürdü (Docker içindeki CPU modeliyle ~45 sn).
-Modeller: `ollama pull qwen3.5:4b` ve `ollama pull nomic-embed-text`.
+Kurulum `qwen3.5:4b` ve `nomic-embed-text` modellerinden yalnızca eksik olanları indirir.
+İlk indirmede kayıt sunucusu daha yeni bir Ollama sürümü isterse
+[güncel Ollama sürümünü](https://github.com/ollama/ollama/releases) kurup komutu tekrarlayın.
 
 Ollama kurulamıyorsa Docker içindeki CPU modeli yedek olarak kullanılabilir: `.env` içinde
 `WORKDESK_OLLAMA_URL=http://ollama:11434` yazın, komutlara `--profile docker-ai` ekleyin ve modelleri

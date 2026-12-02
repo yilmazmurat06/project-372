@@ -114,7 +114,7 @@ edilmişti. Durum makinesi `DRAFT → CANCELLED` geçişine izin verir ve taslak
 açılmamış (gönderilmemiş) iptal taslaklarını kapsam dışı bırakacak şekilde daraltıldı; aynı düzeltme döviz kuru
 kuralına da uygulandı. Düzeltilmiş kurallarla aynı veritabanında 2 Aralık'taki sonuç: 19 kontrol, 0 ihlal.
 
-<!-- TODO(A7): demo makinesinde datagen --reset sonrası sonucu ve tarihini yaz -->
+Murat 2 Aralık'ta ayrı, boş bir doğrulama veritabanında `datagen --reset` ile 4.762.559 satır ve 300.000 talep üretti. Yeni yükleme 19 denetimde sıfır ihlal verdi. Q5 on satır döndürdü. Ekip sunum makinesindeki yenileme A7 kapsamında izleniyor.
 
 ### Örnek kullanım
 

@@ -61,7 +61,7 @@ def compose(*args, input=None, capture=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--with-models", action="store_true",
-                        help="Sohbet/embedding modellerini bu bilgisayardaki Ollama'ya indir (GPU kullanır).")
+                        help="Bu bilgisayardaki Ollama'da eksik sohbet/embedding modellerini indir.")
     args = parser.parse_args()
     try:
         subprocess.run(["docker", "info"], check=True, capture_output=True)
@@ -99,7 +99,9 @@ def main():
                 "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=30)")
         if args.with_models:
             for model in MODELS:
-                subprocess.run(["ollama", "pull", model], check=True)
+                present = subprocess.run(["ollama", "show", model], capture_output=True).returncode == 0
+                if not present:
+                    subprocess.run(["ollama", "pull", model], check=True)
         print("API hazır: http://127.0.0.1:8000/docs")
         if not args.with_models:
             print("Mevzuat sohbeti için bilgisayarda Ollama çalışmalı; modeller için --with-models ekleyin.")

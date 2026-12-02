@@ -9,7 +9,7 @@ Kaynaklar: [proje planı](PROJE_PLANI.md), [ekip görev durumu](EKIP_GOREV_DURUM
 **Nasıl kullanılır:** İşi bitiren kutuyu `[x]` yapar, aynı commit'e ekler ve pushlar. Her maddede
 "**Bitti sayılır:**" ölçütü yazar. Güncel kod `main`'dedir; yeni işinizi `main`'den açtığınız bir dalda yapın.
 
-**Son plan (2 Aralık akşamı):** Emre kendi işlerini bitirip doğrudan `main`'e birleştirdi (PR yok). Sıra: **önce Ata** ([SON_ATA.md](SON_ATA.md)), işini bitirince kendisi `main`'e birleştirir; sonra **Murat** `main`'i çekip kendi işlerini yapar ([SON_MURAT.md](SON_MURAT.md)), son raporu birleştirip teslim eder.
+**Son durum (2 Aralık akşamı).** Emre ve Ata'nın değişiklikleri `main`'de incelendi. Murat'ın teslim takibi [SON_MURAT.md](SON_MURAT.md), birleşik metin [SON_RAPOR.md](docs/rapor/SON_RAPOR.md) ve [son rapor PDF'i](output/pdf/SON_RAPOR.pdf) üzerinden yürütülür.
 
 **Sınır:** Dersin özgün yönergesi repoda yok. Bu liste proje planındaki yönerge özetine dayanır;
 teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
@@ -69,17 +69,15 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 ## 1. Bugünkü toplantıda karar verilecekler
 
-- [ ] **K1. Eksik menü özellikleri** (§5'teki tablo): eklenecek mi, rapordaki menü listesinden mi çıkarılacak?
-      Öneri (2 Aralık, sıra Ata→Murat olduğu için backend gerektirmeyenler): yalnız **alerjen filtresi** ve **ana sayfada son bildirimler**
-      (ikisi de yalnız frontend) eklensin, kalanı raporda açıklansın. Tarih filtresi, yönetici lisans ekranı ve izin/puan raporları eklenmez.
+- [x] **K1. Menü kapsamı.** Ata yemekhaneye alerjen filtresi ve ana sayfaya son beş bildirimi ekledi. Tarih filtresi ve tüm lisans atamalarını listeleyen yönetim ekranı kapsam dışında. İzin kullanımı ve yemek puanı Q4–Q5 ile gösterilir. Araç müsaitliği araç takvimi ve onay ekranından izlenir.
 - [ ] **K2. Demo veritabanı:** küçük seed mi, toplu veri mi ([data-gen](data-gen/README.md), ≈4,75M satır)?
       Öneri: toplu veri; ders 250.000 satır istiyor. Provayı da aynı veriyle yapın.
       Dikkat: `datagen --reset` bütün tabloları boşaltır; sonrasında mevzuat belgeleri yeniden kontrol edilmeli.
 - [ ] **K3. Demo makinesi:** kimin bilgisayarı? Ollama ve modeller o makinede hazır olmalı.
 - [x] **K4. Düzeltmelerin `main`'e alınması:** 27 Kasım'da tek commit olarak alındı. Ekip incelemesi
       sonradan yapılacak (M1, A1).
-- [ ] **K5. Son rapor:** format, her bölümün teslim günü ve proje tanımı / gereksinim / EER bölümlerinin sahibi.
-- [ ] **K6. Hocaya soru:** B2E ürün kapsamı kabul mü; 250.000 satır koşulu hangi tablolar için? Kim soracak?
+- [x] **K5. Son rapor iskeleti.** Murat proje tanımı ve gereksinimleri ara rapordan uyarladı, Emre'nin EER ve şemasını ekledi ve ekip bölümlerini birleştirdi. Başlıklar için O2 teyidi açık.
+- [ ] **K6. Ders kapsamı teyidi.** Rapor, çalışanları hedefleyen müşteri başına kurulum modelini startup ürünü varsayımı olarak açıklar. 250.000 satır koşulunun hangi tablolara uygulandığına dair öğretim elemanı teyidi bekleniyor.
 
 ---
 
@@ -92,16 +90,12 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
       Sunum makinesinin bilgileri K3 ve ortak provada kesinleşecek.
 - [x] **M3. Demo mevzuatını yeniden üret.** [Demo PDF'inde](output/pdf/DEMO_MEVZUAT.pdf) masraf
       politikası 1.1 ve reddedilen veya iptal edilen talebin fişini yeniden kullanma kuralı var.
-- [ ] **M4. Son raporun mimari, backend ve AI bölümleri.** [Teknik rapor §2–5](backend/REPORT.md#2-mimari-ve-odbc-veri-erişimi)
-      ortak rapora aktarılmaya hazır. ODBC ve transaction örnekleri eklendi. Ortak metne aktarım M9'da yapılacak.
-- [ ] **M5. Emre'nin normalizasyon analizini gözden geçir** (E1). [Murat'ın ön incelemesi](backend/REPORT.md#7-ortak-rapora-aktarım) hazır.
-- [ ] **M6. Menü ve fonksiyon listesinde son okuma.** [API tarafı tamamlandı](backend/README.md#menü-ve-api-kapsamı).
-      Ata'nın ekran okuması ve ortak metne aktarım A3'te bekliyor.
+- [x] **M4. Son raporun mimari, backend ve AI bölümleri.** Mimari, ODBC ve transaction örnekleri [son rapor §5'e](docs/rapor/SON_RAPOR.md) aktarıldı.
+- [x] **M5. Emre'nin normalizasyon analizinin incelemesi.** Aday anahtarlar, koşullu bağımlılıklar, fiş ve lisans notları DDL ve iş akışlarıyla karşılaştırıldı. [İnceleme](docs/rapor/EMRE_NORMALIZASYON.md)
+- [x] **M6. Menü ve fonksiyon listesinin son okuması.** Ata'nın [ekran karşılaştırması](docs/MENU_KARSILASTIRMA.md) ve [API kapsamı](backend/README.md#menü-ve-api-kapsamı) ortak metne işlendi.
 - [ ] **M7. Ara raporun ders sistemine yüklendiğini doğrula** (20 Ekim teslimi; planda hâlâ işaretsiz).
-- [ ] **M8. K1'de ekleme kararı çıkarsa:** `GET /requests` için tarih aralığı parametreleri; gerekirse
-      yöneticinin tüm lisans atamalarını okuyacağı uç. Test ekle.
-- [ ] **M9. Son raporu birleştir ve PDF'i derle** (Emre ve Ata bölümlerini verince).
-      **Bitti sayılır:** tek PDF, yönergedeki 8 başlık eksiksiz.
+- [x] **M8. K1 kararı uygulandı.** Tarih aralığı ve tüm lisans atamalarını listeleme uçları bu sürümün kapsamı dışında.
+- [ ] **M9. Son raporu birleştir ve PDF'i derle.** [Tek PDF](output/pdf/SON_RAPOR.pdf) ve sekiz bölümlü [kaynak](docs/rapor/SON_RAPOR.md) hazır. Dersin özgün sekiz başlığıyla karşılaştırma O2'de açık.
 
 ---
 
@@ -116,10 +110,8 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
       başlangıç noktası).
       **Bitti sayılır:** son rapordaki menü listesi uygulamayla birebir aynı.
 - [x] **A4. K1'de ekleme kararı çıkarsa** eksik ekran özelliklerini ekle. (2 Aralık: yemekhanede alerjen filtresi ve ana sayfada son 5 bildirim eklendi; kalanlar raporda "arayüzde yoktur" olarak açıklandı.)
-- [x] **A5. Uygulama ekran görüntüleri** (repoda henüz yok): her rol için temel ekranlar ve demo akışı.
-      Gerçek kişisel veri içermesin.
-- [ ] **A6. Son raporun arayüz ve veri üretimi bölümleri** (taslak [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) teslim edildi; kalan `TODO`'lar [SON_ATA.md](SON_ATA.md)'de): kullanılan veri hacimleri, yükleme yöntemi
-      (`COPY`), örnek kullanım ve ekran görüntüleri.
+- [x] **A5. Uygulama ekran görüntüleri.** Sentetik hesaplarla alınmış 24 ekran görüntüsü [raporda](docs/rapor/SON_RAPOR.md) yer alır.
+- [x] **A6. Son raporun arayüz ve veri üretimi bölümleri.** [Ata'nın metni](docs/rapor/ATA_BOLUMLER.md) son rapora aktarıldı. Sunum makinesindeki veri kontrolü A7'de izleniyor.
 - [ ] **A7. Toplu veriyi demo makinesine yükle ve doğrula** (K2 toplu veri ise): `python -m datagen --reset`,
       ardından `db/checks.sql` → 0 ihlal.
 
@@ -150,19 +142,18 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 ---
 
-## 5. Ara raporda söz verilip ekranda bulunamayanlar
+## 5. Ara rapor ve güncel ekran kapsamı
 
-28 Kasım'da ekranlarda doğrulandı (A3). Satır satır karşılaştırma ve son rapor için menü tablosu:
-[docs/MENU_KARSILASTIRMA.md](docs/MENU_KARSILASTIRMA.md). K1'de karar verin.
+28 Kasım ekran karşılaştırması 2 Aralık K1 kararıyla güncellendi. [Tam ekran karşılaştırması](docs/MENU_KARSILASTIRMA.md)
 
-| Eksik | Not | Sahibi |
+| Özellik | Güncel kapsam | Sahibi |
 |---|---|---|
-| Taleplerim'de tarih filtresi | API'de de tarih parametresi yok | Murat (M8) + Ata |
-| Yemekhanede alerjen filtresi | Alerjen yalnız yazı olarak gösteriliyor | Ata |
-| Yeni araç talebinde müsaitlik kontrolü | Araç zaten onayda atanıyor; takvim Araçlar ekranında. Rapor metnini düzeltmek yeterli olabilir | Ata |
-| Yöneticinin lisans atamalarını görmesi | Yalnız "Lisanslarım" var | Murat + Ata |
-| Ana sayfada "son bildirimler" listesi | Yalnız okunmamış sayısı var; uç hazır, küçük iş | Ata |
-| Raporlarda izin kullanımı ve yemek puanları | Sorguları [db/queries](db/queries) altında; ekranda yok. Demoda SQL ile gösterileceği raporda yazılmalı | Ata + Emre |
+| Taleplerim'de tarih filtresi | Bu sürümde durum ve tür filtreleri var | Murat + Ata |
+| Yemekhanede alerjen filtresi | Seçilen alerjenlerden herhangi birini içeren yemekler gizlenir | Ata |
+| Yeni araç talebinde müsaitlik kontrolü | Araç takvimde görünür ve onay sırasında atanır | Ata |
+| Yöneticinin lisans atamalarını görmesi | Kişisel atamalar Lisanslarım ekranında | Murat + Ata |
+| Ana sayfada son bildirimler | Kullanıcıya ait son beş bildirim, tarih ve okunmamış sayısı görünür | Ata |
+| İzin kullanımı ve yemek puanları | Q4 ve Q5 [SQL sorguları](db/queries) üzerinden sunulur | Ata + Emre |
 
 ---
 
@@ -170,15 +161,23 @@ teslimden önce biriniz özgün PDF ile karşılaştırmalı (O2).
 
 - [x] **O1. Düzeltmeleri `main`'e al** (27 Kasım).
 - [ ] **O2. Dersin özgün yönergesini aç**, son rapordaki 8 zorunlu başlığı buraya yazın ve her birine sahip atayın.
-      Proje planındaki [14 gereksinimi](PROJE_PLANI.md#1-ders-yönergesinden-çıkan-zorunlu-maddeler) de tek tek işaretleyin.
-- [ ] **O3. Yapay zekâ kullanım beyanını güncelle.** [Ara rapor §8](ARA_RAPOR.md#8-yapay-zekâ-kullanım-beyanı)
-      yalnız tasarım aşamasını anlatıyor. Sonradan Claude Code test, hata düzeltme, kod ekleme ve belge
-      yazımında, Codex de backend çalışmasında kullanıldı. [Murat'ın beyanı](backend/REPORT.md#7-ortak-rapora-aktarım)
-      hazır. Emre ve Ata'nın beyanları ortak rapora eklenirken birleştirilecek.
-- [ ] **O4. Demo provası** (en az iki kez, demo makinesinde; §7).
-- [ ] **O5. Son okuma** (üçünüz de bütün raporu okuyun).
+      Depodaki 14 koşul tek tek [proje planında](PROJE_PLANI.md#1-ders-yönergesinden-çıkan-zorunlu-maddeler) eşlendi. Özgün PDF ile karşılaştırma açık.
+- [ ] **O3. Yapay zekâ kullanım beyanı.** Üç metin ve yük testi ajanları [son rapor §8.2'de](docs/rapor/SON_RAPOR.md) birleştirildi. Emre'nin taslak beyanı için üye onayı bekleniyor.
+- [ ] **O4. Ekip demo provası.** Murat'ın makinesinde iki otomatik akış ve SQL prova tekrarları geçti. Ekip sunum makinesi ve ortak sunum provası teyit edilecek.
+- [ ] **O5. Son okuma.** Murat'ın son okuması tamamlandı. Emre ve Ata'nın kontrolü bekleniyor.
 - [ ] **O6. Teslim öncesi kontrol** (§9).
 - [ ] **O7. Son rapor ve kodu teslim et:** 3 Aralık 23:59. Teslim kaydının ekran görüntüsünü saklayın.
+
+| Son rapor bölümü | İçerik sahibi | Kaynak |
+|---|---|---|
+| 1. Proje tanımı ve gereksinimler | Murat | [Ara rapor §1–2](ARA_RAPOR.md) |
+| 2. Kavramsal tasarım (EER) | Emre · aktarım Murat | [Ara rapor §3](ARA_RAPOR.md) ve [EER](docs/eer.png) |
+| 3. Mantıksal tasarım ve normalizasyon | Emre · inceleme Murat | [Normalizasyon](docs/rapor/EMRE_NORMALIZASYON.md) ve [şema](docs/sema.png) |
+| 4. Veritabanı uygulaması, sorgular ve performans | Emre | [Veritabanı raporu](docs/rapor/EMRE_BOLUMLER.md) |
+| 5. Uygulama mimarisi, backend ve arayüz | Murat ve Ata | [Teknik rapor](backend/REPORT.md) ve [Ata'nın bölümleri](docs/rapor/ATA_BOLUMLER.md) |
+| 6. Sentetik veri ve toplu yükleme | Ata | [Ata'nın bölümleri](docs/rapor/ATA_BOLUMLER.md) |
+| 7. Doğrulama ve bilinen sınırlar | Emre ve Murat | [Yük testi](YUK_TESTI_RAPORU.md) ve [test raporu](TEST_RAPORU.md) |
+| 8. Demo ve yapay zekâ kullanım beyanı | Ekip · derleme Murat | [Demo senaryosu](#7-demo-senaryosu) ve üye beyanları |
 
 ---
 
@@ -224,11 +223,11 @@ Hoca sorarsa bilinçli olarak bırakılan davranışlar: [test raporu §6](TEST_
 
 ## 9. Teslim öncesi kontrol
 
-- [ ] Backend: `backend/` içinde `.venv/bin/pytest -q` ve `.venv/bin/ruff check --config pyproject.toml .`
-- [ ] Veritabanı: `db/tests/run.sh` (hepsi geçmeli)
-- [ ] Frontend: `frontend/` içinde `npm run build`
-- [ ] Sıfırdan kurulum bir kez, ekipten başka birinin bilgisayarında denendi
-- [ ] Repoda `.env`, parola dosyası veya veritabanı yedeği yok
-- [ ] Proje planındaki faz kutuları ve [ekip görev durumu](EKIP_GOREV_DURUMU.md) güncel
-- [ ] PDF'ler güncel: son rapor, teknik rapor, demo mevzuatı
+- [x] Backend: 154 otomatik test, Ruff ve ayrı koşuda 9 ODBC ile 47 HTTP kontrolü geçti.
+- [x] Veritabanı: `db/tests/run.sh` ile 279 SQL ve 14 eşzamanlılık kontrolü geçti.
+- [x] Frontend: `npm run build` geçti.
+- [x] Sıfırdan kurulum ayrı temiz klasörde doğrulandı.
+- [x] Gerçek `.env`, parola ve veritabanı yedek dosyaları sürüm kontrolünde bulunmuyor.
+- [x] Proje planındaki faz kutuları ve [ekip görev durumu](EKIP_GOREV_DURUMU.md) güncel.
+- [x] [Son rapor](output/pdf/SON_RAPOR.pdf), [teknik rapor](output/pdf/MURAT_TEKNIK_RAPOR.pdf) ve [demo mevzuatı](output/pdf/DEMO_MEVZUAT.pdf) güncel.
 - [ ] Teslim edilen kod `main` ile aynı

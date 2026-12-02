@@ -452,7 +452,8 @@ def t_cafeteria():
     st, r = caf.post("/manage/dish", {"name": f"LT Yemek {RUN}", "category": "Ana Yemek", "calories": 450, "is_vegetarian": True})
     eq("FR10", "yemekhane sorumlusu yemek ekler", st, 200)
     dish = r["dish_id"]
-    st, r = caf.post("/manage/allergen", {"name": f"LT Alerjen {RUN}"})
+    allergen_name = f"LT Alerjen, katkı {RUN}"
+    st, r = caf.post("/manage/allergen", {"name": allergen_name})
     eq("FR10", "alerjen eklenir", st, 200)
     alg = r["allergen_id"]
     eq("FR10", "yemeğe alerjen bağlanır", caf.put(f"/manage/dish_allergen/{dish}/{alg}")[0], 200)
@@ -465,7 +466,10 @@ def t_cafeteria():
     menu_id = today_rows[0]["menu_id"]
     eq("FR10", "menüye yemek eklenir", caf.put(f"/manage/menu_item/{menu_id}/{dish}")[0], 200)
     m = next(x for x in X.mert.get("/menus", start=d)[1] if x["menu_id"] == menu_id and x["dish_id"] == dish)
-    check("FR10", "alerjen bilgisi menüde görünür", f"LT Alerjen {RUN}" in (m["allergens"] or ""), m)
+    check(
+        "FR10", "virgüllü alerjen adı menüde tek değer olarak döner",
+        m["allergens"] == allergen_name and m.get("allergen_names") == [allergen_name], m,
+    )
     check("FR10", "puan yokken my_rating null", m["my_rating"] is None, m)
     eq("FR10", "1–5 arası puan verilir", X.mert.put(f"/menus/{menu_id}/dishes/{dish}/rating", {"rating": 4, "comment": "iyi"})[0], 200)
     eq("FR10", "ikinci puan aynı kaydı günceller", X.mert.put(f"/menus/{menu_id}/dishes/{dish}/rating", {"rating": 5})[0], 200)
@@ -528,11 +532,14 @@ def t_assistant():
     lat = time.time() - t0
     eq("FR10a", "mevzuat sorusu POLICY niyetiyle yanıtlanır", (st, a2.get("intent")), (200, "POLICY"))
     check("FR10a", f"yanıt '60' (EUR) içerir ({lat:.1f} sn)", "60" in a2.get("content", ""), a2.get("content"))
-    check("FR10a", "yanıt kaynak belge gösterir", len(a2.get("sources", [])) >= 1, a2)
-    if a2.get("sources"):
-        s = a2["sources"][0]
-        st, chunks = X.mert.get(f"/policies/{s['doc_id']}")
-        check("FR10a", "kaynak metni görüntülenir", st == 200 and any(ch["chunk_no"] == s["chunk_no"] for ch in chunks), st)
+    sources = a2.get("sources") or []
+    check("FR10a", "yanıt kaynak belge gösterir", bool(sources), a2)
+    source_visible = False
+    if sources:
+        source = sources[0]
+        st, chunks = X.mert.get(f"/policies/{source['doc_id']}")
+        source_visible = st == 200 and any(ch["chunk_no"] == source["chunk_no"] for ch in chunks)
+    check("FR10a", "kaynak metni görüntülenir", source_visible, sources)
     st, a3 = X.mert.post(f"/chat/sessions/{sid}/messages", {"message": "Dünya kupasını kim kazandı?"})
     eq("FR10a", "kapsam dışı soru OTHER (modele gitmez)", a3.get("intent"), "OTHER")
     st, a4 = X.mert.post(f"/chat/sessions/{sid}/messages", {"message": "Kaç gün iznim kaldı?"})

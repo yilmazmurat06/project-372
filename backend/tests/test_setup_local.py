@@ -62,3 +62,26 @@ def test_orphaned_volume_is_preserved_without_generating_new_credentials(tmp_pat
     with pytest.raises(SystemExit):
         setup.main()
     assert not list(tmp_path.iterdir())
+
+
+def test_setup_with_models_downloads_only_missing_models(tmp_path, monkeypatch):
+    (tmp_path / ".env").touch()
+    monkeypatch.setattr(setup, "ROOT", tmp_path)
+    monkeypatch.setattr(setup, "prepare_config", lambda _root: {"admin": "fixture"})
+    monkeypatch.setattr(setup, "compose", lambda *a, **kw: CompletedProcess(a, 0, stdout="t\n"))
+    monkeypatch.setattr("sys.argv", ["setup_local.py", "--with-models"])
+    ollama_calls = []
+
+    def run(command, **_options):
+        if command[0] == "ollama":
+            ollama_calls.append(command)
+        missing = command == ["ollama", "show", "nomic-embed-text"]
+        return CompletedProcess(command, int(missing))
+
+    monkeypatch.setattr(setup.subprocess, "run", run)
+    setup.main()
+    assert ollama_calls == [
+        ["ollama", "show", "qwen3.5:4b"],
+        ["ollama", "show", "nomic-embed-text"],
+        ["ollama", "pull", "nomic-embed-text"],
+    ]
