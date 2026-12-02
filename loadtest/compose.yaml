@@ -1,0 +1,49 @@
+# Yük testi için izole yığın: ayrı Compose projesi (workdesk-lt), ayrı portlar (API 18000, DB 15432), ayrı volume'lar.
+# Geliştirme yığınına (backend/compose.yaml, 8000/5432) dokunmaz. Yönetim: loadtest/stack.py
+name: workdesk-lt
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: workdesk
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    command: ["postgres", "-c", "timezone=Europe/Istanbul", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=all", "-c", "track_io_timing=on", "-c", "max_connections=200"]
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ../db/integrity.sql:/docker-entrypoint-initdb.d/20-integrity.sql:ro
+      - ../db/functions.sql:/docker-entrypoint-initdb.d/30-functions.sql:ro
+      - ../db/views.sql:/docker-entrypoint-initdb.d/40-views.sql:ro
+      - ../db/indexes_analytics.sql:/docker-entrypoint-initdb.d/50-indexes_analytics.sql:ro
+      - ../db/roles.sql:/docker-entrypoint-initdb.d/60-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d workdesk"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    build: ../backend
+    env_file: .stack/env
+    environment:
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}   # uvicorn işçi sayısı (yük testi: 1, 2 ve 4 karşılaştırıldı)
+      WORKDESK_AI_CONCURRENCY: ${WORKDESK_AI_CONCURRENCY:-4}   # işçi başına eşzamanlı model sorusu; toplam = işçi × bu değer
+      UVICORN_TIMEOUT_KEEP_ALIVE: "30"
+    ports: ["127.0.0.1:18000:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: [receipts:/app/storage]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+volumes:
+  database:
+  receipts:
+secrets:
+  db_password:
+    file: .stack/db_password

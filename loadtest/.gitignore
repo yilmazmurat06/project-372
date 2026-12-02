@@ -1,0 +1,4 @@
+.stack/
+.venv/
+results/
+__pycache__/
