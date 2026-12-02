@@ -35,6 +35,8 @@ Yerel demo beş mevzuat belgesiyle kuruldu. BEM Asistan günlük yurt dışı ye
 
 ## Emre İnci
 
+**2 Aralık güncellemesi.** Normalizasyon analizi, şema/EER diyagramları, veritabanı rapor bölümleri ve DB demo komutları hazır ([normalizasyon](docs/rapor/EMRE_NORMALIZASYON.md) · [rapor bölümleri](docs/rapor/EMRE_BOLUMLER.md) · [demo](db/demo_db.sql)). `checks.sql` taslakken iptal edilen masrafı ihlal saymıyordu; düzeltildi. Kalan: Murat'ın incelemesi, demo makinesinde deneme.
+
 | Açık iş | Tamamlanma ölçütü |
 |---|---|
 | Tablo bazında normalizasyon | Her ilişki için aday anahtarları, iş kurallarından çıkan fonksiyonel bağımlılıkları ve ulaşılan normal formu gösterir. Murat'ın incelemesinde `software_product` için hem `product_id` hem de `(vendor, name)` doğrulandı. Dört talep alt tablosundaki sabit `request_type` alanını ve bileşik FK gerekçesini ayrıca açıklamak gerekir. Ara rapor §4.7'deki genel BCNF iddiası bu analizle güncellenmeli. |
@@ -44,6 +46,10 @@ Yerel demo beş mevzuat belgesiyle kuruldu. BEM Asistan günlük yurt dışı ye
 Şema diyagramı, tablo kataloğu, DDL, kısıtlar, roller, sekiz sorgu ve ölçüm tabloları mevcut. [Şema ve anahtarlar](ARA_RAPOR.md#4-mantıksal-tasarım-tablolar-ve-anahtarlar) · [Tablo kataloğu](TABLOLAR.md) · [Performans sonuçları](db/perf/RESULTS.md) · [Ölçümlerin yorumu](db/perf/ANALYSIS.md)
 
 ## Ortak teslim
+
+- **Son plan (2 Aralık).** Sıra: Emre `main`'e birleştirdi → Ata ([SON_ATA.md](SON_ATA.md), kendisi `main`'e birleştirir, hedef 3 Aralık 12:00) → Murat `main`'i çeker ([SON_MURAT.md](SON_MURAT.md), son rapor ve teslim, hedef 22:00). Teslim 3 Aralık 23:59.
+
+- **2 Aralık yük ve işlevsellik testi.** Kural tabanlı paket (288 kontrol), yerel model testi, 400 eşzamanlı kullanıcıya kadar yük ve 7 rol ajanı. Bulunan sorunların çoğu düzeltildi; API artık 2 işçiyle çalışır (`backend/compose.yaml`), onay kutusu sorgusu yeniden yazıldı. Açık ürün kararları raporun §7'sinde: [YUK_TESTI_RAPORU.md](YUK_TESTI_RAPORU.md). Güncellemeden sonra `cd backend && docker compose --profile local-db up --build -d` ile API'yi yeniden kurun.
 
 - **Menü kapsamı.** Çalışan rapor ekranı aylık departman harcamasını gösteriyor. Ara rapordaki onay süresi, izin kullanımı, lisans maliyeti ve yemek puanı analizlerinin SQL karşılıkları mevcut. Emre ve Ata, demoda hangi sonuçların SQL üzerinden gösterileceğini son raporda belirtmeli. [Rapor ekranı](frontend/src/pages/Reports.tsx) · [Analitik sorgular](db/queries)
 - **Son okuma ve prova.** Emre ve Ata kendi rapor bölümlerini teslim edince Murat bölümleri birleştirip PDF'i derleyecek. Üç üye sekiz zorunlu başlığı dersin özgün yönergesiyle karşılaştıracak ve proje planı §11'deki senaryoyu birlikte oynayacak. Farklı demo makinesi seçilirse ölçülen ortam bilgileri güncellenecek. [Faz planı ve demo senaryosu](PROJE_PLANI.md#10-faz-planı)
