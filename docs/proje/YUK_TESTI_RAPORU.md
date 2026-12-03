@@ -1,6 +1,6 @@
 # WorkDesk yük ve işlevsellik testi (2 Aralık 2026)
 
-Kod: `emre/db-teslim` dalı (`main` ede1234 üzerine). Test paketi: [`loadtest/`](loadtest/README.md). Her şey ayrı bir Docker yığınında (API 18000, DB 15432) çalıştı; geliştirme veritabanına dokunulmadı.
+Kod: `emre/db-teslim` dalı (`main` ede1234 üzerine). Test paketi: [`loadtest/`](../../loadtest/README.md). Her şey ayrı bir Docker yığınında (API 18000, DB 15432) çalıştı; geliştirme veritabanına dokunulmadı.
 
 ## 1. Sonuç
 
@@ -23,10 +23,10 @@ Yük testi iki şey buldu ve ikisi de düzeltildi: ana sayfa ve onay kutusu her 
 
 | Betik | Ne yapar |
 |---|---|
-| [`functional.py`](loadtest/functional.py) | 14 bölüm, 288 kontrol: izin (bakiye, −5 sınırı, iptal, İK düzeltmesi), masraf (3 para birimi, JPEG/PNG/PDF fiş, TL karşılığı, ödeme), fiş kuralları, araç çakışması, yazılım lisansı, vekâlet, yemekhane, asistan ve mevzuat yükleme, raporlar, yönetim, yetki matrisi, eşzamanlı yarışlar, sağlık ucu |
-| [`models_check.py`](loadtest/models_check.py) | Ollama doğrudan (embedding 768 boyut, anlamsal benzerlik, yapılandırılmış çıktı) ve BEM Asistan (11 soru; 1/4/8/12 eşzamanlı soru) |
-| [`load.py`](loadtest/load.py) | Gerçek hesapla giriş yapan sanal kullanıcılar: **çalışan ≈ %85** (gezinme, izin/masraf+fiş/araç/yazılım talebi, puan, bildirim, asistan, iptal), **onaylayıcı ≈ %10** (gelen kutusu → ayrıntı → karar, ADMIN/FINANCE rol adımları dahil), **finans** (ödeme), **yönetim** (rapor, arama, katalog). Çok süreçli üretici |
-| [`AGENT_BRIEF.md`](loadtest/AGENT_BRIEF.md) | Her rol için görev ve kurallar. Ajanlar yük çalışırken (100 SK, 25 dk) aynı yığında serbestçe gezdi |
+| [`functional.py`](../../loadtest/functional.py) | 14 bölüm, 288 kontrol: izin (bakiye, −5 sınırı, iptal, İK düzeltmesi), masraf (3 para birimi, JPEG/PNG/PDF fiş, TL karşılığı, ödeme), fiş kuralları, araç çakışması, yazılım lisansı, vekâlet, yemekhane, asistan ve mevzuat yükleme, raporlar, yönetim, yetki matrisi, eşzamanlı yarışlar, sağlık ucu |
+| [`models_check.py`](../../loadtest/models_check.py) | Ollama doğrudan (embedding 768 boyut, anlamsal benzerlik, yapılandırılmış çıktı) ve BEM Asistan (11 soru; 1/4/8/12 eşzamanlı soru) |
+| [`load.py`](../../loadtest/load.py) | Gerçek hesapla giriş yapan sanal kullanıcılar: **çalışan ≈ %85** (gezinme, izin/masraf+fiş/araç/yazılım talebi, puan, bildirim, asistan, iptal), **onaylayıcı ≈ %10** (gelen kutusu → ayrıntı → karar, ADMIN/FINANCE rol adımları dahil), **finans** (ödeme), **yönetim** (rapor, arama, katalog). Çok süreçli üretici |
+| [`AGENT_BRIEF.md`](../../loadtest/AGENT_BRIEF.md) | Her rol için görev ve kurallar. Ajanlar yük çalışırken (100 SK, 25 dk) aynı yığında serbestçe gezdi |
 
 ## 3. Fonksiyonel kapsam
 
@@ -88,8 +88,8 @@ Tek süreçli bir asyncio üreticisi (httpx) boş `/health/live` ucunda bile ≈
 ## 6. Düzeltmeler
 
 Yük testi:
-1. **Onay kutusu / ana sayfa sorgusu** ([main.py](backend/workdesk/main.py)): `OR`/`EXISTS` bileşimi 27.600 bekleyen adımın hepsini tarıyordu (117 bin tampon, sıradan çalışan için bile). Üç indeks dostu dala bölündü (kişiye atanan, role atanan, vekâletten gelen); 5 hesapta sonuç kümesi **birebir aynı**, sıradan kullanıcı için 26,8 → 4,7 ms. Çağrı başına ortalama 23,7 → 9,6 ms.
-2. **API işçi sayısı** ([backend/compose.yaml](backend/compose.yaml)): `WEB_CONCURRENCY=2`; model sınırı işçi başına 4; `UVICORN_TIMEOUT_KEEP_ALIVE=30` (varsayılan 5 sn'de boşta kalan bağlantı kapanırken istemci yeniden kullanınca 20 binde 4 istek "Server disconnected" alıyordu; düzeltmeden sonra 0).
+1. **Onay kutusu / ana sayfa sorgusu** ([main.py](../../backend/workdesk/main.py)): `OR`/`EXISTS` bileşimi 27.600 bekleyen adımın hepsini tarıyordu (117 bin tampon, sıradan çalışan için bile). Üç indeks dostu dala bölündü (kişiye atanan, role atanan, vekâletten gelen); 5 hesapta sonuç kümesi **birebir aynı**, sıradan kullanıcı için 26,8 → 4,7 ms. Çağrı başına ortalama 23,7 → 9,6 ms.
+2. **API işçi sayısı** ([backend/compose.yaml](../../backend/compose.yaml)): `WEB_CONCURRENCY=2`; model sınırı işçi başına 4; `UVICORN_TIMEOUT_KEEP_ALIVE=30` (varsayılan 5 sn'de boşta kalan bağlantı kapanırken istemci yeniden kullanınca 20 binde 4 istek "Server disconnected" alıyordu; düzeltmeden sonra 0).
 3. **Ödeme bekleyenler** artık en yeni önce (toplu veride 3.381 eski bekleyen vardı; yeni onaylanan masraf 68. sayfadaydı, demo adım 4'ü bozardı).
 
 Ajan bulguları:

@@ -29,7 +29,7 @@ h3 { font-size: 12pt; margin-top: 16px; page-break-after: avoid; }
 h4, h5 { break-after: avoid; }
 table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 8.8pt; page-break-inside: auto; }
 tr { page-break-inside: avoid; }
-th, td { border: 1px solid #999; padding: 3px 6px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th, td { border: 1px solid #999; padding: 3px 6px; vertical-align: top; text-align: left; overflow-wrap: normal; word-break: normal; hyphens: none; }
 th { background: #eee; }
 code { font-family: Menlo, monospace; font-size: 8.6pt; background: #f3f3f3; padding: 0 2px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
@@ -46,7 +46,7 @@ p:has(> img:only-child):has(+ p > em:only-child) { break-after: avoid; }
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, nargs="?", default=ROOT / "ARA_RAPOR.md")
+    parser.add_argument("source", type=Path, nargs="?", default=ROOT / "docs/proje/ARA_RAPOR.md")
     parser.add_argument("--output", type=Path, default=ROOT / "ARA_RAPOR.pdf")
     args = parser.parse_args()
     source, output = args.source.resolve(), args.output.resolve()

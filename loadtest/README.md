@@ -1,7 +1,7 @@
 # WorkDesk yük ve işlevsellik testi
 
 Tekrar çalıştırılabilir test paketi. Geliştirme yığınına dokunmaz: ayrı Compose projesi (`workdesk-lt`), ayrı portlar, ayrı volume'lar.
-Sonuçlar ve yorum: [YUK_TESTI_RAPORU.md](../YUK_TESTI_RAPORU.md).
+Sonuçlar ve yorum: [YUK_TESTI_RAPORU.md](../docs/proje/YUK_TESTI_RAPORU.md).
 
 | Dosya | Ne yapar |
 |---|---|

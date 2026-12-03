@@ -29,7 +29,7 @@ eşzamanlı iki izin onayında −5 sınırı (ikinci işlem kilitte bekleyip re
 ### 1. [Orta] [DB] HR hesap/parola ucu `excluded.password_hash` ile en az yetkiyle çalışmıyor
 `backend/workdesk/admin.py:202-208` — `INSERT ... ON CONFLICT (employee_id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash`.
 PostgreSQL, `excluded.<kolon>` okumalarında o kolonda **SELECT** yetkisi ister. `workdesk_hr` yetkilendirme modeli gereği parola özetlerini okuyamaz
-(`YETKILENDIRME_MODELI.md` §3.1), bu yüzden ifade `42501` ile reddedilir ve uç 503 verir.
+(`docs/proje/YETKILENDIRME_MODELI.md` §3.1), bu yüzden ifade `42501` ile reddedilir ve uç 503 verir.
 Sınama: `db/tests/03_role_grants.sql` ("hr: excluded.password_hash biçimi reddedilir"). Değerleri parametre olarak bağlayan biçim
 (`DO UPDATE SET username = ?, password_hash = ?`) en az yetkiyle çalışır ve testlidir.
 **Öneri:** `excluded.*` yerine parametreleri iki kez bağlayın. DB'yi gevşetmek (HR'ye özet okuma) önerilmez: tüm çalışanların bcrypt özetlerine çevrimdışı saldırıya kapı açar.
@@ -37,7 +37,7 @@ Sınama: `db/tests/03_role_grants.sql` ("hr: excluded.password_hash biçimi redd
 ### 2. [Orta] [Kod] FINANCE ve ADMIN başkalarının taslak talep ve fişlerini okuyabiliyor
 `backend/workdesk/workflow.py:111-119` (`can_read`) — `expense.pay` yetkisi olan herkes **her** masraf talebini, `asset.manage` yetkisi olan herkes **her** araç/yazılım talebini
 durumundan bağımsız okuyabiliyor. `download_receipt` (`main.py:281`) aynı kontrolü kullandığı için FINANCE, başka çalışanların **DRAFT** masraflarının fiş görsellerini de indirebilir.
-`YETKILENDIRME_MODELI.md` §5 "ilgili işlem için yetkili servis kullanıcısı" der; ödeme/atama için ilgili durum APPROVED/FULFILLED'dır.
+`docs/proje/YETKILENDIRME_MODELI.md` §5 "ilgili işlem için yetkili servis kullanıcısı" der; ödeme/atama için ilgili durum APPROVED/FULFILLED'dır.
 **Öneri:** finans için `status IN ('APPROVED','FULFILLED')`, varlık yönetimi için `status <> 'DRAFT'` koşulu ekleyin; `GET /requests/{id}` ve `/receipts/{id}` için "başka çalışanın taslağı" testi yazın.
 
 ### 3. [Düşük] [DB] Taslak güncellemesi `request_type` kolonunu da SET ediyor
@@ -83,7 +83,7 @@ Durum geçişleri (`submit`, `decide`, `cancel`, `pay`) ve yeniden atama diziler
 
 **18 Kasım güncellemesi.** Aşağıdaki 11–15 numaralı istekler bu dalda uygulandı.
 Yetkiler, yanıt alanları ve eski veritabanlarında uygulanacak izin güncellemesi
-[backend kullanım kılavuzunda](backend/README.md#arayüz-için-okuma-uçları) yer alıyor.
+[backend kullanım kılavuzunda](../../backend/README.md#arayüz-için-okuma-uçları) yer alıyor.
 Arayüzdeki bağlantı işleri [ekip görev durumunda](EKIP_GOREV_DURUMU.md) listeleniyor.
 
 Frontend'de iki ekran kaldı: **Vekâlet** ve **Yönetim**. İkisinin de yazma uçları hazır (`POST /delegations`, `admin.py` içindeki `PUT`/`DELETE` uçları), ama kayıtları **okuyan/listeleyen** uç yok. Bu yüzden kullanıcı vekili veya üzerinde işlem yapacağı çalışanı ancak numarasını elle yazarak seçebiliyor. Aşağıdakiler eklenirse iki ekran da tamamlanır. Öncelik sırasıyla:

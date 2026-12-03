@@ -1,4 +1,4 @@
-"""TABLOLAR.md'deki şemayı tek sayfalık bir HTML posterine dönüştürür.
+"""docs/proje/TABLOLAR.md'deki şemayı tek sayfalık bir HTML posterine dönüştürür.
 
 Kullanım:
     python3 docs/diagram/build_schema.py

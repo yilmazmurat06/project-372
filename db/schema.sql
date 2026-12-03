@@ -1,5 +1,5 @@
 -- WorkDesk: veritabanı şeması (PostgreSQL 16 + pgvector)
--- Kaynak: ARA_RAPOR.md §4 ve PROJE_PLANI.md §5. Rol/GRANT ve view dosyaları ayrıdır (roles.sql, views.sql).
+-- Kaynak: docs/proje/ARA_RAPOR.md §4 ve docs/proje/PROJE_PLANI.md §5. Rol/GRANT ve view dosyaları ayrıdır (roles.sql, views.sql).
 -- Doğrulama: PostgreSQL 16 + pgvector üzerinde hatasız çalışır (db/tests/run.sh). Tablolar arası kurallar integrity.sql içindedir.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;  -- EXCLUDE kısıtlarında '=' operatörü için

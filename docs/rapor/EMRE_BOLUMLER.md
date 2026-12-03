@@ -18,7 +18,7 @@ PostgreSQL 16 ve pgvector (mevzuat parçalarının anlamsal araması) kullanıl�
 | Üçlü ilişki | `meal_rating (employee_id, menu_id, dish_id)`; `(menu_id, dish_id) → menu_item` bileşik FK'si menüde olmayan yemeğin puanlanmasını engeller |
 | Türetilmiş nitelikler | Masraf toplamı, TL karşılığı, kalan izin günü saklanmaz, view ile hesaplanır |
 
-Tasarım kararlarının ayrıntısı ve tablo kataloğu: [TABLOLAR.md](../../TABLOLAR.md). Normalizasyon: [EMRE_NORMALIZASYON.md](EMRE_NORMALIZASYON.md).
+Tasarım kararlarının ayrıntısı ve tablo kataloğu: [TABLOLAR.md](../proje/TABLOLAR.md). Normalizasyon: [EMRE_NORMALIZASYON.md](EMRE_NORMALIZASYON.md).
 
 ## 2. Kısıtlar
 
@@ -102,7 +102,7 @@ Ayrıca üç `EXCLUDE` kısıtı GiST indeksi kullanır; araç çakışma kısı
 Backend süper kullanıcıyla değil, işleme göre ayrılmış **8 sınırlı servis rolüyle** bağlanır; dokuzuncu rol (`workdesk_admin`) yalnızca kurulum ve migration içindir
 ve nesnelerin sahibidir. Hiçbir rol süper kullanıcı değildir, `BYPASSRLS` yoktur, roller birbirinin yetkisini miras almaz (`NOINHERIT`). Backend her bağlantıda
 `current_user`, `rolsuper` ve `rolbypassrls` değerlerini doğrular. Kullanıcıların kendi veritabanı hesabı yoktur; kimlik, rol ve kayıt kapsamı backend'de denetlenir
-([Yetkilendirme Modeli](../../YETKILENDIRME_MODELI.md)).
+([Yetkilendirme Modeli](../proje/YETKILENDIRME_MODELI.md)).
 
 `db/roles.sql` önce `PUBLIC`'ten ve tüm rollerden her şeyi alır (`REVOKE ALL`), sonra hedefli verir. Yeni nesneler otomatik yetki kazanmaz (`ALTER DEFAULT PRIVILEGES`).
 
@@ -247,7 +247,7 @@ Demodan önce `data-gen` verisi demo gününde yeniden üretilmelidir (≈ 1,5 d
 | Normalizasyon | "tüm tablolar BCNF" | Tablo bazında gösterildi; 34 tablo BCNF, 7 tabloda gerekçeli sapma ([EMRE_NORMALIZASYON.md](EMRE_NORMALIZASYON.md)) |
 | Onaylı iznin iptali | tanımsızdı | Başlangıç gününden itibaren yalnızca İK düzeltebilir (gerekçe zorunlu, gerçek aktör denetim kaydında) |
 
-Veri bütünlüğü ve kısıt tasarımı, 17 Ekim tasarım incelemesinde ([REVIEW.md](../../REVIEW.md)) bulunan yedi bulgunun tamamını kapatır (alt tür tamlığı, onaylayıcı seçimi, vekâlet kaydı, iptal edilen araç rezervasyonu, Q2/Q3 için eksik veri, kardinalite, izin bakiyesi yaşam döngüsü).
+Veri bütünlüğü ve kısıt tasarımı, 17 Ekim tasarım incelemesinde ([REVIEW.md](../proje/REVIEW.md)) bulunan yedi bulgunun tamamını kapatır (alt tür tamlığı, onaylayıcı seçimi, vekâlet kaydı, iptal edilen araç rezervasyonu, Q2/Q3 için eksik veri, kardinalite, izin bakiyesi yaşam döngüsü).
 
 ## 10. Veritabanı demosu
 
@@ -261,7 +261,6 @@ Demo adım 9–11 komutları tek dosyadadır: [`db/demo_db.sql`](../../db/demo_d
 
 ## 11. Yapay zekâ kullanım beyanı (Emre)
 
-<!-- TODO(Emre): kendi kullanımına göre düzelt -->
 Veritabanı çalışmasında Anthropic'in **Claude** aracı (Claude Code) kullanıldı: tasarım belgelerinin ve DDL taslağının hazırlanması, EER ve şema diyagramlarını üreten betikler, bütünlük
 tetikleyicileri ve testleri, performans ölçüm betikleri, analitik sorguların gözden geçirilmesi, hata ayıklama ve bu bölümler ile normalizasyon analizinin taslağı. Projenin konusu,
 kapsamı, kısıt ve yetki kararları ile ölçümlerin yorumu Emre'ye aittir. Üretilen SQL ve metin Emre tarafından incelenmiş, gerçek bir PostgreSQL 16 örneğinde çalıştırılarak

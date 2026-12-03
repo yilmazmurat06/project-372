@@ -1,5 +1,5 @@
 -- WorkDesk: küçük, deterministik demo/test seed'i (BEM Software Technology örnek organizasyonu)
--- TABLOLAR.md'deki örnek kimlikleri (101, 205, 1042, 310, 412 ...) kullanır. Backend entegrasyon testleri ve demo içindir.
+-- docs/proje/TABLOLAR.md'deki örnek kimlikleri (101, 205, 1042, 310, 412 ...) kullanır. Backend entegrasyon testleri ve demo içindir.
 -- Büyük hacimli sentetik veri (data-gen/) bu seed ile AYNI veritabanına yüklenmez: ikisinden biri seçilir.
 -- Demo hesapların ortak parolası YALNIZCA yerel geliştirme içindir: db/README.md.
 -- Kurulum sırası: schema.sql -> integrity.sql -> functions.sql -> views.sql -> roles.sql -> seed_minimal.sql
@@ -7,7 +7,7 @@ SET client_min_messages = warning;
 
 BEGIN;
 
--- Roller (YETKILENDIRME_MODELI.md §2)
+-- Roller (docs/proje/YETKILENDIRME_MODELI.md §2)
 INSERT INTO app_role (role_id, code) VALUES
     (1, 'EMPLOYEE'), (2, 'PROJECT_LEAD'), (3, 'DEPT_HEAD'), (4, 'HR'), (5, 'FINANCE'), (6, 'CAFETERIA'), (7, 'ADMIN');
 
@@ -100,7 +100,7 @@ INSERT INTO software_product (product_id, vendor, name, license_model, monthly_c
     (2, 'GitHub', 'Copilot Business', 'PER_SEAT', 720.00),
     (3, 'Figma', 'Figma Professional', 'PER_SEAT', 560.00);
 
--- Onay kuralları (ARA_RAPOR.md §6.2; eşikler örnek değerdir)
+-- Onay kuralları (docs/proje/ARA_RAPOR.md §6.2; eşikler örnek değerdir)
 INSERT INTO approval_rule (rule_id, request_type, step_no, approver_kind, min_amount) VALUES
     (1, 'LEAVE', 1, 'PROJECT_LEAD', NULL), (2, 'LEAVE', 2, 'DEPT_HEAD', NULL),
     (3, 'EXPENSE', 1, 'PROJECT_LEAD', NULL), (4, 'EXPENSE', 2, 'FINANCE', NULL), (5, 'EXPENSE', 3, 'DEPT_HEAD', 5000.00),

@@ -1,5 +1,5 @@
 -- Rol yetkileri. "OK" satırları backend'in (backend/workdesk/*.py) o havuzda gerçekten çalıştırdığı SQL'lerdir;
--- "DENY" satırları YETKILENDIRME_MODELI.md §9 kabul testleridir (demo adım 10: ham tabloya erişim -> permission denied).
+-- "DENY" satırları docs/proje/YETKILENDIRME_MODELI.md §9 kabul testleridir (demo adım 10: ham tabloya erişim -> permission denied).
 \set ON_ERROR_STOP on
 \ir _helpers.sql
 BEGIN;

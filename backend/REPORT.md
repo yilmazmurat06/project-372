@@ -18,7 +18,7 @@ birlikte `main` dalındadır.
 27 Kasım güncellemesi taslak düzenlemeyi, düzeltme istemeyi, vekâlet
 sonlandırmayı, onay yeniden atamayı ve karar bağlamını arayüze taşıdı.
 Raporlara onay süresi ve proje lisans maliyeti eklendi.
-[Değişikliklerin test raporu](../TEST_RAPORU.md)
+[Değişikliklerin test raporu](../docs/proje/TEST_RAPORU.md)
 
 2 Aralık güncellemesi onay kutusunun sorgusunu ve API süreç
 yapılandırmasını değiştirdi. Ödeme bekleyen masraflar en yeniden
@@ -27,7 +27,7 @@ referansı, karar bağlamında kullanılan kur görünür. Geçersiz durum ve
 tür filtreleri 422, menüde bulunmayan yemeği puanlama 404 döndürür.
 Yönetim güncellemeleri yalnız gönderilen alanları değiştirir. Yemek
 takviminde alerjen filtresi ve ana sayfada son beş bildirim bulunur.
-[2 Aralık değişiklikleri ve yük raporu](../YUK_TESTI_RAPORU.md#6-düzeltmeler)
+[2 Aralık değişiklikleri ve yük raporu](../docs/proje/YUK_TESTI_RAPORU.md#6-düzeltmeler)
 
 ## 2. Mimari ve ODBC veri erişimi
 
@@ -52,7 +52,7 @@ Kayıt sahibi, atanmış onaycı, onay rolü ve vekâlet kapsamı API tarafında
 denetlenir. Örneğin FINANCE kullanıcısı onayda `app` havuzunu,
 ödeme işleminde `finance` havuzunu kullanır. Raporlarda ADMIN ve FINANCE
 şirket kapsamına, DEPT_HEAD başkanı olduğu departmanlara erişir.
-[Rapor kapsamı](workdesk/main.py) · [Uygulama rolleri](../YETKILENDIRME_MODELI.md)
+[Rapor kapsamı](workdesk/main.py) · [Uygulama rolleri](../docs/proje/YETKILENDIRME_MODELI.md)
 
 Compose varsayılan olarak iki Uvicorn işçisi çalıştırır. IP başına
 dakikada 20 giriş denemesi sınırı ve aynı anda dört mevzuat sorusu
@@ -61,7 +61,7 @@ sınırı her işçinin kendi sürecinde uygulanır. HTTP keep-alive süresi
 ayrı indeks dostu sorgu dallarından alır. Adayların güncel onay
 yetkisi ayrıca denetlenir. 200 sanal kullanıcılı aynı ortamda bir
 işçi 335, iki işçi 433 istek/sn verdi. Beş hesapta önceki aday
-listesiyle eşleşme doğrulandı. [2 Aralık yük ölçümü](../YUK_TESTI_RAPORU.md)
+listesiyle eşleşme doğrulandı. [2 Aralık yük ölçümü](../docs/proje/YUK_TESTI_RAPORU.md)
 
 ## 3. Backend iş akışları ve transaction örnekleri
 
@@ -154,7 +154,7 @@ Asistanın erişimi yetkili menü ve mevzuat view'ları ile sohbet
 kayıtlarıyla sınırlıdır. İzin, masraf ve diğer onay akışları insan
 kararı ve iş kurallarıyla yürür. Küçük model, lisans onayı veya otel
 gibi açık uçlu sorularda birden fazla kuralı karıştırabilir.
-[Asistan uygulaması](workdesk/ai.py) · [Model testleri](../TEST_RAPORU.md)
+[Asistan uygulaması](workdesk/ai.py) · [Model testleri](../docs/proje/TEST_RAPORU.md)
 
 Beş kurgusal politika `backend/examples/` dizininde tutulur. Masraf
 politikası sürüm 1.1, ret veya iptalden sonra fişin yeniden kullanılmasını
@@ -190,7 +190,7 @@ politikasının yayındaki sürümü kontrol edilir.
 | Toplu veri | 4.762.559 satır ve 300.000 taleple 19 bütünlük kuralı sıfır ihlal bildirdi. |
 | Yerel model | Son izole koşuda Ollama 0.40.18 ile 31/31 kontrol ve 11/11 soru geçti. 12 eşzamanlı soruda 8 kaynaklı yanıt ve 4 yoğunluk yanıtı alındı. |
 
-[SQL koşucusu](../db/tests/run.sh) · [Canlı HTTP senaryoları](tests/live_e2e.py) · [Fonksiyonel paket ve yük testi](../YUK_TESTI_RAPORU.md)
+[SQL koşucusu](../db/tests/run.sh) · [Canlı HTTP senaryoları](tests/live_e2e.py) · [Fonksiyonel paket ve yük testi](../docs/proje/YUK_TESTI_RAPORU.md)
 
 ### Yük testi
 
@@ -198,7 +198,7 @@ politikasının yayındaki sürümü kontrol edilir.
 yürütüldü. İstek üreten araç ve servisler aynı Apple M5 Pro
 (15 çekirdek) makinede çalıştı. Docker'a 7,7 GB ayrıldı. Aşağıdaki p95
 değeri, isteklerin %95'inin tamamlandığı süreyi gösterir.
-[Test raporu §2 ve §5](../TEST_RAPORU.md)
+[Test raporu §2 ve §5](../docs/proje/TEST_RAPORU.md)
 
 | Sanal kullanıcı | Önce istek/sn | Önce p95 | Sonra istek/sn | Sonra p95 |
 |---:|---:|---:|---:|---:|
@@ -220,7 +220,7 @@ mevzuat sorusunda model sınırıyla diğer istekler en çok 66 ms sürdü.
 sanal kullanıcıda p95 245 ms, 400 kullanıcıda 969 ms ölçüldü.
 100 kullanıcıyla 25 dakikada 451.599 istek hata kaydedilmeden
 tamamlandı. İstek üreticisinin yapısı ve yığın yapılandırması ilk
-testten farklıdır. [İkinci yük koşusu](../YUK_TESTI_RAPORU.md#5-yük-sonuçları)
+testten farklıdır. [İkinci yük koşusu](../docs/proje/YUK_TESTI_RAPORU.md#5-yük-sonuçları)
 
 ### Ortam kayıtları
 
@@ -254,7 +254,7 @@ Mimari, backend ve asistan bölümleri Emre'nin veritabanı ve
 performans bölümleri ile Ata'nın arayüz ve veri üretimi metinleriyle
 [son raporda](../docs/rapor/SON_RAPOR.md) birleştirildi. Ders
 yönergesiyle birebir başlık karşılaştırması ekip teslim planında
-takip ediliyor. [Ekip teslim planı](../YAPILACAKLAR.md)
+takip ediliyor. [Ekip teslim planı](../docs/proje/YAPILACAKLAR.md)
 
 **Yapay zekâ kullanım beyanı.** Murat, Codex'i backend, ODBC ve
 transaction kodunu inceleme ve düzenlemede, testleri yürütüp sonuçlarını

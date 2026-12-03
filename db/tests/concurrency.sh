@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Eşzamanlılık: aynı çalışanın izin onayları sıralanır. Sonraki işlem güncel bakiyeyi ve onaylı izinleri görür.
-# YETKILENDIRME_MODELI.md §9: "İki ayrı izin onayı kalan bakiyeyi -5'in altına indirdiğinde işlemlerden biri reddedilir."
+# docs/proje/YETKILENDIRME_MODELI.md §9: "İki ayrı izin onayı kalan bakiyeyi -5'in altına indirdiğinde işlemlerden biri reddedilir."
 #
 # Fixture KALICI yazılır (iki ayrı oturum gerekir); bu yüzden yalnızca db/tests/run.sh'ın tek kullanımlık container'ında çalışır.
 set -euo pipefail

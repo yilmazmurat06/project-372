@@ -1,6 +1,6 @@
 # WorkDesk backend — Murat Yılmaz
 
-Bu dizin `PROJE_PLANI.md` Faz 3, Faz 4b ve Murat’a atanmış Docker ortamı kapsamındadır.
+Bu dizin `docs/proje/PROJE_PLANI.md` Faz 3, Faz 4b ve Murat’a atanmış Docker ortamı kapsamındadır.
 11 Kasım izin iptali kuralı backend, `db/functions.sql` ve yetkilendirme belgesinde birlikte uygulanmıştır.
 
 ## Durum
@@ -136,7 +136,7 @@ yöntem API'yi de Docker'da çalıştırmaktır.
 
 Aynı anda modele giden mevzuat sorusu sayısı `WORKDESK_AI_CONCURRENCY` ile sınırlıdır
 (**işçi başına**, Compose varsayılanı 4; API 2 işçiyle çalıştığı için en çok 8). `WEB_CONCURRENCY` (varsayılan 2) uvicorn işçi sayısıdır;
-yük testinde tek işçi ≈ 350, iki işçi ≈ 460 istek/sn verdi ([yük testi raporu](../YUK_TESTI_RAPORU.md)). Giriş sınırı da işçi başınadır. Fazlası beklemeden "asistan yoğun" yanıtı alır; sınır olmadan yaklaşık
+yük testinde tek işçi ≈ 350, iki işçi ≈ 460 istek/sn verdi ([yük testi raporu](../docs/proje/YUK_TESTI_RAPORU.md)). Giriş sınırı da işçi başınadır. Fazlası beklemeden "asistan yoğun" yanıtı alır; sınır olmadan yaklaşık
 40 eşzamanlı soru bütün API'yi yanıtsız bırakıyordu.
 
 **Mevcut veritabanında** (26 Kasım öncesi kurulum) yemek takvimi indeksini bir kez ekleyin;
@@ -382,5 +382,5 @@ backend/.venv/bin/python docs/diagram/build_report_pdf.py backend/examples --out
 ```
 
 Demo mevzuatı PDF'i beş sayfadır. Kaynak `.txt` dosyaları ayrı ayrı veya birleşik PDF
-olarak `/policies` üzerinden yüklenebilir. Ara raporun başvurduğu [tablo kataloğu](../TABLOLAR.md) repodadır.
+olarak `/policies` üzerinden yüklenebilir. Ara raporun başvurduğu [tablo kataloğu](../docs/proje/TABLOLAR.md) repodadır.
 PDF üretilmesi teslimin veya ortak son okumanın tamamlandığı anlamına gelmez.

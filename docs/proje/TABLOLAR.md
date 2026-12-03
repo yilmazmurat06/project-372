@@ -4,9 +4,9 @@
 
 Bu belge, [PROJE_PLANI.md](PROJE_PLANI.md) ve [ARA_RAPOR.md](ARA_RAPOR.md) içindeki tasarıma göre veritabanındaki **tüm tabloları**, kolon başlıklarıyla ve birbiriyle tutarlı örnek satırlarla gösterir. Örnek şirket: **BEM Software Technology**.
 
-![WorkDesk veritabanı şeması](docs/sema.png)
+![WorkDesk veritabanı şeması](../sema.png)
 
-> Görsel [docs/diagram/build_schema.py](docs/diagram/build_schema.py) ile üretilir. Şema değişince betik güncellenip yeniden çalıştırılır, ardından HTML çıktısı headless Chrome ile PNG'ye çevrilir.
+> Görsel [docs/diagram/build_schema.py](../diagram/build_schema.py) ile üretilir. Şema değişince betik güncellenip yeniden çalıştırılır, ardından HTML çıktısı headless Chrome ile PNG'ye çevrilir.
 
 ## Özet
 

@@ -75,7 +75,7 @@ Kod: `test/bug-duzeltmeleri` dalı (`main` 3d83a90 üzerine; 27 Kasım'da `main`
 | Parola doğrulaması veritabanı bağlantısını tutuyordu | Bağlantı dışına alındı | 150 eşzamanlı girişte diğer istekler 5,2 sn → 47 ms |
 | 45 eşzamanlı mevzuat sorusu sistemi yanıtsız bırakabiliyordu | En fazla 4 soru modele gider | Diğer istekler en fazla 66 ms |
 
-**Asistan artık bilgisayarın GPU'sunda** çalışıyor (`qwen3.5:4b`, bilgisayardaki Ollama). Docker içindeki CPU modeli `docker-ai` profiliyle yedek olarak duruyor ([backend kılavuzu](backend/README.md)).
+**Asistan artık bilgisayarın GPU'sunda** çalışıyor (`qwen3.5:4b`, bilgisayardaki Ollama). Docker içindeki CPU modeli `docker-ai` profiliyle yedek olarak duruyor ([backend kılavuzu](../../backend/README.md)).
 
 **Asistanın sınırı:** Küçük model bazen cevabı bulanıklaştırıyor. "Yazılım lisansını kim onaylar?" cevabında ADMIN adımının her zaman gerektiği net değil. Otel sorusunda doğru "Evet" derken yemek limitini karıştırabiliyor. Demoda hazır soruları kullanmak güvenli.
 
@@ -90,10 +90,10 @@ Kod: `test/bug-duzeltmeleri` dalı (`main` 3d83a90 üzerine; 27 Kasım'da `main`
 
 ## 7. Yapmanız gerekenler
 
-1. **Mevcut veritabanınızı güncelleyin** ([komut](db/README.md#mevcut-veritabanını-güncelleme)). Güncellemeden yeni API sağlıklı açılmaz.
+1. **Mevcut veritabanınızı güncelleyin** ([komut](../../db/README.md#mevcut-veritabanını-güncelleme)). Güncellemeden yeni API sağlıklı açılmaz.
 2. API'yi yeniden kurun: `backend/` içinde `docker compose --profile local-db up --build -d`.
 3. Bilgisayarda Ollama açık olsun. `nomic-embed-text` indirildi; `backend/.env` içindeki Ollama adresi ve model adı güncellendi.
-4. Demo gününde [demo yenileme komutunu](db/README.md#demo-gününden-önce) çalıştırın; mevzuat belgelerini yükleyin (masraf politikası metni güncellendi).
+4. Demo gününde [demo yenileme komutunu](../../db/README.md#demo-gününden-önce) çalıştırın; mevzuat belgelerini yükleyin (masraf politikası metni güncellendi).
 5. **8000 portu boş olmalı.** Test sırasında bu portu başka bir program kullanıyordu; port doluyken proje başlamaz.
 6. Arayüz için `frontend` içinde `npm ci` (ekip üyeleri de).
 7. `main`'e alınan değişiklikleri ekiple inceleyin. Şema değişikliği, ara rapordaki fiş kısıtından farklıdır; son raporda belirtilmeli.

@@ -1,6 +1,6 @@
 # Ara rapor §6 menü listesi ve uygulama karşılaştırması (A3)
 
-28 Kasım 2026, Ata. [Ara rapor §6](../ARA_RAPOR.md) tablosu `frontend/src` koduyla satır satır karşılaştırıldı;
+28 Kasım 2026, Ata. [Ara rapor §6](proje/ARA_RAPOR.md) tablosu `frontend/src` koduyla satır satır karşılaştırıldı;
 ekranlar A1 testinde (28 Kasım) uygulamada da denendi. Son rapordaki menü tablosu için kaynak budur.
 
 ## 1. Satır satır sonuç

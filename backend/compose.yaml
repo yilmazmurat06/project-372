@@ -33,7 +33,7 @@ services:
       WORKDESK_OLLAMA_URL: ${WORKDESK_OLLAMA_URL:-http://host.docker.internal:11434}
       # Docker (CPU) profilinde ilk mevzuat yanıtı birkaç dakika sürebilir.
       WORKDESK_AI_TIMEOUT: ${WORKDESK_AI_TIMEOUT:-300}
-      # Yük testi (loadtest/, bkz. YUK_TESTI_RAPORU.md): uvicorn işçi sayısı varsayılan 2. Model sınırı ve giriş sınırı işçi başınadır:
+      # Yük testi (loadtest/, bkz. docs/proje/YUK_TESTI_RAPORU.md): uvicorn işçi sayısı varsayılan 2. Model sınırı ve giriş sınırı işçi başınadır:
       # toplam eşzamanlı model sorusu = WEB_CONCURRENCY × WORKDESK_AI_CONCURRENCY (2 × 4 = en çok 8), giriş sınırı 2 × 20 deneme/dk.
       # Keep-alive 30 sn: varsayılan 5 sn'de boşta kalan bağlantıyı sunucu kapatırken istemci yeniden kullanmaya çalışınca
       # nadiren 'Server disconnected' hatası oluşuyordu (400 eşzamanlı kullanıcıda 20 binde 4 istek).

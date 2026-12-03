@@ -1,5 +1,5 @@
 -- WorkDesk: tablolar arası bütünlük kuralları (PostgreSQL 16)
--- schema.sql'deki bildirimsel kısıtlara ek olarak, REVIEW.md'de "açık" kalan ve tek tabloyla ifade edilemeyen
+-- schema.sql'deki bildirimsel kısıtlara ek olarak, docs/proje/REVIEW.md'de "açık" kalan ve tek tabloyla ifade edilemeyen
 -- kuralları veritabanında uygular. Kurulum sırası: schema.sql -> integrity.sql -> functions.sql -> views.sql -> roles.sql
 -- Yeniden çalıştırılabilir (idempotent).
 --

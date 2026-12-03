@@ -1,7 +1,7 @@
 # WorkDesk — Tasarım İncelemesi
 
 **Tarih:** 17 Ekim 2026  
-**İncelenen dosyalar:** `PROJE_PLANI.md`, `ARA_RAPOR.md`, `TABLOLAR.md` ve `docs/diagram/build_schema.py`
+**İncelenen dosyalar:** `docs/proje/PROJE_PLANI.md`, `docs/proje/ARA_RAPOR.md`, `docs/proje/TABLOLAR.md` ve `docs/diagram/build_schema.py`
 
 > **19 Ekim 2026 güncellemesi:** Yetkilendirme kararları [YETKILENDIRME_MODELI.md](YETKILENDIRME_MODELI.md) belgesine taşındı ve proje belgeleri buna göre güncellendi. Aşağıdaki bulgular 17 Ekim tarihli tasarım incelemesini korur. Özellikle vekâletin asıl onaylayıcıyı koruması ve kayıt bazlı onay kontrolü artık tasarım kararıdır; Uzaktan alınan güncellemeler ayrıca DDL taslağı (`db/schema.sql`), EER diyagramı ve tasarım düzeltmeleri içerir. Bu not eski bulguların tamamının yeniden test edildiği anlamına gelmez; backend yetkilendirmesi, SQL roller ve yetki testleri henüz tamamlanmış değildir.
 
@@ -30,7 +30,7 @@ Repoda henüz çalıştırılabilir SQL şeması bulunmadığından bu inceleme 
 
 ### 1. [P1] Talebin tam olarak bir alt türe ait olması garanti edilmiyor
 
-**Kaynak:** `ARA_RAPOR.md`, §3.2 ve §4.2.
+**Kaynak:** `docs/proje/ARA_RAPOR.md`, §3.2 ve §4.2.
 
 EER tasarımında `Request` özelleştirmesi disjoint ve total olarak tanımlanmış. Alt tablolarda yalnızca `request_id` üzerinden PK/FK bulunması, aynı talebin hem `leave_request` hem `expense_request` içinde bulunmasını engellemez. Hiçbir alt tabloya bağlı olmayan bir talep de oluşabilir. Üst tablodaki `request_type` CHECK kısıtı, alt tabloyla eşleşmeyi tek başına sağlamaz.
 
@@ -38,7 +38,7 @@ EER tasarımında `Request` özelleştirmesi disjoint ve total olarak tanımlanm
 
 ### 2. [P1] Bazı senaryolarda onaylayıcı seçimi belirsiz
 
-**Kaynak:** `ARA_RAPOR.md`, §4.2 ve §6.2; `TABLOLAR.md`, §1.7 ve §2.1.
+**Kaynak:** `docs/proje/ARA_RAPOR.md`, §4.2 ve §6.2; `docs/proje/TABLOLAR.md`, §1.7 ve §2.1.
 
 `request.project_id` boş olabilir ama varsayılan ilk onaylayıcı proje lideridir. Projeye bağlı olmayan bir çalışanın talebinin kime gideceği tanımlanmamış. Birden fazla FINANCE veya ADMIN çalışanı varsa hangisinin seçileceği de belirsizdir.
 
@@ -48,7 +48,7 @@ Kendi talebini onaylama durumu örneklerde de ortaya çıkıyor: 500004 numaral�
 
 ### 3. [P2] Vekâletin kaydedilme biçimi belgeler arasında çelişiyor
 
-**Kaynak:** `PROJE_PLANI.md`, §8.3; `TABLOLAR.md`, §2.8–2.9.
+**Kaynak:** `docs/proje/PROJE_PLANI.md`, §8.3; `docs/proje/TABLOLAR.md`, §2.8–2.9.
 
 Plan, aktif vekâlet varsa onay adımının vekile atanacağını söylüyor. Tablo örneğinde ise asıl onaylayıcı `approver_id=101` olarak korunmuş ve vekil yalnızca `decided_by_id=233` olarak kaydedilmiş.
 
@@ -58,7 +58,7 @@ Doğrudan vekile atama asıl yetki sahibinin bilgisini kaybettirebilir. Asıl ki
 
 ### 4. [P2] İptal edilen araç rezervasyonu aracı meşgul tutabilir
 
-**Kaynak:** `ARA_RAPOR.md`, §4.2; `PROJE_PLANI.md`, §5.4.
+**Kaynak:** `docs/proje/ARA_RAPOR.md`, §4.2; `docs/proje/PROJE_PLANI.md`, §5.4.
 
 Tanımlanan exclusion constraint aynı araçtaki bütün zaman aralıklarını kapsıyor. Talep `CANCELLED` veya `REJECTED` olduğunda araç ve tarih alanları korunursa kayıt yeni rezervasyonları engellemeyi sürdürür.
 
@@ -66,7 +66,7 @@ Tanımlanan exclusion constraint aynı araçtaki bütün zaman aralıklarını k
 
 ### 5. [P2] Bazı analitik raporlar için gerekli veri eksik
 
-**Kaynak:** `PROJE_PLANI.md`, §9.1; `ARA_RAPOR.md`, §4.2–4.5.
+**Kaynak:** `docs/proje/PROJE_PLANI.md`, §9.1; `docs/proje/ARA_RAPOR.md`, §4.2–4.5.
 
 | Rapor | Sorun | Öneri |
 |---|---|---|
@@ -75,7 +75,7 @@ Tanımlanan exclusion constraint aynı araçtaki bütün zaman aralıklarını k
 
 ### 6. [P2] Bazı kardinaliteler ilişkisel kısıtlarla örtüşmüyor
 
-**Kaynak:** `ARA_RAPOR.md`, §3.3, §4.1 ve §4.5.
+**Kaynak:** `docs/proje/ARA_RAPOR.md`, §3.3, §4.1 ve §4.5.
 
 - `Department headed_by Employee` 1:1 olarak tanımlanmış ama `head_employee_id` üzerinde UNIQUE yok. Mevcut tanım bir çalışanın birden fazla departmanı yönetmesine izin verir. Bu isteniyorsa kardinalite değişmelidir; istenmiyorsa UNIQUE eklenmelidir.
 - `ExpenseItem–ReceiptFile` ilişkisinde iki tarafın katılımı zorunlu denmiş. Fiş üzerindeki FK + UNIQUE, her kalemin mutlaka fişi olmasını sağlamaz; yalnızca kalem başına en fazla bir fişi sınırlar. FK kolonlarının zorunluluğu da açıkça tanımlanmalıdır.
@@ -85,7 +85,7 @@ Tanımlanan exclusion constraint aynı araçtaki bütün zaman aralıklarını k
 
 ### 7. [P2] Zorunlu alanlar ve izin bakiyesi yaşam döngüsü tamamlanmamış
 
-**Kaynak:** `ARA_RAPOR.md`, §4.2–4.3; `PROJE_PLANI.md`, §8.3.
+**Kaynak:** `docs/proje/ARA_RAPOR.md`, §4.2–4.3; `docs/proje/PROJE_PLANI.md`, §8.3.
 
 Ayrıntılı tabloda `expense_item.amount`, `request.request_type` ve `request.status` için CHECK bulunuyor ama NOT NULL yazmıyor. CHECK tek başına NULL değerleri engellemez.
 
@@ -106,10 +106,10 @@ Ayrıntılı tabloda `expense_item.amount`, `request.request_type` ve `request.s
 
 ## Belgeler arası küçük tutarsızlıklar
 
-1. `TABLOLAR.md`, örnek satırların birbiriyle tutarlı olduğunu söylüyor. Ancak referans verilen 412, 233 ve 150 çalışanları ile 498870 ve 497120 talepleri örneklerde bulunmuyor. Kısmi örnekler olduğu açıkça belirtilmeli; seed veri olarak kullanılacaksa eksik kayıtlar tamamlanmalı.
-2. `PROJE_PLANI.md` §5.3 içinde ödeme alanı `amount`, diğer belgelerde `amount_try`. İsimler eşitlenmeli.
-3. Plan ve katalogda 11 view var; `ARA_RAPOR.md` §5 listesinden `v_active_delegations` eksik.
-4. `ARA_RAPOR.md` §4.7 içindeki tüm tabloların BCNF olduğu iddiası henüz tablo bazında kanıtlanmış değil. Fonksiyonel bağımlılıklar ve aday anahtarlar gösterilmeli. Başka tablolardan hesaplanabilen her alan otomatik olarak BCNF ihlali değildir; `used_days` için asıl konu güncelleme tutarlılığıdır.
+1. `docs/proje/TABLOLAR.md`, örnek satırların birbiriyle tutarlı olduğunu söylüyor. Ancak referans verilen 412, 233 ve 150 çalışanları ile 498870 ve 497120 talepleri örneklerde bulunmuyor. Kısmi örnekler olduğu açıkça belirtilmeli; seed veri olarak kullanılacaksa eksik kayıtlar tamamlanmalı.
+2. `docs/proje/PROJE_PLANI.md` §5.3 içinde ödeme alanı `amount`, diğer belgelerde `amount_try`. İsimler eşitlenmeli.
+3. Plan ve katalogda 11 view var; `docs/proje/ARA_RAPOR.md` §5 listesinden `v_active_delegations` eksik.
+4. `docs/proje/ARA_RAPOR.md` §4.7 içindeki tüm tabloların BCNF olduğu iddiası henüz tablo bazında kanıtlanmış değil. Fonksiyonel bağımlılıklar ve aday anahtarlar gösterilmeli. Başka tablolardan hesaplanabilen her alan otomatik olarak BCNF ihlali değildir; `used_days` için asıl konu güncelleme tutarlılığıdır.
 
 ## Veritabanı dersi için uygunluk ve kapsam
 
@@ -126,7 +126,7 @@ Ayrıntılı tabloda `expense_item.amount`, `request.request_type` ve `request.s
 
 ### Ders yönergesi açısından teyit edilmesi gerekenler
 
-**Kaynak:** `PROJE_PLANI.md`, §1 ve §7.4.
+**Kaynak:** `docs/proje/PROJE_PLANI.md`, §1 ve §7.4.
 
 - Yönerge özetindeki B2C/startup kapsamına B2E ürünün kabul edilip edilmediği teyit edilmeli. Ürünü startup olarak sunmak tek başına kabul garantisi değildir.
 - 250.000 satır şartının hangi tablolar için geçerli olduğu netleştirilmeli. Toplam 300.000 talep, dört alt tür tablosunun her birinde 250.000 satır olduğu anlamına gelmez.

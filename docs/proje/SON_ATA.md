@@ -38,8 +38,8 @@ Karar (Emre): backend gerektirmeyen **iki** küçük özellik eklensin, kalanı 
 - [x] **Yemekhane: alerjen filtresi.** Veri zaten geliyor (`/menus` satırlarında `allergens`). Bir alerjen seçildiğinde o alerjeni içeren yemekleri gizle ya da işaretle.
 - [x] **Ana sayfada "son bildirimler" listesi.** Uç hazır: `GET /notifications?limit=5`. Okunmamış sayısı kartının altına en son 5 bildirim.
 - Eklenmeyecekler (raporda açıklandı): Taleplerim'de tarih filtresi (API'de parametre yok), Admin'in lisans atamaları ekranı, raporlarda izin kullanımı ve yemek puanı tabloları (demoda SQL ile gösterilir: `db/queries`).
-- Eklemeyi **yapmazsan** bu iki hücreyi [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md) ve [docs/MENU_KARSILASTIRMA.md](docs/MENU_KARSILASTIRMA.md) içinde "arayüzde yoktur" listesine ekle.
-- Yaparsan: [frontend/README.md](frontend/README.md) ekran tablosuna ve menü tablosuna ("Ana Sayfa", "Yemekhane" satırları) işle. Yeni ekran görüntüsü gerekmez.
+- Eklemeyi **yapmazsan** bu iki hücreyi [docs/rapor/ATA_BOLUMLER.md](../rapor/ATA_BOLUMLER.md) ve [docs/MENU_KARSILASTIRMA.md](../MENU_KARSILASTIRMA.md) içinde "arayüzde yoktur" listesine ekle.
+- Yaparsan: [frontend/README.md](../../frontend/README.md) ekran tablosuna ve menü tablosuna ("Ana Sayfa", "Yemekhane" satırları) işle. Yeni ekran görüntüsü gerekmez.
 
 ## 3. A7: demo veritabanını yenile ve doğrula (30 dk, demo makinesinde)
 
@@ -49,17 +49,17 @@ Demo makinesi kimin bilgisayarıysa (K3) o makinede. Neden: "son 4 haftada puan�
    ```bash
    cd data-gen && python -m datagen --reset
    ```
-2. Tutarlılık denetimi: **19 kuralın hepsi 0 ihlal** vermeli ([komut](data-gen/README.md)). Emre `checks.sql`'deki iki kuralı düzeltti (taslakken iptal edilen masraf artık ihlal sayılmıyor), eski "#299192" ihlali bu yüzden kalmamalı.
+2. Tutarlılık denetimi: **19 kuralın hepsi 0 ihlal** vermeli ([komut](../../data-gen/README.md)). Emre `checks.sql`'deki iki kuralı düzeltti (taslakken iptal edilen masraf artık ihlal sayılmıyor), eski "#299192" ihlali bu yüzden kalmamalı.
 3. **Mevzuat belgeleri:** `data-gen` kendi belgelerini rastgele vektörlerle yükler; asistanı yanıltır. Önce pasife al (`backend/` içinden):
    ```bash
    docker compose --profile local-db exec -T db psql -U postgres -d workdesk -X -c "UPDATE policy_document SET is_active = FALSE;"
    ```
-   Sonra İK hesabıyla (`zeynep.koc`) Yönetim → Mevzuat'tan [`backend/examples`](backend/examples) altındaki **5 dosyayı** yükle. Başlık, sürüm, kategori her dosyanın ilk iki satırında yazıyor (ör. "İzin Politikası (DEMO)", sürüm 1.1, kategori İK; yürürlük tarihi 2026-01-01). Her yükleme birkaç saniye sürer (embedding).
+   Sonra İK hesabıyla (`zeynep.koc`) Yönetim → Mevzuat'tan [`backend/examples`](../../backend/examples) altındaki **5 dosyayı** yükle. Başlık, sürüm, kategori her dosyanın ilk iki satırında yazıyor (ör. "İzin Politikası (DEMO)", sürüm 1.1, kategori İK; yürürlük tarihi 2026-01-01). Her yükleme birkaç saniye sürer (embedding).
 4. Asistanı dene: "Yurt dışı görevlerde günlük yemek limiti nedir?" → **60 EUR** ve kaynak belge.
 5. Demo adımlarının hesap eşlemesini bir kez yürüt (özellikle adım 4): toplu veride Mert'in departman başkanı **`derya.tevetoglu`**'dur (`ayse.demir` değil). Zincir: `mert.kaya` → `kerem.aydin` → finans (`burak.yildiz` ya da `selin.ozturk`) → (5.000 TL üstü) `derya.tevetoglu` → `selin.ozturk` öder.
-6. Raporlar ekranı (`ayse.demir`, `selin.ozturk`) dolu geliyor mu? Q5 için: Emre'nin [db/queries/q5_dishes_rating_drop.sql](db/queries/q5_dishes_rating_drop.sql) dosyasını çalıştır, satır dönmeli.
+6. Raporlar ekranı (`ayse.demir`, `selin.ozturk`) dolu geliyor mu? Q5 için: Emre'nin [db/queries/q5_dishes_rating_drop.sql](../../db/queries/q5_dishes_rating_drop.sql) dosyasını çalıştır, satır dönmeli.
 
-## 4. Rapor bölümün: [docs/rapor/ATA_BOLUMLER.md](docs/rapor/ATA_BOLUMLER.md)
+## 4. Rapor bölümün: [docs/rapor/ATA_BOLUMLER.md](../rapor/ATA_BOLUMLER.md)
 
 Dosyada 4 `TODO` yorumu var; hepsini kapat ve yorumları sil:
 

@@ -1,5 +1,5 @@
 -- WorkDesk: 9 PostgreSQL rolü ve hedefli GRANT/REVOKE (PostgreSQL 16)
--- Kaynak: YETKILENDIRME_MODELI.md §3 ve backend/DB_CONTRACT.md. Yetkiler backend'in gerçek SQL'lerinden türetildi.
+-- Kaynak: docs/proje/YETKILENDIRME_MODELI.md §3 ve backend/DB_CONTRACT.md. Yetkiler backend'in gerçek SQL'lerinden türetildi.
 -- Kurulum sırası: schema.sql -> integrity.sql -> functions.sql -> views.sql -> roles.sql
 -- Süper kullanıcı (kurulum hesabı) ile çalıştırılır. Yeniden çalıştırılabilir (idempotent).
 --

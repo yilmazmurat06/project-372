@@ -105,9 +105,9 @@ Bir çalışan birden fazla role sahip olabilir. Aktif kullanıcı hesabı ve ak
 
 ## 3. Kavramsal Tasarım (EER)
 
-![WorkDesk EER diyagramı](docs/eer.png)
+![WorkDesk EER diyagramı](../eer.png)
 
-> EER diyagramı [docs/diagram/build_eer.py](docs/diagram/build_eer.py) ile üretilir. Kalın çizgi total, ince çizgi partial katılımı gösterir. Aşağıda diyagramın içeriği metin olarak da verilmiştir.
+> EER diyagramı [docs/diagram/build_eer.py](../diagram/build_eer.py) ile üretilir. Kalın çizgi total, ince çizgi partial katılımı gösterir. Aşağıda diyagramın içeriği metin olarak da verilmiştir.
 
 ### 3.1 Varlık Grupları
 
@@ -166,9 +166,9 @@ Bir çalışan birden fazla role sahip olabilir. Aktif kullanıcı hesabı ve ak
 
 ## 4. Mantıksal Tasarım: Tablolar ve Anahtarlar
 
-İlişkisel şema diyagramı `docs/sema.png` dosyasındadır. Tüm tabloların kolonları ve birbiriyle tutarlı örnek satırları `TABLOLAR.md` içindedir. İlk DDL taslağı `db/schema.sql` dosyasıdır.
+İlişkisel şema diyagramı `docs/sema.png` dosyasındadır. Tüm tabloların kolonları ve birbiriyle tutarlı örnek satırları `docs/proje/TABLOLAR.md` içindedir. İlk DDL taslağı `db/schema.sql` dosyasıdır.
 
-![WorkDesk ilişkisel şema diyagramı](docs/sema.png)
+![WorkDesk ilişkisel şema diyagramı](../sema.png)
 
 Gösterim: **PK** = birincil anahtar, **FK** = yabancı anahtar, **UQ** = tekil, **CK** = check kısıtı.
 EER'deki superclass/subclass yapısı, **"her sınıf için ayrı tablo, alt tablonun PK'si aynı zamanda üst tabloya FK"** yöntemiyle eşlenmiştir. Alt tür bütünlüğü şöyle sağlanır: `request` üzerinde UQ (request_id, request_type) bulunur; her alt tablo sabit bir `request_type` değeri (CK) taşır ve (request_id, request_type) ile `request`'e bağlanır. Böylece bir talep yanlış türde veya iki ayrı alt tabloda yer alamaz. "Her talebin bir alt kaydı vardır" kuralı ise talep oluşturma transaction'ında uygulanır.
@@ -405,7 +405,7 @@ Her işlem tek servis bağlantısında ve tek transaction içinde tamamlanır. O
 ## 7. Mevcut Durum ve Sonraki Adımlar
 
 - **Tamamlanan:** Gereksinim analizi, kavramsal tasarım, tablo ve anahtar tasarımı, menü planı
-- **Ara raporla birlikte teslim edilecek:** ilişkisel şema diyagramı (`docs/sema.png`), tablo kataloğu (`TABLOLAR.md`), ilk DDL taslağı (`db/schema.sql`) ve EER diyagramı (`docs/eer.png`)
+- **Ara raporla birlikte teslim edilecek:** ilişkisel şema diyagramı (`docs/sema.png`), tablo kataloğu (`docs/proje/TABLOLAR.md`), ilk DDL taslağı (`db/schema.sql`) ve EER diyagramı (`docs/eer.png`)
 - **Sonraki adımlar:**
 
 | Dönem | İş | Sorumlu |
@@ -424,6 +424,6 @@ Her işlem tek servis bağlantısında ve tek transaction içinde tamamlanır. O
 
 ## 8. Yapay Zekâ Kullanım Beyanı
 
-Bu projenin hazırlık sürecinde yapay zekâ destekli bir araç kullanılmıştır: Anthropic tarafından geliştirilen **Claude** (Claude Code). Araç; gereksinim ve tasarım dokümanlarının (bu rapor, `PROJE_PLANI.md`, `TABLOLAR.md`, `YETKILENDIRME_MODELI.md`) taslaklarının yazılmasında ve düzenlenmesinde, ilk DDL taslağının (`db/schema.sql`) hazırlanmasında, EER ve şema diyagramlarını üreten betiklerin yazılmasında, tasarım tutarlılığının gözden geçirilmesinde ve raporun PDF'e dönüştürülmesinde yardımcı olarak kullanılmıştır.
+Bu projenin hazırlık sürecinde yapay zekâ destekli bir araç kullanılmıştır: Anthropic tarafından geliştirilen **Claude** (Claude Code). Araç; gereksinim ve tasarım dokümanlarının (bu rapor, `docs/proje/PROJE_PLANI.md`, `docs/proje/TABLOLAR.md`, `docs/proje/YETKILENDIRME_MODELI.md`) taslaklarının yazılmasında ve düzenlenmesinde, ilk DDL taslağının (`db/schema.sql`) hazırlanmasında, EER ve şema diyagramlarını üreten betiklerin yazılmasında, tasarım tutarlılığının gözden geçirilmesinde ve raporun PDF'e dönüştürülmesinde yardımcı olarak kullanılmıştır.
 
 Projenin konusu, kapsamı ve tasarım kararları grup üyelerine aittir. Üretilen içerik grup üyeleri tarafından incelenmiş, düzenlenmiş ve onaylanmıştır. Rapordaki içerikten ve teslim edilen çalışmadan grup üyeleri sorumludur.

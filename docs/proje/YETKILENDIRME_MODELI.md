@@ -175,7 +175,7 @@ RLS sonradan eklenirse doğrulanmış kullanıcı bağlamı transaction kapsamı
 
 ## 10. Uygulama işleri ve kaynaklar
 
-Uygulananlar: `db/roles.sql` izin matrisi, dar kapsamlı iş akışı fonksiyonu, DB düzeyi yetki testleri (`db/tests/`, 19 Kasım 2026: 271 SQL + 10 eşzamanlılık kontrolü) ve canlı ODBC üzerinden backend entegrasyon testleri (`WORKDESK_INTEGRATION=1`). Bu belge yeni iş tablosu eklemez; tablo sayısı 41, uygulama rolü sayısı 7 olarak kalır (`TABLOLAR.md`, `db/schema.sql`, `db/seed_minimal.sql`).
+Uygulananlar: `db/roles.sql` izin matrisi, dar kapsamlı iş akışı fonksiyonu, DB düzeyi yetki testleri (`db/tests/`, 19 Kasım 2026: 271 SQL + 10 eşzamanlılık kontrolü) ve canlı ODBC üzerinden backend entegrasyon testleri (`WORKDESK_INTEGRATION=1`). Bu belge yeni iş tablosu eklemez; tablo sayısı 41, uygulama rolü sayısı 7 olarak kalır (`docs/proje/TABLOLAR.md`, `db/schema.sql`, `db/seed_minimal.sql`).
 
 - [PostgreSQL 16 — SET ROLE](https://www.postgresql.org/docs/16/sql-set-role.html): rol geçişi, üyelik ve LOCAL kapsamı.
 - [PostgreSQL 16 — Row Security Policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html): satır politikaları ve bypass istisnaları.
