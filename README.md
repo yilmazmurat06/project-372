@@ -2,6 +2,11 @@
 
 WorkDesk, BIL372 Veritabanı Sistemleri dersi için geliştirilen şirket içi talep ve onay uygulamasıdır. Çalışanlar izin, masraf, araç ve yazılım taleplerini açar. Yetkili kullanıcılar onay, tahsis ve ödeme işlemlerini yürütür. [Proje son raporu (PDF)](output/pdf/SON_RAPOR.pdf)
 
+## Tek komutla başlatma
+
+Docker Desktop, Node.js ve Ollama kuruluyken depo kökünde `python3 baslat.py` veritabanını, API'yi, modelleri, mevzuat
+belgelerini ve arayüzü hazırlayıp duman testini çalıştırır. Test senaryoları: [UAT rehberi](docs/proje/UAT_REHBERI.md).
+
 ## Yerel kurulum
 
 Python 3.12+, çalışan bir Docker Compose ortamı ve Node.js 22.12+ gerekir. Aşağıdaki komutlara depo kökünden başlayın.
