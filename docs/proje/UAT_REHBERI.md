@@ -24,6 +24,24 @@ Arayüz: <http://localhost:5173/giris> · Parola (bütün hesaplar): `workdesk-d
 Oturum tarayıcıda ortak tutulur: iki kullanıcıyı aynı anda açmak için gizli pencere kullanın ya da çıkış yapıp girin.
 Oturum 30 dakika sürer. Dakikada çok sayıda giriş denemesi geçici olarak engellenir.
 
+## Demo fişleri
+
+[`docs/demo_fisler/`](../demo_fisler/) altındaki fişler kurgusaldır. Formdaki harcama tarihi olarak fişin üzerindeki
+tarihi girin.
+
+| Kalem | Kategori | İşletme | Tutar | Dosya |
+|---:|---|---|---:|---|
+| 1 | Yemek | Örnek Lokanta | 900 TRY | `fis-1-yemek-900-TRY.png` |
+| 2 | Ulaşım | Sample Airport Taxi | 40 EUR | `fis-2-ulasim-40-EUR.png` |
+| 3 | Konaklama | Örnek Otel | 4000 TRY | `fis-3-konaklama-4000-TRY.png` |
+
+Uygulama aynı dosyayı ikinci kez kabul etmez (reddedilen ya da iptal edilen talebin fişi hariç). Senaryoları veriyi
+sıfırlamadan tekrarlarken yeni kopyalar üretin; tarih, üretildiği günden bir önceki gün olur:
+
+```bash
+backend/.venv/bin/python docs/demo_fisler/uret.py .uat/yeni-fisler
+```
+
 ## Senaryolar
 
 Sırayla uygulayın. Sonuç sütununu **Geçti / Kaldı** olarak doldurun.
@@ -32,7 +50,7 @@ Sırayla uygulayın. Sonuç sütununu **Geçti / Kaldı** olarak doldurun.
 |---:|---|---|---|
 | 1 | `mert.kaya` → Yeni talep → Yazılım: IntelliJ IDEA Ultimate, 1 koltuk, proje PAY-API → onaya gönder | Talep onay bekliyor | |
 | 2 | `kerem.aydin` → Onay kutusu → onayla; sonra `can.ozkan` → onayla | Talep tamamlanır; `mert.kaya` → Lisanslarım'da lisans görünür | |
-| 3 | `mert.kaya` → Yeni talep → Masraf (PAY-API), 3 kalem: 900 TRY, 40 EUR, 4000 TRY; her birine **farklı** bir JPEG/PNG/PDF fiş → gönder. `kerem.aydin` → düzeltme iste (açıklama yazarak) | Talep gerekçesiyle kapanır, `mert.kaya` bildirim alır | |
+| 3 | `mert.kaya` → Yeni talep → Masraf (PAY-API), 3 kalem, her birine kendi [demo fişi](#demo-fişleri) → gönder. `kerem.aydin` → düzeltme iste (açıklama yazarak) | Talep gerekçesiyle kapanır, `mert.kaya` bildirim alır | |
 | 4 | `mert.kaya` → talep detayında "Düzeltip yeniden başvur" → aynı kalem ve fişlerle gönder. Onay: `kerem.aydin` → `selin.ozturk` → `ayse.demir` | Toplam 5.000 TL'yi aştığı için üçüncü adım açılır; talep onaylanır | |
 | 5 | `selin.ozturk` → Ödemeler → banka referansı `UAT-001` ile öde | TL tutarı kurla hesaplanır; talep ikinci kez ödenemez | |
 | 6 | `mert.kaya` → yeni masraf taslağı, 4. adımda kullanılan bir fişi tekrar yükle | "Bu fiş dosyası daha önce yüklenmiş" hatası | |
