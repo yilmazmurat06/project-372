@@ -3,8 +3,14 @@ import { api } from "../api";
 import { Card, Empty, ErrorBox, Loading, Page } from "../components/ui";
 import { fmtDateTime } from "../format";
 import { errorText, useFetch } from "../hooks";
+import { splitPolicyText } from "../policyText";
 import { useToast } from "../toast";
 import type { ChatMessage, ChatSession, PolicyChunk } from "../types";
+
+function PolicyText({ chunks, cited }: { chunks: PolicyChunk[]; cited: number | null }) {
+  const text = splitPolicyText(chunks, cited);
+  return <p>{text.before}{text.cited && <mark>{text.cited}</mark>}{text.after}</p>;
+}
 
 export default function Assistant() {
   const sessions = useFetch(() => api.get<ChatSession[]>("/chat/sessions"));
@@ -164,7 +170,7 @@ export default function Assistant() {
             <h2>{policy[0]?.title} · v{policy[0]?.version}</h2>
             <button className="link" onClick={() => setPolicy(null)}>Kapat</button>
           </div>
-          {policy.map((chunk) => <p key={chunk.chunk_no} className={chunk.chunk_no === cited ? "cited" : ""}>{chunk.content}</p>)}
+          <PolicyText chunks={policy} cited={cited} />
         </Card>
       )}
     </Page>
